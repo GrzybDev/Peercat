@@ -59,6 +59,14 @@
     }
   },
   {
+    "path": "/captcha/list",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": []
+    }
+  },
+  {
     "path": "/downloadsV2/queryPackages",
     "params": [
       {
@@ -159,6 +167,17 @@
           "enabled": true,
           "status": "Running"
         }
+      ]
+    }
+  },
+  {
+    "path": "/dialogs/list",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": [
+        1792453633238,
+        1792453652259
       ]
     }
   },
@@ -399,6 +418,110 @@
     }
   },
   {
+    "path": "/dialogs/get",
+    "params": [
+      1792453633238,
+      false,
+      true
+    ],
+    "status": 200,
+    "response": {
+      "data": {
+        "type": "jd.controlling.downloadcontroller.IfFileExistsDialogInterface",
+        "properties": {
+          "okbuttontext": "Ok",
+          "filepath": "/output/Notes archive/peercat-notes/readme.txt",
+          "packageid": "Notes archive_1792453632005",
+          "packagename": "Notes archive",
+          "host": "http links",
+          "flags": "32",
+          "cancelbuttontext": "Cancel",
+          "title": "File exists",
+          "timeout": "0"
+        }
+      }
+    }
+  },
+  {
+    "path": "/dialogs/getTypeInfo",
+    "params": [
+      "jd.controlling.downloadcontroller.IfFileExistsDialogInterface"
+    ],
+    "status": 200,
+    "response": {
+      "data": {
+        "in": {
+          "dontshowagainselected": "boolean",
+          "closereason": "class org.appwork.uio.CloseReason",
+          "action": "class org.jdownloader.settings.IfFileExistsAction"
+        },
+        "out": {
+          "okbuttontext": "class java.lang.String",
+          "filepath": "class java.lang.String",
+          "packageid": "class java.lang.String",
+          "packagename": "class java.lang.String",
+          "host": "class java.lang.String",
+          "flags": "int",
+          "cancelbuttontext": "class java.lang.String",
+          "title": "class java.lang.String",
+          "timeout": "int"
+        }
+      }
+    }
+  },
+  {
+    "path": "/config/listEnum",
+    "params": [
+      "org.jdownloader.settings.IfFileExistsAction"
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "name": "OVERWRITE_FILE",
+          "label": "Overwrite the file"
+        },
+        {
+          "name": "SKIP_FILE",
+          "label": "Skip the file"
+        },
+        {
+          "name": "AUTO_RENAME",
+          "label": "Auto-Rename the new File"
+        },
+        {
+          "name": "ASK_FOR_EACH_FILE",
+          "label": "Ask me"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/dialogs/get",
+    "params": [
+      1792453652259,
+      false,
+      true
+    ],
+    "status": 200,
+    "response": {
+      "data": {
+        "type": "jd.controlling.downloadcontroller.IfFileExistsDialogInterface",
+        "properties": {
+          "okbuttontext": "Ok",
+          "filepath": "/output/Finished and missing/sample-small.bin",
+          "packageid": "Duplicate_1792453637109",
+          "packagename": "Duplicate",
+          "host": "http links",
+          "flags": "36",
+          "cancelbuttontext": "Cancel",
+          "title": "File exists",
+          "timeout": "60000"
+        }
+      }
+    }
+  },
+  {
     "path": "/toolbar/getStatus",
     "params": [],
     "status": 200,
@@ -427,6 +550,14 @@
     "status": 200,
     "response": {
       "data": -1
+    }
+  },
+  {
+    "path": "/captcha/list",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": []
     }
   },
   {
@@ -530,6 +661,17 @@
           "enabled": true,
           "status": "Running"
         }
+      ]
+    }
+  },
+  {
+    "path": "/dialogs/list",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": [
+        1792453633238,
+        1792453652259
       ]
     }
   },

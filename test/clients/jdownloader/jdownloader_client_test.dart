@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:peercat/clients/jdownloader/jdownloader_mapping.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_transport.dart';
 import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/capability.dart';
+import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 
@@ -49,6 +51,8 @@ void main() {
           info.capabilities,
           containsAll([
             Capability.linkGrabber,
+            Capability.captchas,
+            Capability.dialogs,
             Capability.globalStartStop,
             Capability.removeWithData,
           ]),
@@ -126,6 +130,29 @@ void main() {
       expect(stats.freeBytes, greaterThan(0));
     });
 
+    test('puts the dialogs that wait for an answer in the attention list', () {
+      final dialogs = firstPoll().attention.cast<ServerDialog>();
+
+      expect(dialogs, hasLength(2));
+      final unpacking = dialogs.first;
+      expect(unpacking.type, endsWith('IfFileExistsDialogInterface'));
+      expect(unpacking.title, 'File exists');
+      expect(unpacking.expiresAt, isNull, reason: 'it waits without a limit');
+      expect(unpacking.canRemember, isTrue);
+      expect(unpacking.fields.single.name, 'action');
+      expect([
+        for (final option in unpacking.fields.single.options) option.value,
+      ], containsAll(['OVERWRITE_FILE', 'SKIP_FILE', 'AUTO_RENAME']));
+      expect(
+        unpacking.properties['filepath'],
+        '/output/Notes archive/peercat-notes/readme.txt',
+      );
+      expect(
+        dialogs.last.expiresAt,
+        replayTime.add(const Duration(minutes: 1)),
+      );
+    });
+
     test('fetches again only the links of packages that may have changed', () {
       final linkQueries = [
         for (final call in run.calls['second poll']!)
@@ -143,6 +170,11 @@ void main() {
       expect(
         [for (final item in second.items) links(item).length],
         [for (final item in firstPoll().items) links(item).length],
+      );
+      expect(
+        run.calls['second poll'],
+        isNot(contains(predicate((call) => '$call'.contains('dialogs/get')))),
+        reason: 'known dialogs are not fetched again',
       );
     });
 
@@ -208,6 +240,22 @@ void main() {
     test('asks exactly what was recorded and JDownloader accepted', () {
       expect(jd.unexpected, isEmpty);
       expect(jd.unused, isEmpty);
+    });
+
+    test('answers the newest dialog with the chosen action', () {
+      final newest = before().attention.cast<ServerDialog>().last;
+
+      expect(sent('answer dialog'), [
+        [
+          '/dialogs/answer',
+          int.parse(newest.id.nativeId),
+          {
+            'action': 'SKIP_FILE',
+            'closereason': 'OK',
+            'dontshowagainselected': false,
+          },
+        ],
+      ]);
     });
 
     test('stops a package by disabling its links', () {
@@ -428,6 +476,17 @@ void main() {
       ]);
     });
 
+    test('reports a captcha solved elsewhere with the reason', () {
+      expect(
+        run.results['solve gone captcha'],
+        isA<ServerError>().having(
+          (e) => e.message,
+          'message',
+          contains('NOT_AVAILABLE'),
+        ),
+      );
+    });
+
     test('sees the changes in the next poll', () {
       final after = run.results['poll after']! as Snapshot;
       final names = [for (final item in after.items) item.name];
@@ -447,10 +506,89 @@ void main() {
             .savePath,
         '/output/From container',
       );
+      expect(after.attention, hasLength(1));
     });
   });
 
+  test('tells of changes from the events of JDownloader', () async {
+    final jd = ReplayAdapter.scenario('local_events');
+    final run = ScenarioRun(jd.calls);
+    final client = localClient(jd);
+
+    final told = await eventsScenario(client, run);
+    await Future<void>.delayed(Duration.zero);
+    await client.close();
+
+    expect(told, 2, reason: 'once subscribed, once for the stopped download');
+    final subscribe = jd.calls.firstWhere(
+      (call) => call.path == '/events/subscribe',
+    );
+    expect((subscribe.params.first! as List).first, r'^downloads\.');
+    expect(jd.unexpected, isEmpty);
+  });
+
   group('with a fake transport', () {
+    test('stays silent through the relay', () async {
+      final relay = _FakeTransport(reachesDevice: false);
+      final client = JDownloaderClient('desk', relay);
+
+      final subscription = client.changes().listen(
+        (_) => fail('no events through the relay'),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await subscription.cancel();
+
+      expect(relay.calls, isEmpty);
+    });
+
+    test(
+      'subscribes again when JDownloader dropped the subscription',
+      () async {
+        var subscriptions = 0;
+        var listens = 0;
+        final device = _FakeTransport(
+          reachesDevice: true,
+          answer: (path, params) async {
+            switch (path) {
+              case '/events/subscribe':
+                return {'subscriptionid': ++subscriptions};
+              case '/events/listen':
+                if (++listens == 1) throw const JdError('FILE_NOT_FOUND');
+                return [
+                  {'publisher': 'captchas', 'eventid': 'NEW', 'eventdata': 7},
+                ];
+            }
+            return null;
+          },
+        );
+        final client = JDownloaderClient('desk', device);
+
+        final told = await client.changes().take(3).length;
+        await client.close();
+
+        expect(told, 3, reason: 'two subscriptions and the captcha');
+        expect(subscriptions, 2);
+        expect(
+          device.calls.where((call) => call.$1 == '/events/listen').first.$2,
+          [1],
+        );
+      },
+    );
+
+    test('stops listening when the credentials are refused', () async {
+      final device = _FakeTransport(
+        reachesDevice: true,
+        answer: (_, _) async => throw const Unauthorized(),
+      );
+      final client = JDownloaderClient('desk', device);
+
+      await expectLater(
+        client.changes(),
+        emitsInOrder([emitsError(isA<Unauthorized>()), emitsDone]),
+      );
+      expect(device.calls, hasLength(1), reason: 'neither again nor away');
+    });
+
     test('polls without free space when JDownloader cannot tell', () async {
       final device = _FakeTransport(
         reachesDevice: true,
@@ -459,6 +597,7 @@ void main() {
           '/config/get' => '/output',
           '/system/getStorageInfos' => throw const JdError('FILE_NOT_FOUND'),
           '/toolbar/getStatus' => <String, Object?>{},
+          '/captcha/list' || '/dialogs/list' => <Object?>[],
           _ when path.endsWith('/queryPackages') => <Object?>[],
           _ => 1,
         },
@@ -471,13 +610,58 @@ void main() {
       expect(snapshot.items, isEmpty);
       expect(snapshot.stats.freeBytes, isNull);
     });
+
+    test('decodes the captcha image, with or without "data:"', () async {
+      final png = Uint8List.fromList([0x89, 0x50, 0x4e, 0x47]);
+      for (final image in [
+        'image/png;base64,${base64.encode(png)}',
+        'data:image/png;base64,${base64.encode(png)}',
+      ]) {
+        final client = JDownloaderClient(
+          'desk',
+          _FakeTransport(reachesDevice: true, answer: (_, _) async => image),
+        );
+
+        expect(
+          await client.captchaImage(const ItemId('desk', '1792452000001')),
+          png,
+        );
+      }
+    });
+
+    test('solves click captchas with the point or the points', () async {
+      final device = _FakeTransport(reachesDevice: true);
+      final client = JDownloaderClient('desk', device);
+      const captcha = ItemId('desk', '42');
+
+      await client.execute(SolveCaptcha.points(captcha, [(x: 12, y: 34)]));
+      await client.execute(
+        SolveCaptcha.points(captcha, [(x: 1, y: 2), (x: 3, y: 4)]),
+      );
+      await client.execute(const SkipCaptcha(captcha, .host));
+
+      expect(
+        [
+          for (final (path, params) in device.calls) [path, ...params],
+        ],
+        [
+          ['/captcha/solve', 42, '{"x":12,"y":34}'],
+          ['/captcha/solve', 42, '{"x":[1,3],"y":[2,4]}'],
+          ['/captcha/skip', 42, 'BLOCK_HOSTER'],
+        ],
+      );
+    });
   });
 }
 
 final class _FakeTransport implements JdTransport {
-  new({required this.reachesDevice, required this._answer});
+  new({
+    required this.reachesDevice,
+    Future<Object?> Function(String path, List<Object?> params)? answer,
+  }) : _answer = answer ?? ((_, _) async => true);
 
   final Future<Object?> Function(String path, List<Object?> params) _answer;
+  final calls = <(String, List<Object?>)>[];
 
   @override
   final bool reachesDevice;
@@ -491,7 +675,10 @@ final class _FakeTransport implements JdTransport {
     List<Object?> params, {
     Duration? timeout,
     CancelToken? cancelToken,
-  }) => _answer(path, params);
+  }) {
+    calls.add((path, params));
+    return _answer(path, params);
+  }
 
   @override
   Future<void> close() async {}

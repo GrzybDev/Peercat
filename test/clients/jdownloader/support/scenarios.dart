@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -106,10 +107,16 @@ Future<void> commandsScenario(JDownloaderClient client, ScenarioRun run) async {
   final samples = _item(snapshot, 'Finished and missing');
   final duplicate = _item(snapshot, 'Duplicate');
   final missing = _links(samples).firstWhere((link) => link.state == .error);
+  // JDownloader takes an answer only for the newest dialog.
+  final dialog = snapshot.attention.whereType<ServerDialog>().last;
 
   Future<void> execute(String name, ClientCommand command) =>
       run.step(name, () => client.execute(command));
 
+  await execute(
+    'answer dialog',
+    AnswerDialog(dialog.id, .ok, fields: const {'action': 'SKIP_FILE'}),
+  );
   await execute('stop', StopItems([slow.id]));
   await execute('start forced', StartItems([slow.id], force: true));
   await execute('move to top', MoveInQueue([notes.id], .top));
@@ -190,5 +197,30 @@ Future<void> commandsScenario(JDownloaderClient client, ScenarioRun run) async {
     RemoveItems([samples.id], deleteData: true),
   );
   await execute('remove', RemoveItems([duplicate.id], deleteData: false));
+  await execute(
+    'solve gone captcha',
+    const SolveCaptcha.text(ItemId(serverId, '1792450000000'), 'whiskers42'),
+  );
   await run.step('poll after', client.poll);
+}
+
+/// Listens for changes, makes one and stops listening.
+///
+/// [client] the client under test.
+/// [run] collects what each step returned and sent.
+///
+/// Returns how many times the stream told of a change.
+Future<int> eventsScenario(JDownloaderClient client, ScenarioRun run) async {
+  final snapshot = (await run.step('poll', client.poll))!;
+  final changes = StreamIterator(client.changes());
+  var told = 0;
+  if (await changes.moveNext()) told++;
+  final stop = run.step(
+    'stop',
+    () => client.execute(StopItems([_item(snapshot, 'Slow large').id])),
+  );
+  if (await changes.moveNext()) told++;
+  await stop;
+  await changes.cancel();
+  return told;
 }

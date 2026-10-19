@@ -199,6 +199,80 @@ String priorityName(HosterPriority priority) => switch (priority) {
   .lowest => 'LOWEST',
 };
 
+/// Reads a captcha job.
+///
+/// [json] the job as JDownloader reports it.
+/// [serverId] the server the captcha belongs to.
+/// [now] when the answer arrived.
+/// [packageOfLink] finds the package of a link, by the link's id.
+CaptchaRequest captchaOf(
+  Map<String, Object?> json, {
+  required String serverId,
+  required DateTime now,
+  required ItemId? Function(int link) packageOfLink,
+}) {
+  final type = json['challengeType'] as String? ?? json['type'] as String?;
+  final remaining = _int(json['remaining']);
+  final created = _date(json['created']);
+  final timeout = _int(json['timeout']) ?? 0;
+  final link = _int(json['link']);
+  return CaptchaRequest(
+    id: ItemId(serverId, '${json['id']}'),
+    kind: switch (type) {
+      'BasicCaptchaChallenge' || 'ImageCaptchaChallenge' => .text,
+      'ClickCaptchaChallenge' => .click,
+      'MultiClickCaptchaChallenge' => .multiClick,
+      'RecaptchaV2Challenge' || 'HCaptchaChallenge' => .browser,
+      _ => .other,
+    },
+    host: json['hoster'] as String? ?? '',
+    expiresAt: remaining != null
+        ? now.add(Duration(milliseconds: remaining))
+        : (created ?? now).add(Duration(milliseconds: timeout)),
+    rawType: type ?? '',
+    item: link == null ? null : packageOfLink(link),
+    explanation: json['explain'] as String?,
+  );
+}
+
+/// Reads a dialog.
+///
+/// [id] the dialog's id.
+/// [json] the dialog as JDownloader reports it, with its properties.
+/// [serverId] the server the dialog belongs to.
+/// [now] when the dialog was first seen.
+/// [answer] the fields of the answer to the dialog's type, by name, with the
+/// values to pick for choice fields.
+ServerDialog dialogOf(
+  int id,
+  Map<String, Object?> json, {
+  required String serverId,
+  required DateTime now,
+  required Map<String, DialogField> answer,
+}) {
+  final properties = switch (json['properties']) {
+    final Map<String, Object?> map => map,
+    _ => const <String, Object?>{},
+  };
+  // Dialogs report their properties as text, numbers included.
+  final timeout = int.tryParse('${properties['timeout']}');
+  return ServerDialog(
+    id: ItemId(serverId, '$id'),
+    type: json['type'] as String? ?? '',
+    title: properties['title'] as String?,
+    message: properties['message'] as String?,
+    expiresAt: timeout == null || timeout <= 0
+        ? null
+        : now.add(Duration(milliseconds: timeout)),
+    fields: [
+      for (final MapEntry(:key, :value) in answer.entries)
+        if (!dialogAnswerFlags.contains(key)) value,
+    ],
+    canRemember: answer.containsKey('dontshowagainselected'),
+    properties: properties,
+  );
+}
+
 /// Reads an archive of a package.
 ///
 /// [json] the archive's status as JDownloader reports it.
@@ -238,6 +312,19 @@ PackageArchive archiveOf(
         (passwords is List ? passwords.whereType<String>().firstOrNull : null),
   );
 }
+
+/// The fields of every dialog answer that Peercat fills in itself.
+const dialogAnswerFlags = {'closereason', 'dontshowagainselected'};
+
+/// Returns the Java enum a dialog field's type names, or null for other
+/// types.
+///
+/// [type] the type as JDownloader describes it, such as
+/// `class org.jdownloader.settings.IfFileExistsAction`.
+String? enumClassOf(String type) =>
+    type.startsWith('class ') && !type.startsWith('class java.')
+    ? type.substring('class '.length)
+    : null;
 
 const _postProcessing = {
   'EXTRACTION',

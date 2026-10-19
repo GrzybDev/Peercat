@@ -323,6 +323,50 @@ void main() {
     });
   });
 
+  group('a captcha', () {
+    test('tells its kind, its host, its package and when it expires', () {
+      final captcha = captchaOf(
+        {
+          'id': 1792452000001,
+          'hoster': 'files.example.org',
+          'link': 1792450320101,
+          'type': 'ClickCaptchaChallenge',
+          'challengeType': 'ClickCaptchaChallenge',
+          'explain': 'Click the cat',
+          'timeout': 300000,
+          'remaining': 240000,
+          'created': 1792451940000,
+        },
+        serverId: 'desk',
+        now: _now,
+        packageOfLink: (link) =>
+            link == 1792450320101 ? const ItemId('desk', '17') : null,
+      );
+
+      expect(captcha.kind, CaptchaKind.click);
+      expect(captcha.host, 'files.example.org');
+      expect(captcha.item, const ItemId('desk', '17'));
+      expect(captcha.expiresAt, _now.add(const Duration(minutes: 4)));
+      expect(captcha.explanation, 'Click the cat');
+    });
+
+    test('of every challenge type gets the kind the solving screen needs', () {
+      CaptchaKind kindOf(String type) => captchaOf(
+        {'id': 1, 'challengeType': type, 'timeout': 1000},
+        serverId: 'desk',
+        now: _now,
+        packageOfLink: (_) => null,
+      ).kind;
+
+      expect(kindOf('BasicCaptchaChallenge'), CaptchaKind.text);
+      expect(kindOf('ImageCaptchaChallenge'), CaptchaKind.text);
+      expect(kindOf('MultiClickCaptchaChallenge'), CaptchaKind.multiClick);
+      expect(kindOf('RecaptchaV2Challenge'), CaptchaKind.browser);
+      expect(kindOf('HCaptchaChallenge'), CaptchaKind.browser);
+      expect(kindOf('CutCaptchaChallenge'), CaptchaKind.other);
+    });
+  });
+
   test('an archive tells its parts, its password and how unpacking went', () {
     final archive = archiveOf(
       {

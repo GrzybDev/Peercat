@@ -217,3 +217,105 @@ final class const LinkGrabberSnapshot({
   /// Creates the snapshot.
   this;
 }
+
+/// What a captcha asks for.
+enum CaptchaKind {
+  /// The text in an image.
+  text,
+
+  /// One point in an image.
+  click,
+
+  /// Several points in an image.
+  multiClick,
+
+  /// A challenge solved in a browser, such as reCAPTCHA or hCaptcha.
+  browser,
+
+  /// A kind Peercat does not know.
+  other,
+}
+
+/// A captcha that a download waits for a person to solve.
+final class const CaptchaRequest({
+  /// The captcha's id.
+  required final ItemId id,
+
+  /// What the captcha asks for.
+  required final CaptchaKind kind,
+
+  /// The file host that asks.
+  required final String host,
+
+  /// When the server stops waiting, by this device's clock.
+  required final DateTime expiresAt,
+
+  /// The server's name for the captcha's type.
+  required final String rawType,
+
+  /// The package that waits, when known.
+  final ItemId? item,
+
+  /// The file host's instructions, if any.
+  final String? explanation,
+}) extends AttentionItem {
+  /// Creates the request.
+  this;
+}
+
+/// One of the values a person can pick for a field of a dialog's answer.
+final class const DialogOption({
+  /// The value sent back to the server.
+  required final String value,
+
+  /// The server's description of the value, in the server's language.
+  required final String label,
+}) {
+  /// Creates the option.
+  this;
+}
+
+/// A field of a dialog's answer, besides the choice to accept or decline.
+final class const DialogField({
+  /// The server's name of the field.
+  required final String name,
+
+  /// The server's name of the field's type.
+  required final String type,
+
+  /// The values to pick from, empty for a field to fill in.
+  final List<DialogOption> options = const [],
+}) {
+  /// Creates the field.
+  this;
+}
+
+/// A question of the server's own that blocks its work until someone answers.
+final class const ServerDialog({
+  /// The dialog's id.
+  required final ItemId id,
+
+  /// The server's name for the dialog's type.
+  required final String type,
+
+  /// The title, if any.
+  final String? title,
+
+  /// The question, if any.
+  final String? message,
+
+  /// When the server answers by itself, by this device's clock.
+  final DateTime? expiresAt,
+
+  /// The fields the answer may fill in.
+  final List<DialogField> fields = const [],
+
+  /// Whether the server can keep the answer for next time.
+  final bool canRemember = false,
+
+  /// Every property the server sent, for dialogs Peercat does not know.
+  final Map<String, Object?> properties = const {},
+}) extends AttentionItem {
+  /// Creates the dialog.
+  this;
+}

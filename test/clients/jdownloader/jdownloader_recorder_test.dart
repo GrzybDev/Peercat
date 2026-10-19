@@ -62,6 +62,12 @@ void main() {
         ScenarioRun(),
       );
       recorder.save('local_commands');
+      await eventsScenario(
+        localClient(recorder, address: address),
+        ScenarioRun(),
+      );
+      await Future<void>.delayed(const Duration(seconds: 1));
+      recorder.save('local_events');
     },
   );
 }

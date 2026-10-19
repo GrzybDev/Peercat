@@ -81,3 +81,102 @@ final class MoveToDownloadList extends ItemsCommand {
   /// [ids] the packages in the link grabber.
   new(super.ids);
 }
+
+/// A point clicked in a captcha image, in the image's pixels.
+typedef CaptchaPoint = ({int x, int y});
+
+/// Answers a captcha.
+final class SolveCaptcha extends ClientCommand {
+  /// Answers with the text in the image.
+  ///
+  /// [id] the captcha.
+  /// [text] the text.
+  const new text(this.id, String this.text) : points = const [];
+
+  /// Answers with the points clicked in the image.
+  ///
+  /// [id] the captcha.
+  /// [points] the points, at least one.
+  new points(this.id, this.points)
+    : text = null,
+      assert(points.isNotEmpty, 'At least one point');
+
+  /// The captcha.
+  final ItemId id;
+
+  /// The text, for a captcha of [CaptchaKind.text].
+  final String? text;
+
+  /// The points, for captchas to click.
+  final List<CaptchaPoint> points;
+}
+
+/// What a skipped captcha leaves out.
+enum CaptchaSkip {
+  /// Only this captcha.
+  single,
+
+  /// Every captcha of the same file host.
+  host,
+
+  /// Every captcha of the same package.
+  package,
+
+  /// Every captcha.
+  all,
+
+  /// Nothing: the file host shows a new image instead.
+  newImage,
+}
+
+/// Skips a captcha, so its download waits or fails without it.
+final class SkipCaptcha extends ClientCommand {
+  /// Creates the command.
+  ///
+  /// [id] the captcha.
+  /// [scope] what else is skipped with it.
+  const new(this.id, this.scope);
+
+  /// The captcha.
+  final ItemId id;
+
+  /// What else is skipped with it.
+  final CaptchaSkip scope;
+}
+
+/// How a server dialog is answered.
+enum DialogAnswer {
+  /// Accept, the dialog's main choice.
+  ok,
+
+  /// Decline.
+  cancel,
+}
+
+/// Answers a server's own dialog.
+final class AnswerDialog extends ClientCommand {
+  /// Creates the command.
+  ///
+  /// [id] the dialog.
+  /// [answer] the choice.
+  /// [dontAskAgain] whether the server keeps the choice for next time.
+  /// [fields] the values of the dialog's own fields, by the server's names.
+  const new(
+    this.id,
+    this.answer, {
+    this.dontAskAgain = false,
+    this.fields = const {},
+  });
+
+  /// The dialog.
+  final ItemId id;
+
+  /// The choice.
+  final DialogAnswer answer;
+
+  /// Whether the server keeps the choice for next time.
+  final bool dontAskAgain;
+
+  /// The values of the dialog's own fields, by the server's names.
+  final Map<String, Object?> fields;
+}

@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
+import 'package:dio/dio.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/http/server_http.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_local_transport.dart';
@@ -81,6 +84,12 @@ final class JDownloaderClient implements DownloadClient {
   // takes up to a kilobyte.
   static const _page = 500;
   static const _freeSpaceAge = Duration(minutes: 1);
+  static const _listenTimeout = Duration(seconds: 35);
+  static const _retryPause = Duration(seconds: 5);
+  static const _relayPause = Duration(seconds: 30);
+  static const _progressEvents =
+      r'^downloads\.(LINK|PACKAGE)_UPDATE\.'
+      r'(speed|bytesLoaded|bytesTotal|eta|status|statusIconKey)$';
 
   static const Set<Capability> _capabilities = {
     Capability.startStop,
@@ -96,6 +105,8 @@ final class JDownloaderClient implements DownloadClient {
     Capability.addContainers,
     Capability.linkGrabber,
     Capability.links,
+    Capability.captchas,
+    Capability.dialogs,
     Capability.extraction,
     Capability.globalStartStop,
   };
@@ -108,8 +119,13 @@ final class JDownloaderClient implements DownloadClient {
   var _structure = -1;
   final _links = <int, List<HosterLink>>{};
   final _seenPackages = <int, String>{};
+  final _packageOfLink = <int, int>{};
+  final _dialogs = <int, ServerDialog>{};
+  final _dialogAnswers = <String, Map<String, DialogField>>{};
+  final _listeners = <CancelToken>{};
   String? _downloadFolder;
   ({DateTime at, int? bytes})? _freeSpace;
+  var _closed = false;
 
   @override
   Future<ServerInfo> connect() async {
@@ -131,10 +147,12 @@ final class JDownloaderClient implements DownloadClient {
   @override
   Future<Snapshot> poll() async {
     final now = _clock();
-    final [status, counter, packages] = await Future.wait([
+    final [status, counter, packages, captchas, dialogs] = await Future.wait([
       _call('/toolbar/getStatus'),
       _call('$_downloads/getStructureChangeCounter', [_structure]),
       _call('$_downloads/queryPackages', [packageFields]),
+      _call('/captcha/list'),
+      _call('/dialogs/list'),
     ]);
     final restructured = counter is int && counter != -1;
     final list = _maps(packages);
@@ -178,6 +196,16 @@ final class JDownloaderClient implements DownloadClient {
             ? .running
             : .stopped,
       ),
+      attention: [
+        for (final job in _maps(captchas))
+          captchaOf(
+            job,
+            serverId: serverId,
+            now: now,
+            packageOfLink: _packageItemOfLink,
+          ),
+        ...await _dialogsOf(dialogs, now),
+      ],
     );
   }
 
@@ -303,6 +331,40 @@ final class JDownloaderClient implements DownloadClient {
           throw ArgumentError.value(ids, 'ids', 'Not in the link grabber');
         }
         await _call('$_grabber/moveToDownloadlist', [<int>[], grabber]);
+      case SolveCaptcha(:final id, :final text, :final points):
+        await _call('/captcha/solve', [
+          _intOf(id),
+          text ??
+              jsonEncode(
+                points.length == 1
+                    ? {'x': points.single.x, 'y': points.single.y}
+                    : {
+                        'x': [for (final point in points) point.x],
+                        'y': [for (final point in points) point.y],
+                      },
+              ),
+        ]);
+      case SkipCaptcha(:final id, :final scope):
+        await _call('/captcha/skip', [
+          _intOf(id),
+          switch (scope) {
+            .single => 'SINGLE',
+            .host => 'BLOCK_HOSTER',
+            .package => 'BLOCK_PACKAGE',
+            .all => 'BLOCK_ALL_CAPTCHAS',
+            .newImage => 'REFRESH',
+          },
+        ]);
+      case AnswerDialog(:final id, :final answer, :final dontAskAgain):
+        await _call('/dialogs/answer', [
+          _intOf(id),
+          {
+            ...command.fields,
+            'closereason': answer == .ok ? 'OK' : 'CANCEL',
+            'dontshowagainselected': dontAskAgain,
+          },
+        ]);
+        _dialogs.remove(_intOf(id));
       case VerifyItems():
         throw const Unsupported(.verify);
       case SetLabels():
@@ -398,8 +460,121 @@ final class JDownloaderClient implements DownloadClient {
     );
   }
 
+  /// Fetches the image of a captcha to solve.
+  ///
+  /// [id] the captcha.
+  Future<Uint8List> captchaImage(ItemId id) async {
+    const marker = ';base64,';
+    final image = await _call('/captcha/get', [_intOf(id)]);
+    // JDownloader leaves out the "data:" of the data URL for some formats.
+    if (image case final String url when url.contains(marker)) {
+      return base64.decode(url.substring(url.indexOf(marker) + marker.length));
+    }
+    throw const ProtocolError('No captcha image');
+  }
+
+  /// Asks JDownloader to wait longer for a captcha that someone is solving.
+  ///
+  /// [id] the captcha.
+  Future<void> keepCaptchaAlive(ItemId id) =>
+      _call('/captcha/keepAlive', [_intOf(id)]);
+
+  /// Tells when JDownloader reports a change, so the app can poll at once.
+  ///
+  /// It also tells after each new subscription to JDownloader's events, as
+  /// changes before it are not reported. Long polls only go straight to the
+  /// device; through the relay the stream stays silent and polling alone
+  /// keeps the data fresh. Refused credentials end the stream with
+  /// [Unauthorized] instead of being tried again.
+  Stream<void> changes() {
+    final cancel = CancelToken();
+    late final StreamController<void> controller;
+    // Cancelling ends a pause at once, so the stream closes without delay.
+    Future<void> pause(Duration duration) =>
+        Future.any([Future<void>.delayed(duration), cancel.whenCancel]);
+    Future<void> listen() async {
+      int? subscription;
+      while (!_closed && !cancel.isCancelled) {
+        try {
+          if (!_transport.reachesDevice) {
+            await pause(_relayPause);
+            continue;
+          }
+          if (subscription == null) {
+            subscription = await _subscribe(cancel);
+            controller.add(null);
+          }
+          final events = await _transport.call(
+            '/events/listen',
+            [subscription],
+            timeout: _listenTimeout,
+            cancelToken: cancel,
+          );
+          if (events is List && events.isNotEmpty) controller.add(null);
+        } on JdError catch (error) {
+          // An unknown subscription has expired; JDownloader drops those
+          // that nobody listened to for two minutes.
+          if (error.type == 'FILE_NOT_FOUND') {
+            subscription = null;
+          } else {
+            await pause(_retryPause);
+          }
+        } on Unauthorized catch (error) {
+          controller.addError(error);
+          // Unsubscribing would be refused as well.
+          subscription = null;
+          break;
+        } on ClientFailure {
+          await pause(_retryPause);
+        }
+      }
+      if (subscription != null && !_closed) {
+        unawaited(
+          _transport
+              .call('/events/unsubscribe', [subscription])
+              .then((_) {}, onError: (Object _) {}),
+        );
+      }
+      await controller.close();
+    }
+
+    controller = StreamController<void>(
+      onListen: () {
+        _listeners.add(cancel);
+        unawaited(listen());
+      },
+      onCancel: () {
+        _listeners.remove(cancel);
+        cancel.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
   @override
-  Future<void> close() => _transport.close();
+  Future<void> close() async {
+    _closed = true;
+    for (final listener in _listeners) {
+      listener.cancel();
+    }
+    await _transport.close();
+  }
+
+  Future<int> _subscribe(CancelToken cancel) async {
+    final response = await _transport.call('/events/subscribe', [
+      [
+        r'^downloads\.',
+        r'^downloadwatchdog\.',
+        r'^linkcollector\.',
+        r'^captchas\.',
+        r'^dialogs\.',
+      ],
+      // Progress of running links arrives every second; polling covers it.
+      [_progressEvents],
+    ], cancelToken: cancel);
+    if (response case {'subscriptionid': final int id}) return id;
+    throw const ProtocolError('No subscription id');
+  }
 
   Future<Object?> _call(String path, [List<Object?> params = const []]) async {
     try {
@@ -450,7 +625,18 @@ final class JDownloaderClient implements DownloadClient {
   void _forgetPackagesBut(Set<int> packages) {
     _links.removeWhere((package, _) => !packages.contains(package));
     _seenPackages.removeWhere((package, _) => !packages.contains(package));
+    _packageOfLink
+      ..clear()
+      ..addAll({
+        for (final MapEntry(key: package, value: links) in _links.entries)
+          for (final link in links) _intOf(link.id): package,
+      });
   }
+
+  ItemId? _packageItemOfLink(int link) => switch (_packageOfLink[link]) {
+    final int package => ItemId(serverId, '$package'),
+    _ => null,
+  };
 
   Future<int?> _freeBytes(DateTime now) async {
     final folder = _downloadFolder;
@@ -469,6 +655,63 @@ final class JDownloaderClient implements DownloadClient {
     }
     _freeSpace = (at: now, bytes: bytes);
     return bytes;
+  }
+
+  Future<List<ServerDialog>> _dialogsOf(Object? ids, DateTime now) async {
+    final open = [...?(ids as List?)?.whereType<int>()];
+    _dialogs.removeWhere((id, _) => !open.contains(id));
+    for (final id in open.where((id) => !_dialogs.containsKey(id))) {
+      try {
+        final json = await _call('/dialogs/get', [id, false, true]);
+        if (json is! Map<String, Object?>) continue;
+        _dialogs[id] = dialogOf(
+          id,
+          json,
+          serverId: serverId,
+          now: now,
+          answer: await _answerOf(json['type'] as String? ?? ''),
+        );
+      } on ServerError {
+        // Answered or expired after the list was read.
+      }
+    }
+    return [for (final id in open) ?_dialogs[id]];
+  }
+
+  Future<Map<String, DialogField>> _answerOf(String type) async {
+    if (_dialogAnswers[type] case final known?) return known;
+    final info = await _call('/dialogs/getTypeInfo', [type]);
+    final fields = info is Map ? info['in'] : null;
+    return _dialogAnswers[type] = {
+      if (fields is Map<String, Object?>)
+        for (final MapEntry(:key, :value) in fields.entries)
+          key: DialogField(
+            name: key,
+            type: '$value',
+            options: dialogAnswerFlags.contains(key)
+                ? const []
+                : await _optionsOf('$value'),
+          ),
+    };
+  }
+
+  Future<List<DialogOption>> _optionsOf(String type) async {
+    final enumClass = enumClassOf(type);
+    if (enumClass == null) return const [];
+    try {
+      return [
+        for (final option in _maps(
+          await _call('/config/listEnum', [enumClass]),
+        ))
+          if (option['name'] case final String name)
+            DialogOption(
+              value: name,
+              label: option['label'] as String? ?? name,
+            ),
+      ];
+    } on ServerError {
+      return const [];
+    }
   }
 
   Future<List<PackageArchive>> _archivesOf(
