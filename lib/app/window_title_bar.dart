@@ -71,7 +71,7 @@ class _WindowTitleBarState extends State<WindowTitleBar> {
             ),
             _CaptionButton(
               glyph: _closeGlyph,
-              onTap: widget.window.quit,
+              onTap: widget.window.hideToTray,
               hoverColor: const Color(0xFFC42B1C),
               hoverForeground: Colors.white,
             ),

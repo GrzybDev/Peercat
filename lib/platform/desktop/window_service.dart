@@ -1,7 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 
-/// Controls the main window, which draws its own title bar.
+/// Shows and hides the main window, which draws its own title bar; closing it
+/// keeps Peercat running in the tray.
 class WindowService {
   /// Wraps the app's main window.
   ///
@@ -9,20 +10,42 @@ class WindowService {
   new(Window window) : _window = window;
 
   final Window _window;
+  bool _quitting = false;
 
   /// Whether the window is maximised.
   final ValueNotifier<bool> maximized = ValueNotifier(false);
 
-  /// Replaces the system title bar with the app's own.
+  /// Replaces the system title bar with the app's own and makes closing the
+  /// window hide it to the tray.
   void start() {
     _window
       ..titleBarStyle = TitleBarStyle.hidden
       ..addListener((event) {
-        if (event is WindowMaximizedEvent || event is WindowRestoredEvent) {
-          maximized.value = _window.isMaximized;
+        switch (event) {
+          case WindowCloseRequestedEvent(:final request) when !_quitting:
+            request.cancel();
+            hideToTray();
+          case WindowMaximizedEvent() || WindowRestoredEvent():
+            maximized.value = _window.isMaximized;
+          default:
         }
       });
     maximized.value = _window.isMaximized;
+  }
+
+  /// Brings the window to the front, also from the tray.
+  void show() {
+    _window
+      ..isVisibleInTaskbar = true
+      ..show()
+      ..focus();
+  }
+
+  /// Hides the window and its taskbar button; the tray icon stays.
+  void hideToTray() {
+    _window
+      ..hide()
+      ..isVisibleInTaskbar = false;
   }
 
   /// Minimises the window to the taskbar.
@@ -39,6 +62,9 @@ class WindowService {
   void setMaximizeButtonBounds(Rect bounds) =>
       _window.setMaximizeButtonBounds(bounds.toNative());
 
-  /// Closes the window, which ends the app.
-  void quit() => _window.close();
+  /// Closes the window for good, which ends the app.
+  void quit() {
+    _quitting = true;
+    _window.close();
+  }
 }

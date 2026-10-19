@@ -1,6 +1,8 @@
 {
   "@@locale": "en",
   "appTitle": "Peercat",
+  "trayOpen": "Open Peercat",
+  "trayQuit": "Quit",
   "integrationTitle": "System integration",
   "receivedTitle": "Received from the system",
   "receivedEmpty": "Magnet links and files opened with Peercat appear here.",

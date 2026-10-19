@@ -31,6 +31,14 @@ android {
         versionName = flutter.versionName
     }
 
+    packaging {
+        jniLibs {
+            // cnativeapi's build hook ships its library to every target, but only the
+            // desktop window, tray and autostart code calls into it.
+            excludes += "**/libcnativeapi.so"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

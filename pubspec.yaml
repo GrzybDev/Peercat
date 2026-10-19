@@ -31,5 +31,10 @@ flutter:
   generate: true
   uses-material-design: true
   assets:
-    - branding/logo-256.png
+    # Read by the Windows tray, toasts and title bar; Android draws its icons
+    # from its own resources.
+    - path: branding/logo.ico
+      platforms: [windows]
+    - path: branding/logo-256.png
+      platforms: [windows]
     - THIRD-PARTY-NOTICES.md
