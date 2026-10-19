@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metalink xmlns="urn:ietf:params:xml:ns:metalink">
+  <file name="sample-small.bin">
+    <size>65536</size>
+    <url>http://peercat-jd-files:8000/files/sample-small.bin?from=container</url>
+  </file>
+  <file name="sample-medium.bin">
+    <size>4000000</size>
+    <url>http://peercat-jd-files:8000/files/sample-medium.bin?from=container</url>
+  </file>
+</metalink>

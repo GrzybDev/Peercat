@@ -79,6 +79,9 @@ enum Capability {
   /// Review added links before they download.
   linkGrabber,
 
+  /// Reset, force, enable and prioritise single links of a package.
+  links,
+
   /// Ask a person to solve captchas.
   captchas,
 

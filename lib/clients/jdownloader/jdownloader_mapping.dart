@@ -177,6 +177,59 @@ HosterPriority priorityOf(Object? value) => switch (value) {
   _ => .normal,
 };
 
+/// Returns JDownloader's name for a priority.
+///
+/// [priority] the priority.
+String priorityName(HosterPriority priority) => switch (priority) {
+  .highest => 'HIGHEST',
+  .higher => 'HIGHER',
+  .high => 'HIGH',
+  .normal => 'DEFAULT',
+  .low => 'LOW',
+  .lower => 'LOWER',
+  .lowest => 'LOWEST',
+};
+
+/// Reads an archive of a package.
+///
+/// [json] the archive's status as JDownloader reports it.
+/// [settings] the archive's settings, with its passwords, if known.
+/// [extraction] the extraction status of the package's files, by file name.
+PackageArchive archiveOf(
+  Map<String, Object?> json,
+  Map<String, Object?>? settings,
+  Map<Object?, Object?> extraction,
+) {
+  final parts = <String, ArchivePartState>{
+    if (json['states'] case final Map<String, Object?> states)
+      for (final MapEntry(:key, :value) in states.entries)
+        key: switch (value) {
+          'COMPLETE' => .complete,
+          'INCOMPLETE' => .incomplete,
+          _ => .missing,
+        },
+  };
+  final results = {for (final part in parts.keys) extraction[part]};
+  final passwords = settings?['passwords'];
+  return PackageArchive(
+    id: json['archiveId'] as String? ?? '',
+    name: json['archiveName'] as String? ?? '',
+    state: switch (json['controllerStatus']) {
+      'RUNNING' => .running,
+      'QUEUED' => .queued,
+      _ when results.contains('ERROR_PW') => .wrongPassword,
+      _ when results.any((result) => '$result'.startsWith('ERR')) => .failed,
+      _ when results.contains('RUNNING') => .running,
+      _ when results.contains('SUCCESSFUL') => .succeeded,
+      _ => .pending,
+    },
+    parts: parts,
+    password:
+        settings?['finalPassword'] as String? ??
+        (passwords is List ? passwords.whereType<String>().firstOrNull : null),
+  );
+}
+
 const _postProcessing = {
   'EXTRACTION',
   'FFMPEG',

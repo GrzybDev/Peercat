@@ -307,4 +307,34 @@ void main() {
       expect(item.progress, isNull);
     });
   });
+
+  test('an archive tells its parts, its password and how unpacking went', () {
+    final archive = archiveOf(
+      {
+        'archiveId': '57fdecf9',
+        'archiveName': 'whiskers',
+        'controllerId': -1,
+        'controllerStatus': 'NA',
+        'states': {
+          'whiskers.part1.rar': 'COMPLETE',
+          'whiskers.part2.rar': 'INCOMPLETE',
+          'whiskers.part3.rar': 'MISSING',
+        },
+        'type': 'RAR_MULTI',
+      },
+      {
+        'archiveId': '57fdecf9',
+        'passwords': ['whiskers-in-boots'],
+      },
+      {'whiskers.part1.rar': 'ERROR_PW', 'whiskers.part2.rar': 'NA'},
+    );
+
+    expect(archive.state, ExtractionState.wrongPassword);
+    expect(archive.password, 'whiskers-in-boots');
+    expect(archive.parts, {
+      'whiskers.part1.rar': ArchivePartState.complete,
+      'whiskers.part2.rar': ArchivePartState.incomplete,
+      'whiskers.part3.rar': ArchivePartState.missing,
+    });
+  });
 }

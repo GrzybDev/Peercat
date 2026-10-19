@@ -240,6 +240,7 @@ final class TransmissionClient implements DownloadClient {
       'alt_speed_enabled': enabled,
     }),
     ControlDownloads(:final control) => _controlAll(control),
+    LinksCommand() => throw const Unsupported(.links),
   };
 
   @override

@@ -1,7 +1,12 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_client.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_transport.dart';
+import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
@@ -39,7 +44,16 @@ void main() {
         expect(info.kind, ClientKind.jdownloader);
         expect(info.version, '50639');
         expect(info.route, 'http://127.0.0.1:3128');
-        expect(info.capabilities, {Capability.freeSpace});
+        expect(
+          info.capabilities,
+          containsAll([Capability.globalStartStop, Capability.removeWithData]),
+        );
+        expect(
+          info.capabilities,
+          isNot(
+            anyOf(contains(Capability.addMagnet), contains(Capability.labels)),
+          ),
+        );
       },
     );
 
@@ -127,13 +141,252 @@ void main() {
       );
     });
 
-    test('details tell the state and the address of each link', () {
+    test('details tell the archive, its parts and its password', () {
+      final details = run.results['archive details']! as PackageDetails;
+      final archive = details.archives.single;
+
+      expect(archive.name, 'peercat-notes');
+      expect(archive.state, ExtractionState.running);
+      expect(archive.parts, {'peercat-notes.zip': ArchivePartState.complete});
+      expect(archive.password, 'whiskers-in-boots');
+      expect(
+        links(details.item).single.url,
+        '$filesServer/files/peercat-notes.zip',
+      );
+    });
+
+    test('details of a package without archives', () {
       final details = run.results['running details']! as PackageDetails;
 
+      expect(details.archives, isEmpty);
       expect(details.item.state, ItemState.downloading);
       expect(
         links(details.item).single.url,
         '$filesServer/slow/sample-large.bin',
+      );
+    });
+  });
+
+  group('commands against recorded JDownloader answers', () {
+    late ReplayAdapter jd;
+    late ScenarioRun run;
+
+    setUpAll(() async {
+      jd = ReplayAdapter.scenario('local_commands');
+      run = ScenarioRun(jd.calls);
+      await commandsScenario(localClient(jd), run);
+    });
+
+    Snapshot before() => run.results['poll']! as Snapshot;
+    int uuid(String name) => int.parse(
+      before().items.firstWhere((item) => item.name == name).id.nativeId,
+    );
+    List<List<Object?>> sent(String step) => [
+      for (final call in run.calls[step]!) [call.path, ...call.params],
+    ];
+
+    test('asks exactly what was recorded and JDownloader accepted', () {
+      expect(jd.unexpected, isEmpty);
+      expect(jd.unused, isEmpty);
+    });
+
+    test('stops a package by disabling its links', () {
+      expect(sent('stop'), [
+        [
+          '/downloadsV2/setEnabled',
+          false,
+          <int>[],
+          [uuid('Slow large')],
+        ],
+      ]);
+    });
+
+    test(
+      'starts a package by enabling and resuming it, forcing on request',
+      () {
+        final package = [uuid('Slow large')];
+
+        expect(sent('start forced'), [
+          ['/downloadsV2/setEnabled', true, <int>[], package],
+          ['/downloadsV2/resumeLinks', <int>[], package],
+          ['/downloadsV2/forceDownload', <int>[], package],
+        ]);
+      },
+    );
+
+    test('moves packages, keeping their order, after another one', () {
+      final top = sent('move to top');
+      final down = sent('move down');
+      final pair = [
+        for (final item in before().items)
+          if (item.name == 'Slow large' || item.name == 'Busy host')
+            int.parse(item.id.nativeId),
+      ];
+
+      expect(top.last, [
+        '/downloadsV2/movePackages',
+        [uuid('Notes archive')],
+        -1,
+      ]);
+      expect(down.last, [
+        '/downloadsV2/movePackages',
+        [uuid('Notes archive')],
+        uuid('Finished and missing'),
+      ]);
+      expect(sent('move to bottom').last, [
+        '/downloadsV2/movePackages',
+        pair,
+        uuid('Duplicate'),
+      ]);
+      expect(sent('move up').last, [
+        '/downloadsV2/movePackages',
+        pair,
+        uuid('Disabled part'),
+      ]);
+    });
+
+    test('changes single links by their ids', () {
+      final missing =
+          (before().items
+                      .firstWhere((item) => item.name == 'Finished and missing')
+                      .extras
+                  as PackageExtras)
+              .links
+              .firstWhere((link) => link.state == .error);
+      final id = int.parse(missing.id.nativeId);
+
+      expect(sent('reset link'), [
+        [
+          '/downloadsV2/resetLinks',
+          [id],
+          <int>[],
+        ],
+      ]);
+      expect(sent('disable link'), [
+        [
+          '/downloadsV2/setEnabled',
+          false,
+          [id],
+          <int>[],
+        ],
+      ]);
+      expect(sent('link priority').single, containsAll(['HIGHEST']));
+      expect(sent('force link').single.first, '/downloadsV2/forceDownload');
+    });
+
+    test('renames and moves a package', () {
+      final notes = [uuid('Notes archive')];
+
+      expect(sent('rename'), [
+        ['/downloadsV2/renamePackage', notes.single, 'Notes archive (renamed)'],
+      ]);
+      expect(sent('move folder'), [
+        ['/downloadsV2/setDownloadDirectory', '/output/Moved notes', notes],
+      ]);
+    });
+
+    test('limits the speed through the settings and lifts the limit', () {
+      const general = 'org.jdownloader.settings.GeneralSettings';
+
+      expect(sent('limit speed'), [
+        ['/config/set', general, null, 'DownloadSpeedLimit', 512000],
+        ['/config/set', general, null, 'DownloadSpeedLimitEnabled', true],
+      ]);
+      expect(sent('unlimit speed'), [
+        ['/config/set', general, null, 'DownloadSpeedLimitEnabled', false],
+      ]);
+    });
+
+    test('ends a pause when starting all downloads', () {
+      expect(sent('pause all'), [
+        ['/downloadcontroller/pause', true],
+      ]);
+      expect(sent('start all'), [
+        ['/downloadcontroller/pause', false],
+        ['/downloadcontroller/start'],
+      ]);
+    });
+
+    test('refuses what JDownloader cannot do without asking it', () {
+      expect(
+        run.results['verify'],
+        isA<Unsupported>().having((e) => e.capability, 'of', Capability.verify),
+      );
+      expect(run.calls['verify'], isEmpty);
+      expect(
+        run.results['add magnet'],
+        isA<Unsupported>().having(
+          (e) => e.capability,
+          'of',
+          Capability.addMagnet,
+        ),
+      );
+      expect(run.calls['add magnet'], isEmpty);
+    });
+
+    test('adds links for review with the chosen name, folder and password', () {
+      expect(run.results['add links'], isA<AddResult>());
+      expect(sent('add links'), [
+        [
+          '/linkgrabberv2/addLinks',
+          {
+            'links': '$filesServer/slow/sample-medium.bin',
+            'packageName': 'Added by Peercat',
+            'destinationFolder': '/output/Added',
+            'extractPassword': 'whiskers-in-boots',
+            'overwritePackagizerRules': true,
+            'autostart': false,
+            'assignJobID': true,
+          },
+        ],
+      ]);
+    });
+
+    test('adds a container as a data URL of its kind', () {
+      final content = File('test/fixtures/jdownloader/samples.meta4')
+          .readAsBytesSync();
+
+      expect(sent('add container'), [
+        [
+          '/linkgrabberv2/addContainer',
+          'meta4',
+          'data:application/meta4;base64,${base64.encode(content)}',
+        ],
+      ]);
+    });
+
+    test('removes with the data through cleanup and without it plainly', () {
+      expect(sent('remove with data'), [
+        [
+          '/downloadsV2/cleanup',
+          <int>[],
+          [uuid('Finished and missing')],
+          'DELETE_ALL',
+          'REMOVE_LINKS_AND_DELETE_FILES',
+          'SELECTED',
+        ],
+      ]);
+      expect(sent('remove'), [
+        [
+          '/downloadsV2/removeLinks',
+          <int>[],
+          [uuid('Duplicate')],
+        ],
+      ]);
+    });
+
+    test('sees the changes in the next poll', () {
+      final after = run.results['poll after']! as Snapshot;
+      final names = [for (final item in after.items) item.name];
+
+      expect(names, contains('Notes archive (renamed)'));
+      expect(names, isNot(contains('Finished and missing')));
+      expect(names, isNot(contains('Duplicate')));
+      expect(
+        after.items
+            .firstWhere((item) => item.name == 'Notes archive (renamed)')
+            .savePath,
+        '/output/Moved notes',
       );
     });
   });

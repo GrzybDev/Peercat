@@ -1,7 +1,12 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:peercat/clients/http/server_http.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_client.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_local_transport.dart';
+import 'package:peercat/domain/add_request.dart';
+import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 
@@ -66,7 +71,10 @@ final class ScenarioRun {
 DownloadItem _item(Snapshot snapshot, String name) =>
     snapshot.items.firstWhere((item) => item.name == name);
 
-/// Connects, polls twice and reads the details of a package.
+List<HosterLink> _links(DownloadItem item) =>
+    (item.extras as PackageExtras).links;
+
+/// Connects, polls twice and reads the details of two packages.
 ///
 /// [client] the client under test.
 /// [run] collects what each step returned and sent.
@@ -75,7 +83,87 @@ Future<void> pollScenario(JDownloaderClient client, ScenarioRun run) async {
   final first = (await run.step('first poll', client.poll))!;
   await run.step('second poll', client.poll);
   await run.step(
+    'archive details',
+    () => client.details(_item(first, 'Notes archive').id),
+  );
+  await run.step(
     'running details',
     () => client.details(_item(first, 'Slow large').id),
   );
+}
+
+/// Carries out every command on the packages of [pollScenario].
+///
+/// [client] the client under test.
+/// [run] collects what each step returned and sent.
+Future<void> commandsScenario(JDownloaderClient client, ScenarioRun run) async {
+  final snapshot = (await run.step('poll', client.poll))!;
+  final slow = _item(snapshot, 'Slow large');
+  final busy = _item(snapshot, 'Busy host');
+  final notes = _item(snapshot, 'Notes archive');
+  final samples = _item(snapshot, 'Finished and missing');
+  final duplicate = _item(snapshot, 'Duplicate');
+  final missing = _links(samples).firstWhere((link) => link.state == .error);
+
+  Future<void> execute(String name, ClientCommand command) =>
+      run.step(name, () => client.execute(command));
+
+  await execute('stop', StopItems([slow.id]));
+  await execute('start forced', StartItems([slow.id], force: true));
+  await execute('move to top', MoveInQueue([notes.id], .top));
+  await execute('move down', MoveInQueue([notes.id], .down));
+  await execute('move to bottom', MoveInQueue([slow.id, busy.id], .bottom));
+  await execute('move up', MoveInQueue([slow.id, busy.id], .up));
+  await execute('reset link', ResetLinks([missing.id]));
+  await execute('disable link', SetLinksEnabled([missing.id], enabled: false));
+  await execute(
+    'link priority',
+    SetLinksPriority([_links(busy).single.id], .highest),
+  );
+  await execute('force link', ForceLinks([_links(busy).single.id]));
+  await execute('rename', RenameItem(notes.id, 'Notes archive (renamed)'));
+  await execute(
+    'move folder',
+    SetLocation([notes.id], '/output/Moved notes', moveData: true),
+  );
+  await execute(
+    'limit speed',
+    const SetGlobalSpeedLimits(downloadBytesPerSecond: 512000),
+  );
+  await execute('unlimit speed', const SetGlobalSpeedLimits());
+  await execute('pause all', const ControlDownloads(.pause));
+  await execute('start all', const ControlDownloads(.start));
+  await execute('verify', VerifyItems([slow.id]));
+
+  await run.step(
+    'add links',
+    () => client.add(
+      AddLinks(
+        [Uri.parse('$filesServer/slow/sample-medium.bin')],
+        packageName: 'Added by Peercat',
+        archivePassword: 'whiskers-in-boots',
+        destination: '/output/Added',
+        startPaused: true,
+      ),
+    ),
+  );
+  await run.step(
+    'add container',
+    () => client.add(
+      AddContainer(
+        File('test/fixtures/jdownloader/samples.meta4').readAsBytesSync(),
+        ContainerType.meta4,
+      ),
+    ),
+  );
+  await run.step(
+    'add magnet',
+    () => client.add(AddMagnet(Uri.parse('magnet:?xt=urn:btih:abc'))),
+  );
+  await execute(
+    'remove with data',
+    RemoveItems([samples.id], deleteData: true),
+  );
+  await execute('remove', RemoveItems([duplicate.id], deleteData: false));
+  await run.step('poll after', client.poll);
 }

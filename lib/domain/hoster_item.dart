@@ -115,10 +115,67 @@ final class const PackageExtras({
   this;
 }
 
+/// Where unpacking an archive stands.
+enum ExtractionState {
+  /// Not unpacked, for example while parts are missing.
+  pending,
+
+  /// Waiting for its turn.
+  queued,
+
+  /// Being unpacked.
+  running,
+
+  /// Unpacked.
+  succeeded,
+
+  /// Not unpacked because the password is wrong or missing.
+  wrongPassword,
+
+  /// Not unpacked because of another error.
+  failed,
+}
+
+/// Whether one part of an archive is on disk.
+enum ArchivePartState {
+  /// Downloaded completely.
+  complete,
+
+  /// Partly downloaded.
+  incomplete,
+
+  /// Not downloaded.
+  missing,
+}
+
+/// An archive in a package of links.
+final class const PackageArchive({
+  /// The server's id of the archive.
+  required final String id,
+
+  /// The archive's name.
+  required final String name,
+
+  /// Where unpacking stands.
+  required final ExtractionState state,
+
+  /// The parts by file name.
+  final Map<String, ArchivePartState> parts = const {},
+
+  /// The password used for unpacking, if one is set.
+  final String? password,
+}) {
+  /// Creates the archive.
+  this;
+}
+
 /// Everything about one package of links shown in its details.
 final class const PackageDetails({
   /// The package, with its links' addresses.
   required final DownloadItem item,
+
+  /// The archives in the package.
+  final List<PackageArchive> archives = const [],
 }) extends ItemDetails {
   /// Creates the details.
   this;

@@ -56,6 +56,11 @@ void main() {
         ScenarioRun(),
       );
       recorder.save('local_poll');
+      await commandsScenario(
+        localClient(recorder, address: address),
+        ScenarioRun(),
+      );
+      recorder.save('local_commands');
     },
   );
 }
@@ -187,6 +192,16 @@ Future<void> _prepare(JdTransport api) async {
   await call('/linkgrabberv2/moveToDownloadlist', [
     <int>[],
     [disabled],
+  ]);
+
+  final notes = await package('/downloadsV2', 'Notes archive');
+  final archives = await call('/extraction/getArchiveInfo', [
+    <int>[],
+    [notes],
+  ]);
+  await call('/extraction/setArchiveSettings', [
+    ((archives! as List).single as Map)['archiveId'],
+    {'finalPassword': 'whiskers-in-boots'},
   ]);
 
   await add('Duplicate', [

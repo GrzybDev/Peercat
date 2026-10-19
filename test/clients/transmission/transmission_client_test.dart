@@ -959,6 +959,23 @@ void main() {
         await middle.finish();
       },
     );
+
+    test('refuse the commands of file hosts through the future', () async {
+      final replay = _Replay(_v413, 'connect');
+      await replay.client.connect();
+
+      await expectLater(
+        replay.client.execute(ResetLinks([_id(_single)])),
+        throwsA(
+          isA<Unsupported>().having(
+            (e) => e.capability,
+            'capability',
+            Capability.links,
+          ),
+        ),
+      );
+      await replay.finish();
+    });
   });
 
   group('errors', () {

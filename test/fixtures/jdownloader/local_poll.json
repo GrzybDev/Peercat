@@ -626,6 +626,158 @@
     }
   },
   {
+    "path": "/downloadsV2/queryPackages",
+    "params": [
+      {
+        "bytesLoaded": true,
+        "bytesTotal": true,
+        "comment": true,
+        "enabled": true,
+        "eta": true,
+        "finished": true,
+        "hosts": true,
+        "priority": true,
+        "running": true,
+        "saveTo": true,
+        "speed": true,
+        "status": true,
+        "packageUUIDs": [
+          1792453632971
+        ]
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "bytesLoaded": 20292,
+          "saveTo": "/output/Notes archive",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Notes archive",
+          "statusIconKey": "true",
+          "finished": true,
+          "uuid": 1792453632971,
+          "bytesTotal": 20292,
+          "enabled": true,
+          "status": "Finished"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/downloadsV2/queryLinks",
+    "params": [
+      {
+        "addedDate": true,
+        "advancedStatus": true,
+        "bytesLoaded": true,
+        "bytesTotal": true,
+        "enabled": true,
+        "eta": true,
+        "extractionStatus": true,
+        "finished": true,
+        "finishedDate": true,
+        "host": true,
+        "priority": true,
+        "running": true,
+        "skipped": true,
+        "speed": true,
+        "status": true,
+        "url": true,
+        "packageUUIDs": [
+          1792453632971
+        ],
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "addedDate": 1792453631939,
+          "statusIconKey": "kc.370e711242839ea27f9f92017c21c769",
+          "finished": true,
+          "packageUUID": 1792453632971,
+          "uuid": 1792453632013,
+          "speed": 0,
+          "url": "http://peercat-jd-files:8000/files/peercat-notes.zip",
+          "enabled": true,
+          "bytesLoaded": 20292,
+          "advancedStatus": {
+            "PluginProgress": {
+              "current": 0,
+              "total": 145788,
+              "eta": -1,
+              "iconKey": "kc.370e711242839ea27f9f92017c21c769",
+              "label": "Extracting",
+              "id": "EXTRACTION"
+            },
+            "FinalLinkState": {
+              "iconKey": "true",
+              "label": "Finished",
+              "id": "FINISHED"
+            },
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "peercat-notes.zip",
+          "bytesTotal": 20292,
+          "finishedDate": 1792453633164,
+          "status": "Extracting"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/extraction/getArchiveInfo",
+    "params": [
+      [],
+      [
+        1792453632971
+      ]
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "archiveId": "57fdecf936796a0a8728b0508c63317a6d78329eaf8d604e6d88b7f467fd6e8c",
+          "archiveName": "peercat-notes",
+          "controllerId": 1792453633204,
+          "controllerStatus": "RUNNING",
+          "states": {
+            "peercat-notes.zip": "COMPLETE"
+          },
+          "type": "ZIP_SINGLE"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/extraction/getArchiveSettings",
+    "params": [
+      [
+        "57fdecf936796a0a8728b0508c63317a6d78329eaf8d604e6d88b7f467fd6e8c"
+      ]
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "passwords": [],
+          "finalPassword": "whiskers-in-boots",
+          "archiveId": "57fdecf936796a0a8728b0508c63317a6d78329eaf8d604e6d88b7f467fd6e8c"
+        }
+      ]
+    }
+  },
+  {
     "path": "/downloadsV2/queryLinks",
     "params": [
       {
@@ -734,6 +886,19 @@
           "status": "Download (peercat-jd-files)"
         }
       ]
+    }
+  },
+  {
+    "path": "/extraction/getArchiveInfo",
+    "params": [
+      [],
+      [
+        1792453632974
+      ]
+    ],
+    "status": 200,
+    "response": {
+      "data": []
     }
   }
 ]
