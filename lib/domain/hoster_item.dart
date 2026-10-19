@@ -180,3 +180,40 @@ final class const PackageDetails({
   /// Creates the details.
   this;
 }
+
+/// One package in the link grabber, where links wait for review before they
+/// download.
+final class const LinkGrabberPackage({
+  /// The package's id.
+  required final ItemId id,
+
+  /// The package's name.
+  required final String name,
+
+  /// The links, each with whether its file is still there.
+  required final List<HosterLink> links,
+
+  /// The total size in bytes, or null when unknown.
+  final int? sizeBytes,
+
+  /// The folder the package will download to.
+  final String? savePath,
+
+  /// The file hosts the links come from.
+  final List<String> hosts = const [],
+}) {
+  /// Creates the package.
+  this;
+}
+
+/// The link grabber of a server at one moment.
+final class const LinkGrabberSnapshot({
+  /// The packages, in their order.
+  required final List<LinkGrabberPackage> packages,
+
+  /// Whether the server is still collecting or checking links.
+  required final bool collecting,
+}) {
+  /// Creates the snapshot.
+  this;
+}

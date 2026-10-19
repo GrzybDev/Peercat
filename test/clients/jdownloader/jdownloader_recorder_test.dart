@@ -2,6 +2,7 @@
 // and which reaches the invented files at http://peercat-jd-files:8000:
 // PEERCAT_JDOWNLOADER=http://127.0.0.1:13128 flutter test <this file>
 // Preparing deletes everything in that JDownloader's lists and folders.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -193,6 +194,20 @@ Future<void> _prepare(JdTransport api) async {
     <int>[],
     [disabled],
   ]);
+
+  final container = base64.encode(
+    File('test/fixtures/jdownloader/samples.meta4').readAsBytesSync(),
+  );
+  await call('/linkgrabberv2/addContainer', [
+    'meta4',
+    'data:application/meta4;base64,$container',
+  ]);
+  await until(
+    'the collected container',
+    () async =>
+        await call('/linkgrabberv2/isCollecting') == false &&
+        (await query('/linkgrabberv2/queryPackages', {})).length == 2,
+  );
 
   final notes = await package('/downloadsV2', 'Notes archive');
   final archives = await call('/extraction/getArchiveInfo', [

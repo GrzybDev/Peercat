@@ -18,7 +18,8 @@ import 'package:peercat/domain/server.dart';
 
 /// A JDownloader 2, reached through My.JDownloader or its local API.
 ///
-/// Items are the packages of the download list.
+/// Items are the packages of the download list; the link grabber, where
+/// added links wait for review, is read with [linkGrabber].
 final class JDownloaderClient implements DownloadClient {
   /// Creates a client that calls JDownloader through a transport.
   ///
@@ -93,6 +94,7 @@ final class JDownloaderClient implements DownloadClient {
     Capability.freeSpace,
     Capability.addLinks,
     Capability.addContainers,
+    Capability.linkGrabber,
     Capability.links,
     Capability.extraction,
     Capability.globalStartStop,
@@ -181,7 +183,7 @@ final class JDownloaderClient implements DownloadClient {
 
   @override
   Future<ItemDetails> details(ItemId id) async {
-    final package = _intOf(id);
+    final package = _downloadIdOf(id);
     final now = _clock();
     final [packages, links, archives] = await Future.wait([
       _call('$_downloads/queryPackages', [
@@ -215,33 +217,44 @@ final class JDownloaderClient implements DownloadClient {
   Future<void> execute(ClientCommand command) async {
     switch (command) {
       case StartItems(:final ids, :final force):
-        final packages = _idsOf(ids);
-        await _call('$_downloads/setEnabled', [true, <int>[], packages]);
+        await _inBothLists(ids, (api, packages) {
+          return _call('$api/setEnabled', [true, <int>[], packages]);
+        });
+        final downloads = _split(ids).downloads;
+        if (downloads.isEmpty) return;
         // JDownloader has no start for single packages: enabled links wait
         // for the global start, and resuming lets failed links try again.
-        await _call('$_downloads/resumeLinks', [<int>[], packages]);
+        await _call('$_downloads/resumeLinks', [<int>[], downloads]);
         if (force) {
-          await _call('$_downloads/forceDownload', [<int>[], packages]);
+          await _call('$_downloads/forceDownload', [<int>[], downloads]);
         }
       case StopItems(:final ids):
-        await _call('$_downloads/setEnabled', [false, <int>[], _idsOf(ids)]);
-      case RemoveItems(:final ids, deleteData: true):
-        await _call('$_downloads/cleanup', [
-          <int>[],
-          _idsOf(ids),
-          'DELETE_ALL',
-          'REMOVE_LINKS_AND_DELETE_FILES',
-          'SELECTED',
-        ]);
-      case RemoveItems(:final ids):
-        await _call('$_downloads/removeLinks', [<int>[], _idsOf(ids)]);
+        await _inBothLists(ids, (api, packages) {
+          return _call('$api/setEnabled', [false, <int>[], packages]);
+        });
+      case RemoveItems(:final ids, :final deleteData):
+        await _inBothLists(ids, (api, packages) {
+          return deleteData && api == _downloads
+              ? _call('$api/cleanup', [
+                  <int>[],
+                  packages,
+                  'DELETE_ALL',
+                  'REMOVE_LINKS_AND_DELETE_FILES',
+                  'SELECTED',
+                ])
+              : _call('$api/removeLinks', [<int>[], packages]);
+        });
       case MoveInQueue(:final ids, :final move):
-        await _move(_idsOf(ids), move);
+        await _inBothLists(ids, (api, packages) => _move(api, packages, move));
       case SetLocation(:final ids, :final path):
         // JDownloader always moves the files already downloaded.
-        await _call('$_downloads/setDownloadDirectory', [path, _idsOf(ids)]);
+        await _inBothLists(ids, (api, packages) {
+          return _call('$api/setDownloadDirectory', [path, packages]);
+        });
       case RenameItem(:final id, :final name):
-        await _call('$_downloads/renamePackage', [_intOf(id), name]);
+        await _inBothLists([id], (api, packages) {
+          return _call('$api/renamePackage', [packages.single, name]);
+        });
       // JDownloader does not upload, so only the download limit applies.
       case SetGlobalSpeedLimits(:final downloadBytesPerSecond):
         if (downloadBytesPerSecond != null) {
@@ -263,21 +276,33 @@ final class JDownloaderClient implements DownloadClient {
             await _call('/downloadcontroller/stop');
         }
       case ResetLinks(:final links):
-        await _call('$_downloads/resetLinks', [_idsOf(links), <int>[]]);
+        await _call('$_downloads/resetLinks', [
+          _downloadLinksOf(links),
+          <int>[],
+        ]);
       case ForceLinks(:final links):
-        await _call('$_downloads/forceDownload', [_idsOf(links), <int>[]]);
+        await _call('$_downloads/forceDownload', [
+          _downloadLinksOf(links),
+          <int>[],
+        ]);
       case SetLinksEnabled(:final links, :final enabled):
-        await _call('$_downloads/setEnabled', [
-          enabled,
-          _idsOf(links),
-          <int>[],
-        ]);
+        await _inBothLists(links, (api, ids) {
+          return _call('$api/setEnabled', [enabled, ids, <int>[]]);
+        });
       case SetLinksPriority(:final links, :final priority):
-        await _call('$_downloads/setPriority', [
-          priorityName(priority),
-          _idsOf(links),
-          <int>[],
-        ]);
+        await _inBothLists(links, (api, ids) {
+          return _call('$api/setPriority', [
+            priorityName(priority),
+            ids,
+            <int>[],
+          ]);
+        });
+      case MoveToDownloadList(:final ids):
+        final (:downloads, :grabber) = _split(ids);
+        if (downloads.isNotEmpty) {
+          throw ArgumentError.value(ids, 'ids', 'Not in the link grabber');
+        }
+        await _call('$_grabber/moveToDownloadlist', [<int>[], grabber]);
       case VerifyItems():
         throw const Unsupported(.verify);
       case SetLabels():
@@ -327,6 +352,50 @@ final class JDownloaderClient implements DownloadClient {
         throw const Unsupported(.addTorrentFile);
     }
     return const AddResult();
+  }
+
+  /// Fetches the link grabber, where added links wait for review.
+  Future<LinkGrabberSnapshot> linkGrabber() async {
+    final now = _clock();
+    final [packages, links, collecting] = await Future.wait([
+      _call('$_grabber/queryPackages', [
+        {'bytesTotal': true, 'hosts': true, 'saveTo': true},
+      ]),
+      _queryLinks('$_grabber/queryLinks', {
+        'availability': true,
+        'bytesTotal': true,
+        'enabled': true,
+        'host': true,
+        'priority': true,
+        'status': true,
+        'url': true,
+      }),
+      _call('$_grabber/isCollecting'),
+    ]);
+    final linksOfPackage = groupBy(
+      links! as List<Map<String, Object?>>,
+      _packageUuidOf,
+    );
+    return LinkGrabberSnapshot(
+      packages: [
+        for (final package in _maps(packages))
+          LinkGrabberPackage(
+            id: ItemId(serverId, '$linkGrabberPrefix${package['uuid']}'),
+            name: package['name'] as String? ?? '',
+            links: [
+              for (final link in [...?linksOfPackage[_uuidOf(package)]])
+                linkOf(link, serverId: serverId, now: now, inLinkGrabber: true),
+            ],
+            sizeBytes: switch (package['bytesTotal']) {
+              final int bytes when bytes >= 0 => bytes,
+              _ => null,
+            },
+            savePath: package['saveTo'] as String?,
+            hosts: [...?(package['hosts'] as List?)?.whereType<String>()],
+          ),
+      ],
+      collecting: collecting == true,
+    );
   }
 
   @override
@@ -424,11 +493,9 @@ final class JDownloaderClient implements DownloadClient {
     ];
   }
 
-  Future<void> _move(List<int> chosen, QueueMove move) async {
+  Future<void> _move(String api, List<int> chosen, QueueMove move) async {
     final order = [
-      for (final package in _maps(
-        await _call('$_downloads/queryPackages', [{}]),
-      ))
+      for (final package in _maps(await _call('$api/queryPackages', [{}])))
         _uuidOf(package),
     ];
     final selected = order.where(chosen.contains).toList();
@@ -442,7 +509,7 @@ final class JDownloaderClient implements DownloadClient {
       .down => min(before(selected.last) + 1, others.length),
       .bottom => others.length,
     };
-    await _call('$_downloads/movePackages', [
+    await _call('$api/movePackages', [
       selected,
       if (position == 0) _top else others[position - 1],
     ]);
@@ -451,11 +518,44 @@ final class JDownloaderClient implements DownloadClient {
   Future<void> _setting(String key, Object value) =>
       _call('/config/set', [_generalSettings, null, key, value]);
 
-  static List<int> _idsOf(List<ItemId> ids) => [
-    for (final id in ids) _intOf(id),
-  ];
+  Future<void> _inBothLists(
+    List<ItemId> ids,
+    Future<Object?> Function(String api, List<int> ids) call,
+  ) async {
+    final (:downloads, :grabber) = _split(ids);
+    await Future.wait([
+      if (downloads.isNotEmpty) call(_downloads, downloads),
+      if (grabber.isNotEmpty) call(_grabber, grabber),
+    ]);
+  }
 
-  static int _intOf(ItemId id) => int.parse(id.nativeId);
+  List<int> _downloadLinksOf(List<ItemId> ids) {
+    final (:downloads, :grabber) = _split(ids);
+    if (grabber.isNotEmpty) {
+      throw ArgumentError.value(ids, 'ids', 'Not in the download list');
+    }
+    return downloads;
+  }
+
+  int _downloadIdOf(ItemId id) => _downloadLinksOf([id]).single;
+
+  static ({List<int> downloads, List<int> grabber}) _split(List<ItemId> ids) {
+    final downloads = <int>[];
+    final grabber = <int>[];
+    for (final id in ids) {
+      (_inLinkGrabber(id) ? grabber : downloads).add(_intOf(id));
+    }
+    return (downloads: downloads, grabber: grabber);
+  }
+
+  static bool _inLinkGrabber(ItemId id) =>
+      id.nativeId.startsWith(linkGrabberPrefix);
+
+  static int _intOf(ItemId id) => int.parse(
+    _inLinkGrabber(id)
+        ? id.nativeId.substring(linkGrabberPrefix.length)
+        : id.nativeId,
+  );
 
   static int _uuidOf(Map<String, Object?> json) => json['uuid']! as int;
 

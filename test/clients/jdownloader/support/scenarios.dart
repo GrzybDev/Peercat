@@ -74,7 +74,8 @@ DownloadItem _item(Snapshot snapshot, String name) =>
 List<HosterLink> _links(DownloadItem item) =>
     (item.extras as PackageExtras).links;
 
-/// Connects, polls twice and reads the details of two packages.
+/// Connects, polls twice, reads the details of two packages and the link
+/// grabber.
 ///
 /// [client] the client under test.
 /// [run] collects what each step returned and sent.
@@ -90,6 +91,7 @@ Future<void> pollScenario(JDownloaderClient client, ScenarioRun run) async {
     'running details',
     () => client.details(_item(first, 'Slow large').id),
   );
+  await run.step('link grabber', client.linkGrabber);
 }
 
 /// Carries out every command on the packages of [pollScenario].
@@ -134,6 +136,29 @@ Future<void> commandsScenario(JDownloaderClient client, ScenarioRun run) async {
   await execute('pause all', const ControlDownloads(.pause));
   await execute('start all', const ControlDownloads(.start));
   await execute('verify', VerifyItems([slow.id]));
+
+  final grabber = (await run.step('link grabber', client.linkGrabber))!;
+  final collected = grabber.packages;
+  await execute(
+    'grabber folder',
+    SetLocation(
+      [collected.first.id],
+      '/output/From container',
+      moveData: false,
+    ),
+  );
+  await execute(
+    'grabber rename',
+    RenameItem(collected.first.id, 'Container samples'),
+  );
+  await execute(
+    'grabber uncheck',
+    SetLinksEnabled([collected.last.links.first.id], enabled: false),
+  );
+  await execute(
+    'grabber confirm',
+    MoveToDownloadList([for (final package in collected) package.id]),
+  );
 
   await run.step(
     'add links',

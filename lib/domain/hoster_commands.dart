@@ -73,3 +73,11 @@ final class SetLinksPriority extends LinksCommand {
   /// The new priority.
   final HosterPriority priority;
 }
+
+/// Moves reviewed packages from the link grabber to the download list.
+final class MoveToDownloadList extends ItemsCommand {
+  /// Creates the command.
+  ///
+  /// [ids] the packages in the link grabber.
+  new(super.ids);
+}

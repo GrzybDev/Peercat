@@ -900,5 +900,87 @@
     "response": {
       "data": []
     }
+  },
+  {
+    "path": "/linkgrabberv2/queryPackages",
+    "params": [
+      {
+        "bytesTotal": true,
+        "hosts": true,
+        "saveTo": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "saveTo": "/output/sample-small",
+          "hosts": [
+            "http links"
+          ],
+          "name": "sample-small",
+          "uuid": 1792453636122,
+          "bytesTotal": 65536
+        },
+        {
+          "saveTo": "/output/sample-medium",
+          "hosts": [
+            "http links"
+          ],
+          "name": "sample-medium",
+          "uuid": 1792453636376,
+          "bytesTotal": 4000000
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/isCollecting",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": false
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinks",
+    "params": [
+      {
+        "availability": true,
+        "bytesTotal": true,
+        "enabled": true,
+        "host": true,
+        "priority": true,
+        "status": true,
+        "url": true,
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "host": "http links",
+          "name": "sample-small.bin",
+          "availability": "ONLINE",
+          "packageUUID": 1792453636122,
+          "uuid": 1792453636123,
+          "bytesTotal": 65536,
+          "url": "http://peercat-jd-files:8000/files/sample-small.bin",
+          "enabled": true
+        },
+        {
+          "host": "http links",
+          "name": "sample-medium.bin",
+          "availability": "ONLINE",
+          "packageUUID": 1792453636376,
+          "uuid": 1792453636377,
+          "bytesTotal": 4000000,
+          "url": "http://peercat-jd-files:8000/files/sample-medium.bin",
+          "enabled": true
+        }
+      ]
+    }
   }
 ]

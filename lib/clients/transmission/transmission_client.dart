@@ -241,6 +241,7 @@ final class TransmissionClient implements DownloadClient {
     }),
     ControlDownloads(:final control) => _controlAll(control),
     LinksCommand() => throw const Unsupported(.links),
+    MoveToDownloadList() => throw const Unsupported(.linkGrabber),
   };
 
   @override

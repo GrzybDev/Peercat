@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_client.dart';
+import 'package:peercat/clients/jdownloader/jdownloader_mapping.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_transport.dart';
 import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/capability.dart';
@@ -46,7 +47,11 @@ void main() {
         expect(info.route, 'http://127.0.0.1:3128');
         expect(
           info.capabilities,
-          containsAll([Capability.globalStartStop, Capability.removeWithData]),
+          containsAll([
+            Capability.linkGrabber,
+            Capability.globalStartStop,
+            Capability.removeWithData,
+          ]),
         );
         expect(
           info.capabilities,
@@ -164,6 +169,21 @@ void main() {
         links(details.item).single.url,
         '$filesServer/slow/sample-large.bin',
       );
+    });
+
+    test('lists the link grabber with whether each file is there', () {
+      final grabber = run.results['link grabber']! as LinkGrabberSnapshot;
+
+      expect(grabber.collecting, isFalse);
+      expect(
+        [for (final package in grabber.packages) package.name],
+        ['sample-small', 'sample-medium'],
+      );
+      final package = grabber.packages.first;
+      expect(package.id.nativeId, startsWith(linkGrabberPrefix));
+      expect(package.links.single.availability, LinkAvailability.online);
+      expect(package.links.single.id.nativeId, startsWith(linkGrabberPrefix));
+      expect(package.sizeBytes, 65536);
     });
   });
 
@@ -324,6 +344,39 @@ void main() {
       expect(run.calls['add magnet'], isEmpty);
     });
 
+    test('reviews the link grabber with the methods of the link grabber', () {
+      final grabber = run.results['link grabber']! as LinkGrabberSnapshot;
+      int id(ItemId item) =>
+          int.parse(item.nativeId.substring(linkGrabberPrefix.length));
+      final first = id(grabber.packages.first.id);
+
+      expect(sent('grabber folder'), [
+        [
+          '/linkgrabberv2/setDownloadDirectory',
+          '/output/From container',
+          [first],
+        ],
+      ]);
+      expect(sent('grabber rename'), [
+        ['/linkgrabberv2/renamePackage', first, 'Container samples'],
+      ]);
+      expect(sent('grabber uncheck'), [
+        [
+          '/linkgrabberv2/setEnabled',
+          false,
+          [id(grabber.packages.last.links.first.id)],
+          <int>[],
+        ],
+      ]);
+      expect(sent('grabber confirm'), [
+        [
+          '/linkgrabberv2/moveToDownloadlist',
+          <int>[],
+          [for (final package in grabber.packages) id(package.id)],
+        ],
+      ]);
+    });
+
     test('adds links for review with the chosen name, folder and password', () {
       expect(run.results['add links'], isA<AddResult>());
       expect(sent('add links'), [
@@ -387,6 +440,12 @@ void main() {
             .firstWhere((item) => item.name == 'Notes archive (renamed)')
             .savePath,
         '/output/Moved notes',
+      );
+      expect(
+        after.items
+            .firstWhere((item) => item.name == 'Container samples')
+            .savePath,
+        '/output/From container',
       );
     });
   });

@@ -1,6 +1,10 @@
 import 'package:collection/collection.dart';
 import 'package:peercat/domain/item.dart';
 
+/// Starts the ids of packages and links in the link grabber, which
+/// JDownloader handles with methods of their own.
+const linkGrabberPrefix = 'grabber/';
+
 /// The fields of a package that the list shows.
 const packageFields = {
   'bytesLoaded': true,
@@ -36,22 +40,27 @@ const linkFields = {
   'status': true,
 };
 
-/// Reads a link of the download list.
+/// Reads a link of the download list or of the link grabber.
 ///
 /// [json] the link as JDownloader reports it; absent flags are false, as
 /// JDownloader leaves out values equal to their defaults.
 /// [serverId] the server the link belongs to.
 /// [now] when the answer arrived, for wait countdowns.
+/// [inLinkGrabber] whether the link waits in the link grabber.
 HosterLink linkOf(
   Map<String, Object?> json, {
   required String serverId,
   required DateTime now,
+  bool inLinkGrabber = false,
 }) {
   final status = _statuses(json['advancedStatus']);
   final (state, problem, wait) = _linkState(json, status);
   final bytesTotal = _positive(json['bytesTotal']);
   return HosterLink(
-    id: ItemId(serverId, '${json['uuid']}'),
+    id: ItemId(
+      serverId,
+      '${inLinkGrabber ? linkGrabberPrefix : ''}${json['uuid']}',
+    ),
     name: json['name'] as String? ?? '',
     state: state,
     rawState: _rawStateOf(status),
@@ -65,7 +74,7 @@ HosterLink linkOf(
     waitUntil: wait == null ? null : now.add(wait),
     enabled: json['enabled'] == true,
     priority: priorityOf(json['priority']),
-    availability: _availabilityOf(status),
+    availability: _availabilityOf(json, status),
     errorText: problem,
     addedAt: _date(json['addedDate']),
     finishedAt: _date(json['finishedDate']),
@@ -325,10 +334,10 @@ String _rawStateOf(_Statuses status) => [
     },
 ].join(', ');
 
-LinkAvailability _availabilityOf(_Statuses status) =>
-    switch (status['AvailableStatus']?['id']) {
-      'TRUE' => .online,
-      'FALSE' => .offline,
+LinkAvailability _availabilityOf(Map<String, Object?> json, _Statuses status) =>
+    switch (json['availability'] ?? status['AvailableStatus']?['id']) {
+      'ONLINE' || 'TRUE' => .online,
+      'OFFLINE' || 'FALSE' => .offline,
       _ => .unknown,
     };
 

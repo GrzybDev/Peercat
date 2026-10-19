@@ -201,6 +201,21 @@ void main() {
       expect(link.state, ItemState.queued);
       expect(link.availability, LinkAvailability.online);
     });
+
+    test('of the link grabber has an id the link grabber methods know', () {
+      final link = linkOf(
+        {'uuid': 1792451263135, 'availability': 'OFFLINE'},
+        serverId: 'desk',
+        now: _now,
+        inLinkGrabber: true,
+      );
+
+      expect(
+        link.id,
+        const ItemId('desk', '${linkGrabberPrefix}1792451263135'),
+      );
+      expect(link.availability, LinkAvailability.offline);
+    });
   });
 
   group('a package', () {
