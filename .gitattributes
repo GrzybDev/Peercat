@@ -10,3 +10,5 @@
 *.webp binary
 *.jar binary
 *.torrent binary
+*.ttf binary
+*.otf binary

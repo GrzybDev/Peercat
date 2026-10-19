@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/theme/peercat_theme.dart';
 import 'package:peercat/app/window_title_bar.dart';
 import 'package:peercat/features/integration/integration_page.dart';
 import 'package:peercat/l10n/app_localizations.dart';
@@ -10,7 +11,10 @@ class PeercatApp extends ConsumerWidget {
   /// Creates the root widget.
   const new({super.key});
 
-  static const _seed = Color(0xFF2B4EE6);
+  // Built once: rebuilt themes never compare equal, and every change of the
+  // theme animates the whole app.
+  static final ThemeData _theme = PeercatTheme.light();
+  static final ThemeData _darkTheme = PeercatTheme.dark();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,8 +29,8 @@ class PeercatApp extends ConsumerWidget {
         ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      theme: ThemeData(colorSchemeSeed: _seed),
-      darkTheme: ThemeData(colorSchemeSeed: _seed, brightness: .dark),
+      theme: _theme,
+      darkTheme: _darkTheme,
       builder: desktop == null
           ? null
           : (context, child) => Column(

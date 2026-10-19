@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart' show DragToMoveArea;
+import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/desktop/window_service.dart';
 
@@ -18,7 +19,7 @@ class WindowTitleBar extends StatefulWidget {
 }
 
 class _WindowTitleBarState extends State<WindowTitleBar> {
-  static const _height = 40.0;
+  static const _height = 34.0;
 
   // Glyphs of the Segoe Fluent Icons font that Windows 11 draws its own
   // caption buttons with.
@@ -31,11 +32,12 @@ class _WindowTitleBarState extends State<WindowTitleBar> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = PeercatColors.of(context);
     WidgetsBinding.instance.addPostFrameCallback((_) => _reportMaximize());
 
     return Material(
-      color: colors.surfaceContainer,
+      color: colors.surface,
+      shape: Border(bottom: BorderSide(color: colors.line)),
       child: SizedBox(
         height: _height,
         child: Row(
@@ -47,10 +49,11 @@ class _WindowTitleBarState extends State<WindowTitleBar> {
                   child: Row(
                     children: [
                       Image.asset('branding/logo-256.png', width: 18),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Text(
                         AppLocalizations.of(context).appTitle,
-                        style: Theme.of(context).textTheme.labelLarge,
+                        style: Theme.of(context).textTheme.bodySmall!
+                            .copyWith(fontWeight: .w400, color: colors.ink2),
                       ),
                     ],
                   ),
@@ -72,8 +75,8 @@ class _WindowTitleBarState extends State<WindowTitleBar> {
             _CaptionButton(
               glyph: _closeGlyph,
               onTap: widget.window.hideToTray,
-              hoverColor: const Color(0xFFC42B1C),
-              hoverForeground: Colors.white,
+              hoverColor: PeercatColors.closeHover,
+              hoverForeground: PeercatColors.onCloseHover,
             ),
           ],
         ),
@@ -113,13 +116,13 @@ class _CaptionButtonState extends State<_CaptionButton> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = PeercatColors.of(context);
     final background = _hovered
-        ? widget.hoverColor ?? colors.onSurface.withValues(alpha: 0.08)
+        ? widget.hoverColor ?? colors.ink.withValues(alpha: 0.08)
         : Colors.transparent;
     final foreground = _hovered && widget.hoverForeground != null
         ? widget.hoverForeground!
-        : colors.onSurface;
+        : colors.ink2;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),

@@ -18,6 +18,38 @@ what they refer to, which does not mean that their owners endorse Peercat.
 
 ## Components
 
+### Archivo
+
+- Website: https://github.com/Omnibus-Type/Archivo
+- Version: 2.001, from the `ofl/archivo` folder of https://github.com/google/fonts
+- Licence: OFL-1.1 (see "SIL Open Font License 1.1")
+- Copyright: Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+- Builds: Android, Windows and Linux
+- Use: the typeface of the whole interface, a variable font (width 62–125, weight 100–900) that the builds carry as
+  `assets/fonts/archivo/Archivo-Variable.ttf`.
+
+### IBM Plex Mono
+
+- Website: https://github.com/IBM/plex
+- Version: 2.3, from the `ofl/ibmplexmono` folder of https://github.com/google/fonts
+- Licence: OFL-1.1 (see "SIL Open Font License 1.1")
+- Copyright: Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+- Builds: Android, Windows and Linux
+- Use: the monospaced typeface for hashes, addresses, paths and keyboard shortcuts, in the Regular, Medium and
+  SemiBold weights that the builds carry in `assets/fonts/ibm_plex_mono/`.
+
+### Material Symbols
+
+- Website: https://fonts.google.com/icons (https://github.com/google/material-design-icons)
+- Dart package: material_symbols_icons 4.2960.0 (https://github.com/timmaffett/material_symbols_icons), with version
+  2.960 of the font
+- Licence: Apache-2.0 (see "Apache License 2.0")
+- Copyright: Copyright 2023 Google (the icon fonts) and Tim Maffett (the package code), as the package's `LICENSE`
+  gives it
+- Builds: Android, Windows and Linux
+- Use: the interface's icons, in the Rounded style of the font that the package carries; release builds keep only the
+  icons Peercat uses. Flutter's list of licences shows the package's licence too.
+
 ### AndroidX
 
 - Website: https://developer.android.com/jetpack/androidx (https://github.com/androidx/androidx)
@@ -121,15 +153,119 @@ Nascimento Santos, and keep the BSD 3-Clause notice that accompanied it (see "BS
 
 ## Licence texts
 
-### Apache License 2.0
+### SIL Open Font License 1.1
 
-Applies to AndroidX, the Kotlin standard library with the code from GWT and Guava in it, kotlinx.coroutines, JetBrains
-annotations, Gson, Error Prone annotations, Guava ListenableFuture, JSpecify and ReLinker. None of the Maven libraries
-and Dart packages that bring them contains a NOTICE file. The copyright lines are those of these projects' licence
-files and source headers, without the years where the headers' years vary, and the component each belongs to is given
-in brackets. The text is that of the `LICENSE.txt` that each AndroidX library carries:
+Applies to Archivo and IBM Plex Mono. The copyright lines are those of the fonts' `OFL.txt`, with the font
+each belongs to in brackets; the text is that of Archivo's `OFL.txt`:
 
 ```text
+Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo) (Archivo)
+Copyright © 2017 IBM Corp. with Reserved Font Name "Plex" (IBM Plex Mono)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
+### Apache License 2.0
+
+Applies to Material Symbols, AndroidX, the Kotlin standard library with the code from GWT and Guava in it,
+kotlinx.coroutines, JetBrains annotations, Gson, Error Prone annotations, Guava ListenableFuture, JSpecify and
+ReLinker. None of the Maven libraries and Dart packages that bring them contains a NOTICE file. The copyright lines are
+those of these projects' licence files and source headers, without the years where the headers' years vary, and the
+component each belongs to is given in brackets. The text is that of the `LICENSE.txt` that each AndroidX library
+carries:
+
+```text
+Copyright 2023 Google and Tim Maffett (Material Symbols)
 Copyright The Android Open Source Project (AndroidX)
 Copyright JetBrains s.r.o. and Kotlin Programming Language contributors (Kotlin standard library)
 (C) 2007-08 Google Inc. (GWT, in the Kotlin standard library)
