@@ -1,0 +1,17 @@
+{
+  "@@locale": "en",
+  "appTitle": "Peercat",
+  "integrationTitle": "System integration",
+  "receivedTitle": "Received from the system",
+  "receivedEmpty": "Magnet links and files opened with Peercat appear here.",
+  "intakeMagnet": "Magnet link",
+  "intakeTorrent": "Torrent file",
+  "intakeContainer": "Link container ({type})",
+  "@intakeContainer": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  }
+}

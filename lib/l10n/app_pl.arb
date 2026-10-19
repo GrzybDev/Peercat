@@ -1,0 +1,10 @@
+{
+  "@@locale": "pl",
+  "appTitle": "Peercat",
+  "integrationTitle": "Integracja z systemem",
+  "receivedTitle": "Otrzymane z systemu",
+  "receivedEmpty": "Linki magnet i pliki otwarte w aplikacji Peercat pojawią się tutaj.",
+  "intakeMagnet": "Link magnet",
+  "intakeTorrent": "Plik .torrent",
+  "intakeContainer": "Kontener z linkami ({type})"
+}
