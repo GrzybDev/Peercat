@@ -1,8 +1,10 @@
 #include "flutter_window.h"
 
+#include <algorithm>
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "utils.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -27,7 +29,13 @@ bool FlutterWindow::OnCreate() {
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    // Autostart launches with --minimized: the app stays in the tray until the
+    // user opens the window.
+    const auto arguments = GetCommandLineArguments();
+    if (std::find(arguments.begin(), arguments.end(), "--minimized") ==
+        arguments.end()) {
+      this->Show();
+    }
   });
 
   // The first frame may be done before the callback above is registered; this

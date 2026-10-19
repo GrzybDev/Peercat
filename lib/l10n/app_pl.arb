@@ -1,12 +1,21 @@
 {
   "@@locale": "pl",
   "appTitle": "Peercat",
+  "appDescription": "Obserwowanie pobierania i zarządzanie programami, które pobierają.",
   "trayOpen": "Otwórz Peercat",
   "trayQuit": "Zakończ",
   "integrationTitle": "Integracja z systemem",
+  "autostartTitle": "Uruchamiaj przy starcie systemu",
+  "autostartSubtitle": "Aplikacja uruchamia się zminimalizowana do zasobnika.",
+  "associationsTitle": "Skojarzenia plików i linków",
+  "associationsRegistered": "Peercat może otwierać linki magnet, pliki .torrent i kontenery z linkami.",
+  "associationsNotRegistered": "Linki magnet, pliki .torrent i kontenery z linkami nie są jeszcze skojarzone z aplikacją Peercat.",
+  "associationsRegister": "Zarejestruj",
+  "associationsSetDefault": "Ustaw jako domyślną",
   "receivedTitle": "Otrzymane z systemu",
   "receivedEmpty": "Linki magnet i pliki otwarte w aplikacji Peercat pojawią się tutaj.",
   "intakeMagnet": "Link magnet",
   "intakeTorrent": "Plik .torrent",
+  "fileTypeContainer": "Kontener z linkami",
   "intakeContainer": "Kontener z linkami ({type})"
 }

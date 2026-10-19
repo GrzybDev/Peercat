@@ -1,13 +1,22 @@
 {
   "@@locale": "en",
   "appTitle": "Peercat",
+  "appDescription": "Watches downloads and manages the programs that do them.",
   "trayOpen": "Open Peercat",
   "trayQuit": "Quit",
   "integrationTitle": "System integration",
+  "autostartTitle": "Start with Windows",
+  "autostartSubtitle": "Peercat starts minimised to the tray.",
+  "associationsTitle": "Links and files",
+  "associationsRegistered": "Peercat can open magnet links, .torrent files and link containers.",
+  "associationsNotRegistered": "Magnet links, .torrent files and link containers are not associated with Peercat yet.",
+  "associationsRegister": "Register",
+  "associationsSetDefault": "Set as default",
   "receivedTitle": "Received from the system",
   "receivedEmpty": "Magnet links and files opened with Peercat appear here.",
   "intakeMagnet": "Magnet link",
   "intakeTorrent": "Torrent file",
+  "fileTypeContainer": "Link container",
   "intakeContainer": "Link container ({type})",
   "@intakeContainer": {
     "placeholders": {

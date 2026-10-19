@@ -1,23 +1,78 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/features/intake/intake_provider.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat/platform/desktop/desktop_services.dart';
 
-/// Checks of the system integration: links received from the system.
-class IntegrationPage extends ConsumerWidget {
+/// Checks of the system integration: autostart, file associations and links
+/// received from the system.
+class IntegrationPage extends ConsumerStatefulWidget {
   /// Creates the page.
   const new({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<IntegrationPage> createState() => _IntegrationPageState();
+}
+
+class _IntegrationPageState extends ConsumerState<IntegrationPage> {
+  @override
+  Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
+    final desktop = ref.watch(desktopServicesProvider);
+    final autostart = desktop?.autostart;
     final received = ref.watch(intakeProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(strings.integrationTitle)),
       body: ListView(
         children: [
+          if (autostart != null)
+            SwitchListTile(
+              title: Text(strings.autostartTitle),
+              subtitle: Text(strings.autostartSubtitle),
+              value: autostart.isEnabled,
+              onChanged: (enabled) =>
+                  setState(() => autostart.setEnabled(enabled: enabled)),
+            ),
+          if (desktop != null) ...[
+            ListTile(
+              title: Text(strings.associationsTitle),
+              subtitle: Text(
+                desktop.associations.isRegistered
+                    ? strings.associationsRegistered
+                    : strings.associationsNotRegistered,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  FilledButton(
+                    onPressed: () => setState(
+                      () => desktop.associations.register(
+                        description: strings.appDescription,
+                        magnetName: strings.intakeMagnet,
+                        torrentName: strings.intakeTorrent,
+                        containerName: strings.fileTypeContainer,
+                      ),
+                    ),
+                    child: Text(strings.associationsRegister),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => unawaited(
+                      desktop.associations.openDefaultAppsSettings(),
+                    ),
+                    child: Text(strings.associationsSetDefault),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(),
+          ],
           ListTile(title: Text(strings.receivedTitle)),
           if (received.isEmpty)
             ListTile(subtitle: Text(strings.receivedEmpty))
