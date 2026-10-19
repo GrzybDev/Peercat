@@ -7,7 +7,8 @@ packages and of its engine into every build, so of those this file lists only wh
 fonts or code of other projects that a package carries.
 
 Peercat's own source code is licensed under the GNU General Public License, version 3 or (at your option) any later
-version. That licence does not cover the components below, each of which is under its own licence only.
+version. That licence does not cover the components below, each of which is under its own licence only. Peercat's
+name, logo and icons are covered by `branding/LICENSE.md`.
 
 Licence texts and upstream notices are reproduced as their authors published them; only line endings, page breaks and
 trailing spaces were normalised.
