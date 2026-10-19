@@ -1,6 +1,11 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/transmission/transmission_client.dart';
+import 'package:peercat/domain/capability.dart';
+import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 
@@ -10,7 +15,14 @@ import 'fixture_adapter.dart';
 // 4.1.3 in Docker, seeding and downloading invented torrents among
 // themselves through a local tracker.
 const _album = '561ca48300855bdf016f619c0f83267cb459dd59';
+const _single = '9f98b8a4ebf759bd884524d9884fd0121b8ab9fa';
 const _swarm = '18aacbd08521427bb320101e037290773e07686b';
+const _missing = '371ed0dc86b9c37d9bad128c57e6b1a0a91b879e';
+const _queued = '795db022591f60f977d3d3c9d4be6bcad3001032';
+const _trackerError = '8ae90d4db0cb69ecfc5bb8bd28a6ac14b4fe3346';
+const _gone = '7ae3768c16c3599cde835fd787cf2cc0dd59ed5f';
+const _finished = 'b02633fe1be7b9cf5c64b2a3fd44c2bd76866535';
+const _big = '2ba207206089f7717d7ecfbce6c95664a1945f95';
 
 ItemId _id(String hash) => ItemId('server-1', hash);
 
@@ -22,6 +34,8 @@ final class _Daemon {
   final bool jsonRpc;
 
   Uri get address => Uri.parse('http://127.0.0.1:$port/transmission/rpc');
+
+  String name(String snake, String legacy) => jsonRpc ? snake : legacy;
 }
 
 const _v300 = _Daemon('3.00', 19091, jsonRpc: false);
@@ -75,6 +89,108 @@ final class _Replay {
     await client.close();
     expect(adapter.finished, isTrue, reason: 'Recorded requests not sent');
   }
+}
+
+Map<String, DownloadItem> _byHash(Snapshot snapshot) => {
+  for (final item in snapshot.items) item.id.nativeId: item,
+};
+
+TorrentExtras _extras(DownloadItem item) => item.extras as TorrentExtras;
+
+/// What the recorded command sequence observed along the way.
+typedef _CommandResults = ({
+  TorrentOptions limited,
+  List<List<TorrentTracker>> trackers,
+  List<ServerStats> stats,
+});
+
+/// Runs the command sequence that every version recorded alike.
+Future<_CommandResults> _runCommands(_Replay replay) async {
+  final client = replay.client;
+  final info = await client.connect();
+  await client.execute(StartItems([_id(_missing)], force: true));
+  await client.execute(MoveInQueue([_id(_missing)], .top));
+  await client.execute(MoveInQueue([_id(_missing)], .bottom));
+  await client.execute(SetLabels([_id(_single)], const {'linux', 'iso'}));
+  await client.execute(
+    SetLocation([_id(_single)], '/downloads/complete', moveData: false),
+  );
+  await client.execute(RenameItem(_id(_single), 'peercat-renamed.iso'));
+  await client.execute(RenameItem(_id(_single), 'peercat-single.iso'));
+  await client.execute(
+    RenameTorrentPath(
+      _id(_album),
+      'Peercat Sample Album/cover.jpg',
+      'front.jpg',
+    ),
+  );
+  await client.execute(
+    RenameTorrentPath(
+      _id(_album),
+      'Peercat Sample Album/front.jpg',
+      'cover.jpg',
+    ),
+  );
+  await client.execute(
+    SetTorrentOptions(
+      [_id(_single)],
+      downloadLimited: true,
+      downloadLimit: 100000,
+      ratioMode: .custom,
+      ratioLimit: 1.5,
+      idleMode: .unlimited,
+      peerLimit: 40,
+      priority: .high,
+      honorsSessionLimits: false,
+    ),
+  );
+  final limited = (await client.details(_id(_single))).options;
+  await client.execute(
+    SetTorrentOptions(
+      [_id(_single)],
+      downloadLimited: false,
+      ratioMode: .global,
+      idleMode: .global,
+      peerLimit: 50,
+      priority: .normal,
+      honorsSessionLimits: true,
+    ),
+  );
+  if (info.capabilities.contains(Capability.bandwidthGroups)) {
+    await client.execute(SetTorrentOptions([_id(_single)], group: ''));
+  }
+  final trackers = <List<TorrentTracker>>[];
+  await client.execute(
+    AddTrackers(_id(_album), const ['http://tracker:6969/extra/announce']),
+  );
+  trackers.add((await client.details(_id(_album))).trackers);
+  await client.execute(
+    ReplaceTracker(
+      _id(_album),
+      trackers.last.last.id,
+      'http://tracker:6969/other/announce',
+    ),
+  );
+  trackers.add((await client.details(_id(_album))).trackers);
+  await client.execute(RemoveTrackers(_id(_album), [trackers.last.last.id]));
+  trackers.add((await client.details(_id(_album))).trackers);
+  final stats = <ServerStats>[];
+  await client.execute(
+    const SetGlobalSpeedLimits(downloadBytesPerSecond: 1000000),
+  );
+  stats.add((await client.poll()).stats);
+  await client.execute(const SetAlternativeSpeed(enabled: true));
+  replay.advance(const Duration(seconds: 2));
+  stats.add((await client.poll()).stats);
+  await client.execute(const SetAlternativeSpeed(enabled: false));
+  await client.execute(
+    const SetGlobalSpeedLimits(uploadBytesPerSecond: 400000),
+  );
+  await client.execute(ReannounceItems([_id(_swarm)]));
+  await client.execute(const ControlDownloads(.stop));
+  await client.execute(const ControlDownloads(.start));
+  await replay.finish();
+  return (limited: limited, trackers: trackers, stats: stats);
 }
 
 void main() {
@@ -244,6 +360,20 @@ void main() {
       expect(freeSpace, containsPair('method', 'free_space'));
     });
 
+    test('reports limits in bytes per second, the alternative speed and '
+        'the free space', () async {
+      final results = await _runCommands(_Replay(_v300, 'commands'));
+      final [limited, alternative] = results.stats;
+
+      expect(limited.downloadLimit, 1000000);
+      expect(limited.uploadLimit, isNull);
+      expect(limited.alternativeSpeed, isFalse);
+      expect(limited.freeBytes, greaterThan(0));
+      expect(alternative.alternativeSpeed, isTrue);
+      expect(alternative.downloadLimit, 50000);
+      expect(alternative.uploadLimit, 20000);
+    });
+
     test('resyncs the full list after the daemon restarts', () async {
       final replay = _Replay(_v413, 'restart');
       await replay.client.connect();
@@ -266,6 +396,54 @@ void main() {
       );
       await replay.finish();
     });
+  });
+
+  group('state mapping', () {
+    for (final daemon in _daemons) {
+      test('on ${daemon.version} tells queued, verifying, error and finished '
+          'torrents apart', () async {
+        final replay = _Replay(daemon, 'states');
+        await replay.client.connect();
+        await replay.client.execute(VerifyItems([_id(_big), _id(_album)]));
+
+        final items = _byHash(await replay.client.poll());
+
+        ItemState stateOf(String hash) => items[hash]!.state;
+        TorrentStatus statusOf(String hash) => _extras(items[hash]!).status;
+        expect(stateOf(_big), ItemState.verifying);
+        expect(items[_big]!.rawState, '2 check');
+        expect(statusOf(_album), TorrentStatus.queuedToVerify);
+        expect(stateOf(_album), ItemState.queued);
+        expect(statusOf(_queued), TorrentStatus.queuedToDownload);
+        expect(stateOf(_queued), ItemState.queued);
+        expect(stateOf(_single), ItemState.seeding);
+        expect(stateOf(_trackerError), ItemState.error);
+        expect(
+          _extras(items[_trackerError]!).problem,
+          TorrentProblem.trackerError,
+        );
+        expect(items[_trackerError]!.errorText, 'Invented tracker failure');
+        expect(stateOf(_gone), ItemState.error);
+        expect(_extras(items[_gone]!).problem, TorrentProblem.localError);
+        expect(items[_gone]!.errorText, matches(RegExp('[Nn]o data')));
+        expect(items[_single]!.errorText, isNull);
+        if (daemon == _v300) {
+          // 3.00 checks a ratio limit of 0 only when data moves.
+          expect(stateOf(_finished), ItemState.seeding);
+        } else {
+          expect(statusOf(_finished), TorrentStatus.stopped);
+          expect(stateOf(_finished), ItemState.finished);
+          expect(stateOf(_swarm), ItemState.downloading);
+          // 4.0.6 sent -1: the connected peers could not complete it then.
+          expect(
+            items[_swarm]!.eta,
+            daemon == _v413 ? const Duration(seconds: 60) : isNull,
+          );
+          expect(stateOf(_missing), ItemState.queued);
+        }
+        await replay.finish();
+      });
+    }
   });
 
   group('details', () {
@@ -324,5 +502,257 @@ void main() {
         await replay.finish();
       });
     }
+  });
+
+  group('files', () {
+    for (final daemon in _daemons) {
+      test(
+        'on ${daemon.version} skips and prioritises chosen files only',
+        () async {
+          final replay = _Replay(daemon, 'files');
+          final client = replay.client;
+          await client.connect();
+
+          await client.execute(
+            SetFilesWanted(_id(_album), const [2], wanted: false),
+          );
+          await client.execute(SetFilesPriority(_id(_album), const [0], .high));
+          final changed = await client.details(_id(_album));
+          await client.execute(
+            SetFilesWanted(_id(_album), const [2], wanted: true),
+          );
+          await client.execute(
+            SetFilesPriority(_id(_album), const [0], .normal),
+          );
+
+          expect(
+            [for (final file in changed.files) (file.wanted, file.priority)],
+            [
+              (true, TorrentPriority.high),
+              (true, TorrentPriority.normal),
+              (false, TorrentPriority.normal),
+            ],
+          );
+          expect(replay.paramsOf('torrent_set'), [
+            {
+              'ids': [_album],
+              daemon.name('files_unwanted', 'files-unwanted'): [2],
+            },
+            {
+              'ids': [_album],
+              daemon.name('priority_high', 'priority-high'): [0],
+            },
+            {
+              'ids': [_album],
+              daemon.name('files_wanted', 'files-wanted'): [2],
+            },
+            {
+              'ids': [_album],
+              daemon.name('priority_normal', 'priority-normal'): [0],
+            },
+          ]);
+          await replay.finish();
+        },
+      );
+    }
+  });
+
+  group('commands', () {
+    for (final daemon in _daemons) {
+      test('on ${daemon.version} send the ids of the chosen torrents and the '
+          "dialect's names", () async {
+        final replay = _Replay(daemon, 'commands');
+        await _runCommands(replay);
+
+        expect(replay.paramsOf('torrent_start_now').single, {
+          'ids': [_missing],
+        });
+        expect(replay.paramsOf('queue_move_top').single, {
+          'ids': [_missing],
+        });
+        expect(replay.paramsOf('torrent_set_location').single, {
+          'ids': [_single],
+          'location': '/downloads/complete',
+          'move': false,
+        });
+        expect(replay.paramsOf('torrent_rename_path'), [
+          {
+            'ids': [_single],
+            'path': 'peercat-single.iso',
+            'name': 'peercat-renamed.iso',
+          },
+          {
+            'ids': [_single],
+            'path': 'peercat-renamed.iso',
+            'name': 'peercat-single.iso',
+          },
+          {
+            'ids': [_album],
+            'path': 'Peercat Sample Album/cover.jpg',
+            'name': 'front.jpg',
+          },
+          {
+            'ids': [_album],
+            'path': 'Peercat Sample Album/front.jpg',
+            'name': 'cover.jpg',
+          },
+        ]);
+        expect(replay.paramsOf('session_set').first, {
+          daemon.name('speed_limit_down_enabled', 'speed-limit-down-enabled'):
+              true,
+          daemon.name('speed_limit_down', 'speed-limit-down'): 1000,
+          daemon.name('speed_limit_up_enabled', 'speed-limit-up-enabled'):
+              false,
+        });
+        final stopAll = replay.paramsOf('torrent_stop').single['ids']! as List;
+        expect(stopAll, hasLength(9));
+        expect(stopAll, contains(_swarm));
+      });
+
+      test('on ${daemon.version} apply torrent options in the speed unit of '
+          'the daemon', () async {
+        final replay = _Replay(daemon, 'commands');
+        final results = await _runCommands(replay);
+
+        expect(replay.paramsOf('torrent_set')[1], {
+          'ids': [_single],
+          daemon.name('download_limited', 'downloadLimited'): true,
+          daemon.name('download_limit', 'downloadLimit'): 100,
+          daemon.name('seed_ratio_mode', 'seedRatioMode'): 1,
+          daemon.name('seed_ratio_limit', 'seedRatioLimit'): 1.5,
+          daemon.name('seed_idle_mode', 'seedIdleMode'): 2,
+          daemon.name('peer_limit', 'peer-limit'): 40,
+          daemon.name('bandwidth_priority', 'bandwidthPriority'): 1,
+          daemon.name('honors_session_limits', 'honorsSessionLimits'): false,
+        });
+        final options = results.limited;
+        expect(options.downloadLimited, isTrue);
+        expect(options.downloadLimit, 100000);
+        expect(options.ratioMode, SeedLimitMode.custom);
+        expect(options.ratioLimit, 1.5);
+        expect(options.idleMode, SeedLimitMode.unlimited);
+        expect(options.peerLimit, 40);
+        expect(options.priority, TorrentPriority.high);
+        expect(options.honorsSessionLimits, isFalse);
+      });
+
+      final route = daemon == _v300 ? 'the old tracker calls' : 'the list';
+      test('on ${daemon.version} edit trackers through $route', () async {
+        final replay = _Replay(daemon, 'commands');
+        final results = await _runCommands(replay);
+
+        final [added, replaced, removed] = [
+          for (final trackers in results.trackers)
+            [for (final tracker in trackers) (tracker.tier, tracker.announce)],
+        ];
+        expect(added.last, (2, 'http://tracker:6969/extra/announce'));
+        expect(replaced.last, (2, 'http://tracker:6969/other/announce'));
+        expect(removed, added.take(3).toList());
+        final edits = [
+          for (final params in replay.paramsOf('torrent_set'))
+            if (params.keys.any((key) => key.startsWith('tracker')))
+              {...params}..remove('ids'),
+        ];
+        if (daemon == _v300) {
+          expect(edits, [
+            {
+              'trackerAdd': ['http://tracker:6969/extra/announce'],
+            },
+            {
+              'trackerReplace': [3, 'http://tracker:6969/other/announce'],
+            },
+            {
+              'trackerRemove': [3],
+            },
+          ]);
+        } else {
+          expect(edits.last, {
+            daemon.name('tracker_list', 'trackerList'):
+                'http://tracker:6969/announce\n'
+                'http://tracker:6969/backup/announce\n'
+                '\n'
+                'http://tracker:6969/second/announce',
+          });
+        }
+      });
+    }
+
+    test(
+      'refuse options a version does not have without asking the daemon',
+      () async {
+        final old = _Replay(_v300, 'connect');
+        final middle = _Replay(_v406, 'connect');
+        await old.client.connect();
+        await middle.client.connect();
+
+        await expectLater(
+          old.client.execute(SetTorrentOptions([_id(_single)], group: 'slow')),
+          throwsA(
+            isA<Unsupported>().having(
+              (e) => e.capability,
+              'capability',
+              Capability.bandwidthGroups,
+            ),
+          ),
+        );
+        await expectLater(
+          middle.client.execute(
+            SetTorrentOptions([_id(_single)], sequentialDownload: true),
+          ),
+          throwsA(
+            isA<Unsupported>().having(
+              (e) => e.capability,
+              'capability',
+              Capability.sequentialDownload,
+            ),
+          ),
+        );
+        await old.finish();
+        await middle.finish();
+      },
+    );
+  });
+
+  test('every recorded change names its torrents explicitly', () {
+    const mutating = {
+      'torrent_start',
+      'torrent_start_now',
+      'torrent_stop',
+      'torrent_verify',
+      'torrent_reannounce',
+      'torrent_remove',
+      'torrent_set',
+      'torrent_set_location',
+      'torrent_rename_path',
+      'queue_move_top',
+      'queue_move_up',
+      'queue_move_down',
+      'queue_move_bottom',
+    };
+    var changes = 0;
+    for (final file
+        in Directory('test/fixtures/transmission')
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((file) => file.path.endsWith('.json'))) {
+      final exchanges = (jsonDecode(file.readAsStringSync()) as List)
+          .cast<Map<String, Object?>>();
+      for (final exchange in exchanges) {
+        final body = (exchange['request']! as Map<String, Object?>)['body'];
+        for (final call
+            in (body is List ? body : [body]).cast<Map<String, Object?>>()) {
+          final method = '${call['method']}'.replaceAll('-', '_');
+          if (!mutating.contains(method)) continue;
+          changes++;
+          final params = (call['params'] ?? call['arguments'])! as Map;
+          expect(
+            params['ids'],
+            isA<List<Object?>>().having((ids) => ids, 'ids', isNotEmpty),
+            reason: '$method in ${file.path}',
+          );
+        }
+      }
+    }
+    expect(changes, greaterThan(50));
   });
 }

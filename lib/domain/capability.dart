@@ -46,6 +46,12 @@ enum Capability {
   /// Limit sharing by ratio or idle time.
   seedLimits,
 
+  /// Share speed limits among items in named groups.
+  bandwidthGroups,
+
+  /// Download the pieces of an item in order, for example to play it early.
+  sequentialDownload,
+
   /// Limit the server's overall speed.
   globalSpeedLimits,
 

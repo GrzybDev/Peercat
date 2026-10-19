@@ -1,9 +1,13 @@
+import 'dart:math';
+
 import 'package:dio/dio.dart';
 import 'package:meta/meta.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/http/server_http.dart';
 import 'package:peercat/clients/transmission/torrent_fields.dart';
 import 'package:peercat/clients/transmission/transmission_rpc.dart';
+import 'package:peercat/domain/capability.dart';
+import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 
@@ -170,6 +174,79 @@ final class TransmissionClient {
     return detailsOf(serverId, fields, speedUnit: _speedUnit);
   }
 
+  // Async, so that a refused command fails the future instead of throwing.
+  /// Carries out a command.
+  ///
+  /// [command] what to do; a command the daemon does not support throws
+  /// [Unsupported].
+  Future<void> execute(ClientCommand command) async => await switch (command) {
+    StartItems(:final ids, :final force) => _act(
+      force ? 'torrent_start_now' : 'torrent_start',
+      ids,
+    ),
+    StopItems(:final ids) => _act('torrent_stop', ids),
+    RemoveItems(:final ids, :final deleteData) => _act('torrent_remove', ids, {
+      'delete_local_data': deleteData,
+    }),
+    VerifyItems(:final ids) => _act('torrent_verify', ids),
+    ReannounceItems(:final ids) => _act('torrent_reannounce', ids),
+    MoveInQueue(:final ids, :final move) => _act(
+      'queue_move_${move.name}',
+      ids,
+    ),
+    SetLabels(:final ids, :final labels) => _act('torrent_set', ids, {
+      'labels': [...labels],
+    }),
+    SetLocation(:final ids, :final path, :final moveData) => _act(
+      'torrent_set_location',
+      ids,
+      {'location': path, 'move': moveData},
+    ),
+    RenameItem(:final id, :final name) => _renameTorrent(id, name),
+    RenameTorrentPath(:final id, :final path, :final name) => _act(
+      'torrent_rename_path',
+      [id],
+      {'path': path, 'name': name},
+    ),
+    SetFilesWanted(:final id, :final files, :final wanted) => _act(
+      'torrent_set',
+      [id],
+      {wanted ? 'files_wanted' : 'files_unwanted': files},
+    ),
+    SetFilesPriority(:final id, :final files, :final priority) => _act(
+      'torrent_set',
+      [id],
+      {'priority_${priority.name}': files},
+    ),
+    final SetTorrentOptions options => _setOptions(options),
+    AddTrackers(:final id, :final announceUrls) => _addTrackers(
+      id,
+      announceUrls,
+    ),
+    RemoveTrackers(:final id, :final trackerIds) => _removeTrackers(
+      id,
+      trackerIds,
+    ),
+    ReplaceTracker(:final id, :final trackerId, :final announceUrl) =>
+      _replaceTracker(id, trackerId, announceUrl),
+    SetGlobalSpeedLimits(
+      :final downloadBytesPerSecond,
+      :final uploadBytesPerSecond,
+    ) =>
+      _setSession({
+        'speed_limit_down_enabled': downloadBytesPerSecond != null,
+        if (downloadBytesPerSecond != null)
+          'speed_limit_down': _kilo(downloadBytesPerSecond),
+        'speed_limit_up_enabled': uploadBytesPerSecond != null,
+        if (uploadBytesPerSecond != null)
+          'speed_limit_up': _kilo(uploadBytesPerSecond),
+      }),
+    SetAlternativeSpeed(:final enabled) => _setSession({
+      'alt_speed_enabled': enabled,
+    }),
+    ControlDownloads(:final control) => _controlAll(control),
+  };
+
   /// Ends the connection and releases its resources.
   Future<void> close() async {
     _connected?.close();
@@ -200,7 +277,29 @@ final class TransmissionClient {
     return ServerInfo(
       kind: .transmission,
       version: '${session['version']}',
-      capabilities: {.peers, .freeSpace},
+      capabilities: {
+        .startStop,
+        .forceStart,
+        .remove,
+        .removeWithData,
+        .verify,
+        .reannounce,
+        .queueMove,
+        .labels,
+        .setLocation,
+        .rename,
+        .files,
+        .trackers,
+        .peers,
+        .itemSpeedLimits,
+        .seedLimits,
+        .globalSpeedLimits,
+        .alternativeSpeed,
+        .freeSpace,
+        .globalStartStop,
+        if (version >= _v400) .bandwidthGroups,
+        if (version >= _v410Beta) .sequentialDownload,
+      },
       route: '$address',
     );
   }
@@ -291,4 +390,154 @@ final class TransmissionClient {
     if (rows.isEmpty) throw ServerError('No torrent ${id.nativeId}');
     return rows.single;
   }
+
+  Future<void> _act(
+    String method,
+    List<ItemId> ids, [
+    Map<String, Object?> params = const {},
+  ]) async {
+    assert(ids.isNotEmpty, 'Transmission treats no ids as every torrent');
+    await _rpc.send(method, {
+      'ids': [for (final id in ids) id.nativeId],
+      ...params,
+    });
+  }
+
+  Future<void> _setSession(Map<String, Object?> settings) async {
+    await _rpc.send('session_set', settings);
+    _sessionAt = null;
+  }
+
+  Future<void> _renameTorrent(ItemId id, String name) async {
+    final fields = await _fieldsOf(id, {'name'});
+    await _act(
+      'torrent_rename_path',
+      [id],
+      {'path': fields['name'], 'name': name},
+    );
+  }
+
+  // Transmission has no pause that keeps connections, so pausing stops.
+  Future<void> _controlAll(DownloadsControl control) async {
+    final result = await _rpc.send('torrent_get', {
+      'fields': ['hash_string'],
+    });
+    final ids = [
+      for (final row in rowsOf(result['torrents']))
+        ItemId(serverId, '${row['hash_string']}'),
+    ];
+    if (ids.isEmpty) return;
+    await _act(control == .start ? 'torrent_start' : 'torrent_stop', ids);
+  }
+
+  Future<void> _setOptions(SetTorrentOptions options) async {
+    if (options.group != null && _version < _v400) {
+      throw const Unsupported(Capability.bandwidthGroups);
+    }
+    if (options.sequentialDownload != null && _version < _v410Beta) {
+      throw const Unsupported(Capability.sequentialDownload);
+    }
+    final params = {
+      'download_limited': ?options.downloadLimited,
+      if (options.downloadLimit case final limit?)
+        'download_limit': _kilo(limit),
+      'upload_limited': ?options.uploadLimited,
+      if (options.uploadLimit case final limit?) 'upload_limit': _kilo(limit),
+      if (options.ratioMode case final mode?)
+        'seed_ratio_mode': seedLimitModes[mode],
+      'seed_ratio_limit': ?options.ratioLimit,
+      if (options.idleMode case final mode?)
+        'seed_idle_mode': seedLimitModes[mode],
+      if (options.idleLimit case final limit?)
+        'seed_idle_limit': limit.inMinutes,
+      'peer_limit': ?options.peerLimit,
+      if (options.priority case final priority?)
+        'bandwidth_priority': priorities[priority],
+      'honors_session_limits': ?options.honorsSessionLimits,
+      'queue_position': ?options.queuePosition,
+      'group': ?options.group,
+      'sequential_download': ?options.sequentialDownload,
+    };
+    if (params.isNotEmpty) await _act('torrent_set', options.ids, params);
+  }
+
+  Future<void> _addTrackers(ItemId id, List<String> urls) {
+    if (_version < _v400) {
+      return _act('torrent_set', [id], {'tracker_add': urls});
+    }
+    return _editTrackerList(id, (trackers) {
+      final last = trackers.map((tracker) => tracker.tier).fold(-1, max);
+      return [
+        ...trackers,
+        for (final (index, url) in urls.indexed)
+          (id: -1, tier: last + 1 + index, announce: url),
+      ];
+    });
+  }
+
+  Future<void> _removeTrackers(ItemId id, List<int> trackerIds) {
+    // 3.00 takes positions in the tracker list, which its ids are.
+    if (_version < _v400) {
+      return _act('torrent_set', [id], {'tracker_remove': trackerIds});
+    }
+    return _editTrackerList(
+      id,
+      (trackers) => [
+        for (final tracker in trackers)
+          if (!trackerIds.contains(tracker.id)) tracker,
+      ],
+    );
+  }
+
+  Future<void> _replaceTracker(ItemId id, int trackerId, String url) {
+    if (_version < _v400) {
+      return _act(
+        'torrent_set',
+        [id],
+        {
+          'tracker_replace': [trackerId, url],
+        },
+      );
+    }
+    return _editTrackerList(
+      id,
+      (trackers) => [
+        for (final tracker in trackers)
+          if (tracker.id == trackerId)
+            (id: tracker.id, tier: tracker.tier, announce: url)
+          else
+            tracker,
+      ],
+    );
+  }
+
+  // The tracker list is text: one URL per line, tiers apart by a blank line.
+  Future<void> _editTrackerList(
+    ItemId id,
+    List<_Tracker> Function(List<_Tracker> trackers) edit,
+  ) async {
+    final fields = await _fieldsOf(id, {'trackers'});
+    final trackers = [
+      for (final tracker in (fields['trackers'] as List?) ?? const [])
+        if (tracker is Map)
+          (
+            id: (tracker['id'] as num).toInt(),
+            tier: (tracker['tier'] as num).toInt(),
+            announce: '${tracker['announce']}',
+          ),
+    ];
+    final tiers = <int, List<String>>{};
+    for (final tracker in edit(trackers)) {
+      (tiers[tracker.tier] ??= []).add(tracker.announce);
+    }
+    final text = [
+      for (final tier in tiers.keys.toList()..sort()) tiers[tier]!.join('\n'),
+    ].join('\n\n');
+    await _act('torrent_set', [id], {'tracker_list': text});
+  }
+
+  int _kilo(int bytesPerSecond) =>
+      max(1, (bytesPerSecond / _speedUnit).round());
 }
+
+typedef _Tracker = ({int id, int tier, String announce});

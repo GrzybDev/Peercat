@@ -87,6 +87,20 @@ const _statusNames = [
   'seed',
 ];
 
+/// Wire values of the seeding limit modes.
+const Map<SeedLimitMode, int> seedLimitModes = {
+  SeedLimitMode.global: 0,
+  SeedLimitMode.custom: 1,
+  SeedLimitMode.unlimited: 2,
+};
+
+/// Wire values of the priorities.
+const Map<TorrentPriority, int> priorities = {
+  TorrentPriority.low: -1,
+  TorrentPriority.normal: 0,
+  TorrentPriority.high: 1,
+};
+
 /// Builds a list item from a torrent's fields.
 ///
 /// [serverId] the server profile the torrent belongs to.
