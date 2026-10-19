@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The logo's silhouette with the prompt cut out, for the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M5.2 13.6 4.4 5.3c-.1-1.2 1-1.9 2-1.3L12 8.3c2.6-.7 5.4-.7 8 0L25.6 4c1-.6 2.1.1 2 1.3l-.8 8.3c1.4 1.8 2.2 3.9 2.2 6.2C29 26 23.2 29.8 16 29.8S3 26 3 19.8c0-2.3.8-4.4 2.2-6.2Z M10.237 15.39 13.937 18.09A1.25 1.25 0 0 1 13.937 20.11L10.237 22.81A1.25 1.25 0 0 1 8.763 20.79L11.079 19.1 8.763 17.41A1.25 1.25 0 0 1 10.237 15.39Z M17.7 20.65h5.4a1.25 1.25 0 0 1 0 2.5h-5.4a1.25 1.25 0 0 1 0-2.5Z" />
+</vector>

@@ -6,8 +6,9 @@ import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 class AutostartService {
   new _(this._launchAtLogin);
 
-  // The Windows runner reads this flag and keeps the window hidden.
-  static const _minimizedFlag = '--minimized';
+  /// The launch argument that starts Peercat hidden in the tray; the Windows
+  /// runner then never shows the window by itself.
+  static const minimizedFlag = '--minimized';
 
   /// Creates the service for this executable, or returns null where the
   /// system offers no autostart.
@@ -19,7 +20,7 @@ class AutostartService {
     );
     if (launchAtLogin == null) return null;
     launchAtLogin.setProgram(Platform.resolvedExecutable, const [
-      _minimizedFlag,
+      minimizedFlag,
     ]);
     return AutostartService._(launchAtLogin);
   }

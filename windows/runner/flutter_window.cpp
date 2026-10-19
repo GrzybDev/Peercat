@@ -1,9 +1,12 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <algorithm>
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "single_instance.h"
 #include "utils.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -26,6 +29,23 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  launch_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "dev.grzyb.peercat/single_instance",
+          &flutter::StandardMethodCodec::GetInstance());
+  launch_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "ready") {
+          result->NotImplemented();
+          return;
+        }
+        dart_ready_ = true;
+        DeliverLaunches();
+        result->Success();
+      });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -46,6 +66,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  launch_channel_ = nullptr;
   flutter_controller_ = nullptr;
 
   Win32Window::OnDestroy();
@@ -68,7 +89,33 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
+    case WM_COPYDATA: {
+      const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+      if (data == nullptr || data->dwData != kLaunchMessageTag) {
+        break;
+      }
+      // Arrives also while the engine is still starting; queued until Dart
+      // listens.
+      flutter::EncodableList launch;
+      for (std::string& argument : ReadLaunchArguments(*data)) {
+        launch.emplace_back(std::move(argument));
+      }
+      pending_launches_.push_back(std::move(launch));
+      DeliverLaunches();
+      return TRUE;
+    }
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+}
+
+void FlutterWindow::DeliverLaunches() {
+  if (!dart_ready_ || !launch_channel_) {
+    return;
+  }
+  for (flutter::EncodableList& launch : pending_launches_) {
+    launch_channel_->InvokeMethod(
+        "launch", std::make_unique<flutter::EncodableValue>(std::move(launch)));
+  }
+  pending_launches_.clear();
 }

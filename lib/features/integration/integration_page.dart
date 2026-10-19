@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/providers.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/features/intake/intake_provider.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
 
-/// Checks of the system integration: autostart, file associations and links
-/// received from the system.
+/// Checks of the system integration: autostart, file associations,
+/// notifications, taskbar progress and links received from the system.
 class IntegrationPage extends ConsumerStatefulWidget {
   /// Creates the page.
   const new({super.key});
@@ -18,6 +19,8 @@ class IntegrationPage extends ConsumerStatefulWidget {
 }
 
 class _IntegrationPageState extends ConsumerState<IntegrationPage> {
+  double _progress = 0;
+
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
@@ -71,8 +74,23 @@ class _IntegrationPageState extends ConsumerState<IntegrationPage> {
                 ],
               ),
             ),
-            const Divider(),
+            ListTile(title: Text(strings.taskbarProgressTitle)),
+            Slider(
+              value: _progress,
+              onChanged: (value) {
+                setState(() => _progress = value);
+                unawaited(
+                  desktop.taskbar.setProgress(value == 0 ? null : value),
+                );
+              },
+            ),
           ],
+          ListTile(
+            title: Text(strings.notificationTest),
+            leading: const Icon(Icons.notifications_outlined),
+            onTap: () => unawaited(_showTestNotification(strings)),
+          ),
+          const Divider(),
           ListTile(title: Text(strings.receivedTitle)),
           if (received.isEmpty)
             ListTile(subtitle: Text(strings.receivedEmpty))
@@ -93,6 +111,16 @@ class _IntegrationPageState extends ConsumerState<IntegrationPage> {
               ),
         ],
       ),
+    );
+  }
+
+  Future<void> _showTestNotification(AppLocalizations strings) async {
+    final notifications = ref.read(notificationServiceProvider);
+    if (!await notifications.requestPermission()) return;
+    await notifications.show(
+      id: 1,
+      title: strings.notificationFinishedTitle,
+      body: strings.notificationFinishedBody('ubuntu-26.04-desktop-amd64.iso'),
     );
   }
 

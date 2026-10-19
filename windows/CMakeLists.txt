@@ -42,6 +42,18 @@ add_subdirectory("runner")
 
 include(flutter/generated_plugins.cmake)
 
+# A later launch hands its arguments to the running instance and exits: the
+# engine and the plugins, with the graphics libraries they pull in, load only
+# when this process becomes the instance. The loop below covers every plugin,
+# so the runner calls neither the engine nor a plugin before SingleInstance
+# decides; a plugin that exports data cannot be delay-loaded and fails the link.
+target_link_options(${BINARY_NAME} PRIVATE "/DELAYLOAD:flutter_windows.dll")
+foreach(plugin ${FLUTTER_PLUGIN_LIST})
+  target_link_options(${BINARY_NAME} PRIVATE
+    "/DELAYLOAD:$<TARGET_FILE_NAME:${plugin}_plugin>")
+endforeach(plugin)
+target_link_libraries(${BINARY_NAME} PRIVATE "delayimp.lib")
+
 
 # The support files go next to the executable, so that it runs in place, also
 # from Visual Studio.

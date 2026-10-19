@@ -1,14 +1,18 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:peercat/app/app.dart';
+import 'package:peercat/app/providers.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/features/intake/intake_provider.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat/platform/desktop/autostart_service.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
-import 'package:windows_single_instance/windows_single_instance.dart';
+import 'package:peercat/platform/desktop/single_instance.dart';
+import 'package:peercat/platform/notifications/notification_service.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,27 +22,13 @@ Future<void> main(List<String> arguments) async {
       AppLocalizations.supportedLocales,
     ),
   );
-  late final ProviderContainer container;
-
-  DesktopServices? desktop;
-  if (Platform.isWindows) {
-    // A second launch (another link or file opened from the system) hands its
-    // arguments over here and exits.
-    await WindowsSingleInstance.ensureSingleInstance(
-      arguments,
-      'dev_grzyb_peercat',
-      onSecondWindow: (secondArguments) {
-        container
-            .read(intakeProvider.notifier)
-            .addAll(IntakeItem.parseAll(secondArguments));
-        desktop?.window.show();
-      },
-    );
-    desktop = DesktopServices.start(strings: strings);
-  }
-
-  container = ProviderContainer(
-    overrides: [desktopServicesProvider.overrideWithValue(desktop)],
+  final desktop = Platform.isWindows ? DesktopServices.start() : null;
+  final notifications = NotificationService();
+  final container = createAppContainer(
+    overrides: [
+      notificationServiceProvider.overrideWithValue(notifications),
+      desktopServicesProvider.overrideWithValue(desktop),
+    ],
   );
   container
       .read(intakeProvider.notifier)
@@ -46,4 +36,32 @@ Future<void> main(List<String> arguments) async {
   runApp(
     UncontrolledProviderScope(container: container, child: const PeercatApp()),
   );
+
+  // Started hidden, Peercat shows no frame and the tray icon is all there is,
+  // so the steps below start at once.
+  if (!arguments.contains(AutostartService.minimizedFlag)) {
+    // The window shows itself once the first frame is rasterised, and Dart
+    // shares the platform thread that shows it.
+    await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+  }
+  // Each step starts even when an earlier one fails.
+  await Future.wait([
+    if (desktop != null)
+      Future.sync(
+        () => SingleInstance().listen((laterArguments) {
+          container
+              .read(intakeProvider.notifier)
+              .addAll(IntakeItem.parseAll(laterArguments));
+          unawaited(desktop.window.show());
+        }),
+      ),
+    Future.sync(() => desktop?.startTray(strings: strings)),
+    Future.sync(
+      () => notifications.start(
+        openLabel: strings.trayOpen,
+        channelName: strings.notificationChannel,
+        onOpen: () => desktop?.window.show(),
+      ),
+    ),
+  ]);
 }

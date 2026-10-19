@@ -7,9 +7,11 @@ class WindowService {
   /// Wraps the app's main window.
   ///
   /// [window] the native window Flutter renders into.
-  new(Window window) : _window = window;
+  /// [_firstFrameRasterized] completes once the first frame is rasterised.
+  new(Window window, {required this._firstFrameRasterized}) : _window = window;
 
   final Window _window;
+  final Future<void> _firstFrameRasterized;
   bool _quitting = false;
 
   /// Whether the window is maximised.
@@ -33,8 +35,12 @@ class WindowService {
     maximized.value = _window.isMaximized;
   }
 
-  /// Brings the window to the front, also from the tray.
-  void show() {
+  /// Brings the window to the front, also from the tray, once the first frame
+  /// is rasterised.
+  Future<void> show() async {
+    // Under --minimized a launch or a tray click can come before the first
+    // frame, and a window shown then presents a surface never drawn to.
+    await _firstFrameRasterized;
     _window
       ..isVisibleInTaskbar = true
       ..show()

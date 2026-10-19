@@ -12,6 +12,18 @@
   "associationsNotRegistered": "Magnet links, .torrent files and link containers are not associated with Peercat yet.",
   "associationsRegister": "Register",
   "associationsSetDefault": "Set as default",
+  "notificationChannel": "Downloads",
+  "notificationTest": "Show a test notification",
+  "notificationFinishedTitle": "Download finished",
+  "notificationFinishedBody": "{name} has finished downloading.",
+  "@notificationFinishedBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "taskbarProgressTitle": "Taskbar progress",
   "receivedTitle": "Received from the system",
   "receivedEmpty": "Magnet links and files opened with Peercat appear here.",
   "intakeMagnet": "Magnet link",

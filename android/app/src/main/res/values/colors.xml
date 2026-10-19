@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- The app's background (PeercatColors.light.bg), so the start shows no white flash. -->
+    <color name="window_background">#EDF0F6</color>
+</resources>

@@ -24,6 +24,10 @@ class Win32Window {
         : width(width), height(height) {}
   };
 
+  // The window class, unique to Peercat, by which a later launch finds the
+  // running instance.
+  static constexpr wchar_t kClassName[] = L"dev.grzyb.peercat.MainWindow";
+
   Win32Window();
   virtual ~Win32Window();
 
