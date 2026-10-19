@@ -1,0 +1,40 @@
+[
+  {
+    "path": "/jd/version",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": 48637
+    }
+  },
+  {
+    "path": "/config/get",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "DefaultDownloadFolder"
+    ],
+    "status": 200,
+    "response": {
+      "data": "/output"
+    }
+  },
+  {
+    "path": "/events/listen",
+    "params": [
+      1
+    ],
+    "status": 404,
+    "response": {
+      "src": "DEVICE",
+      "data": null,
+      "type": "FILE_NOT_FOUND"
+    }
+  },
+  {
+    "path": "/peercat/missing",
+    "params": [],
+    "status": 501,
+    "text": ""
+  }
+]

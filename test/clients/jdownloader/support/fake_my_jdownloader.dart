@@ -52,6 +52,9 @@ final class FakeMyJDownloader implements HttpClientAdapter {
   /// Every path called, with `/my/` server calls and `/t_` device calls.
   final calls = <String>[];
 
+  /// The origin of every call, to tell the relay from direct connections.
+  final origins = <String>[];
+
   /// The device calls decrypted, as JDownloader sees them.
   final deviceRequests = <Map<String, Object?>>[];
 
@@ -87,6 +90,7 @@ final class FakeMyJDownloader implements HttpClientAdapter {
   ) async {
     final uri = options.uri;
     calls.add(uri.path);
+    origins.add(uri.origin);
     if (serverError case (final status, final type)) {
       return _plain(status, {'src': 'MYJD', 'type': type});
     }

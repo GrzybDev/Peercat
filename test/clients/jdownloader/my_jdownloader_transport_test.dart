@@ -1,0 +1,172 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:peercat/clients/download_client.dart';
+import 'package:peercat/clients/http/server_http.dart';
+import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
+import 'package:peercat/clients/jdownloader/my_jdownloader_transport.dart';
+
+import 'support/fake_my_jdownloader.dart';
+
+void main() {
+  late FakeMyJDownloader server;
+  late MyJDownloaderSession session;
+  late Set<String> reachable;
+  late Set<String> slow;
+
+  setUp(() async {
+    server = FakeMyJDownloader(
+      email: 'cat@example.org',
+      password: 'claws',
+      device: (path, params) => switch (path) {
+        '/device/getDirectConnectionInfos' => {
+          'mode': 'LAN',
+          'infos': [
+            {'ip': '10.9.9.9', 'port': 3129},
+            {'ip': '192.168.1.10', 'port': 41234},
+            {'ip': '[fd00::10]', 'port': 41234},
+          ],
+          'rebindProtectionDetected': false,
+        },
+        '/device/ping' => true,
+        _ => 48637,
+      },
+    );
+    final signIn = await MyJDownloaderSession.signIn(
+      email: 'cat@example.org',
+      password: 'claws',
+      relay: server.http(),
+    );
+    session = MyJDownloaderSession(signIn.secrets, relay: server.http());
+    reachable = {'http://192.168.1.10:41234'};
+    slow = {};
+  });
+
+  MyJDownloaderTransport transport({bool preferDirect = true}) =>
+      MyJDownloaderTransport(
+        session,
+        server.deviceId,
+        preferDirect: preferDirect,
+        directHttp: (address) => ServerHttp(baseUri: address)
+          ..dio.httpClientAdapter = _Network(
+            server,
+            () => reachable,
+            () => slow,
+          ),
+      );
+
+  test('calls the device directly at the address that answers', () async {
+    final jd = transport();
+
+    expect(await jd.call('/jd/version', const []), 48637);
+
+    expect(jd.route, 'http://192.168.1.10:41234');
+    expect(jd.reachesDevice, isTrue);
+    expect(server.calls.last, endsWith('/jd/version'));
+    expect(server.origins.last, 'http://192.168.1.10:41234');
+  });
+
+  test('tries https when the device refuses plain http', () async {
+    reachable = {'https://192.168.1.10:41234'};
+    final jd = transport();
+
+    await jd.call('/jd/version', const []);
+
+    expect(jd.route, 'https://192.168.1.10:41234');
+  });
+
+  test(
+    'falls back to the relay when the device stops answering directly',
+    () async {
+      final jd = transport();
+      await jd.call('/jd/version', const []);
+      reachable = {};
+      server.origins.clear();
+
+      expect(await jd.call('/jd/version', const []), 48637);
+
+      expect(jd.route, 'https://api.jdownloader.org');
+      expect(jd.reachesDevice, isFalse);
+      expect(server.origins, ['https://api.jdownloader.org']);
+    },
+  );
+
+  test('does not repeat through the relay a call the device did not answer '
+      'in time, as the device may have carried it out', () async {
+    final jd = transport();
+    await jd.call('/jd/version', const []);
+    slow = {'http://192.168.1.10:41234'};
+    server.origins.clear();
+
+    await expectLater(
+      jd.call('/downloadsV2/forceDownload', const []),
+      throwsA(isA<TimedOut>()),
+    );
+
+    expect(server.origins, isEmpty);
+    expect(jd.reachesDevice, isFalse);
+  });
+
+  test('stays on the relay when no address answers', () async {
+    reachable = {};
+    final jd = transport();
+
+    expect(await jd.call('/jd/version', const []), 48637);
+    await jd.call('/jd/version', const []);
+
+    expect(jd.route, 'https://api.jdownloader.org');
+    expect(
+      server.calls.where((path) => path.endsWith('/getDirectConnectionInfos')),
+      hasLength(1),
+      reason: 'the next search waits a few minutes',
+    );
+  });
+
+  test('never looks for the device when direct connections are off', () async {
+    final jd = transport(preferDirect: false);
+
+    await jd.call('/jd/version', const []);
+
+    expect(
+      server.calls,
+      isNot(contains(endsWith('/getDirectConnectionInfos'))),
+    );
+    expect(jd.route, 'https://api.jdownloader.org');
+  });
+}
+
+/// Passes requests to the device only at the origins currently reachable,
+/// lets those that are slow time out, and closes the connection under one
+/// request to a broken origin for each time it is listed.
+final class _Network implements HttpClientAdapter {
+  new(this._device, this._reachable, this._slow);
+
+  final HttpClientAdapter _device;
+  final Set<String> Function() _reachable;
+  final Set<String> Function() _slow;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
+    if (!_reachable().contains(options.uri.origin)) {
+      throw DioException.connectionError(
+        requestOptions: options,
+        reason: 'Connection refused',
+      );
+    }
+    if (_slow().contains(options.uri.origin)) {
+      throw DioException.receiveTimeout(
+        timeout: options.receiveTimeout!,
+        requestOptions: options,
+      );
+    }
+    return _device.fetch(options, requestStream, cancelFuture);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}

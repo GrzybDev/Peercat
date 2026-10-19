@@ -1,6 +1,40 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:dio/dio.dart';
+import 'package:peercat/clients/download_client.dart';
+
+/// One way of calling JDownloader's API: through My.JDownloader, directly in
+/// the network or through the local API.
+abstract interface class JdTransport {
+  /// Where calls go, for example the relay or the device's address.
+  String get route;
+
+  /// Whether calls reach the device without the relay, so long polls for
+  /// events cost nothing.
+  bool get reachesDevice;
+
+  /// Calls a method of JDownloader's API.
+  ///
+  /// [path] the namespace and method, such as `/downloadsV2/queryLinks`.
+  /// [params] the method's parameters in their order.
+  /// [timeout] how long to wait for the answer, for calls that wait longer
+  /// than usual.
+  /// [cancelToken] cancels the call.
+  ///
+  /// Returns the method's result. Throws a [ClientFailure], or a [JdError]
+  /// for an error JDownloader reported.
+  Future<Object?> call(
+    String path,
+    List<Object?> params, {
+    Duration? timeout,
+    CancelToken? cancelToken,
+  });
+
+  /// Releases the connection.
+  Future<void> close();
+}
+
 /// An error JDownloader reported for a call.
 final class JdError implements Exception {
   /// Creates the error.
