@@ -1,0 +1,147 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:nativeapi_flutter/nativeapi_flutter.dart' show DragToMoveArea;
+import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat/platform/desktop/window_service.dart';
+
+/// The window's own title bar on Windows, drawn in the app's colours.
+class WindowTitleBar extends StatefulWidget {
+  /// Creates the title bar.
+  ///
+  /// [window] the window it controls.
+  const new({required this.window, super.key});
+
+  /// The window it controls.
+  final WindowService window;
+
+  @override
+  State<WindowTitleBar> createState() => _WindowTitleBarState();
+}
+
+class _WindowTitleBarState extends State<WindowTitleBar> {
+  static const _height = 40.0;
+
+  // Glyphs of the Segoe Fluent Icons font that Windows 11 draws its own
+  // caption buttons with.
+  static const _minimizeGlyph = '';
+  static const _maximizeGlyph = '';
+  static const _restoreGlyph = '';
+  static const _closeGlyph = '';
+
+  final GlobalKey _maximizeKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reportMaximize());
+
+    return Material(
+      color: colors.surfaceContainer,
+      child: SizedBox(
+        height: _height,
+        child: Row(
+          children: [
+            Expanded(
+              child: DragToMoveArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      Image.asset('branding/logo-256.png', width: 18),
+                      const SizedBox(width: 10),
+                      Text(
+                        AppLocalizations.of(context).appTitle,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            _CaptionButton(
+              glyph: _minimizeGlyph,
+              onTap: widget.window.minimize,
+            ),
+            ValueListenableBuilder(
+              valueListenable: widget.window.maximized,
+              builder: (context, maximized, _) => _CaptionButton(
+                key: _maximizeKey,
+                glyph: maximized ? _restoreGlyph : _maximizeGlyph,
+                onTap: widget.window.toggleMaximized,
+              ),
+            ),
+            _CaptionButton(
+              glyph: _closeGlyph,
+              onTap: widget.window.quit,
+              hoverColor: const Color(0xFFC42B1C),
+              hoverForeground: Colors.white,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _reportMaximize() {
+    final box = _maximizeKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return;
+    widget.window.setMaximizeButtonBounds(
+      box.localToGlobal(Offset.zero) & box.size,
+    );
+  }
+}
+
+class _CaptionButton extends StatefulWidget {
+  const new({
+    required this.glyph,
+    required this.onTap,
+    this.hoverColor,
+    this.hoverForeground,
+    super.key,
+  });
+
+  final String glyph;
+  final VoidCallback onTap;
+  final Color? hoverColor;
+  final Color? hoverForeground;
+
+  @override
+  State<_CaptionButton> createState() => _CaptionButtonState();
+}
+
+class _CaptionButtonState extends State<_CaptionButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final background = _hovered
+        ? widget.hoverColor ?? colors.onSurface.withValues(alpha: 0.08)
+        : Colors.transparent;
+    final foreground = _hovered && widget.hoverForeground != null
+        ? widget.hoverForeground!
+        : colors.onSurface;
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: 46,
+          color: background,
+          alignment: Alignment.center,
+          child: Text(
+            widget.glyph,
+            style: TextStyle(
+              fontFamily: 'Segoe Fluent Icons',
+              fontFamilyFallback: const ['Segoe MDL2 Assets'],
+              fontSize: 10,
+              color: foreground,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
