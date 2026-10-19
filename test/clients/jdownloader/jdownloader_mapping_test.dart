@@ -1,0 +1,310 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:peercat/clients/jdownloader/jdownloader_mapping.dart';
+import 'package:peercat/domain/item.dart';
+
+final _now = DateTime.utc(2026, 10, 20, 12);
+
+HosterLink _link(
+  Map<String, Object?> status, {
+  bool enabled = true,
+  Map<String, Object?> fields = const {},
+}) => linkOf(
+  {
+    'uuid': 1792450320101,
+    'packageUUID': 1792450381540,
+    'name': 'whiskers.part1.rar',
+    'enabled': ?(enabled ? true : null),
+    'advancedStatus': status,
+    ...fields,
+  },
+  serverId: 'desk',
+  now: _now,
+);
+
+Map<String, Object?> _status(String id, {String? label}) => {
+  'id': id,
+  'label': label ?? id,
+  'iconKey': 'help',
+};
+
+void main() {
+  group('a link', () {
+    test('without "enabled" is disabled, as JDownloader leaves out false', () {
+      final link = _link({
+        'PluginProgress': _status('DOWNLOAD'),
+      }, enabled: false);
+
+      expect(link.state, ItemState.stopped);
+      expect(link.enabled, isFalse);
+    });
+
+    test('being unpacked or converted is extracting', () {
+      for (final status in [
+        {'ExtractionStatus': _status('RUNNING')},
+        {'PluginProgress': _status('EXTRACTION')},
+        {'PluginProgress': _status('FFMPEG')},
+        {'PluginProgress': _status('FLV_FIXER')},
+        {'PluginProgress': _status('CONVERT')},
+        {'PluginProgress': _status('MOVE_FILE')},
+      ]) {
+        expect(_link(status).state, ItemState.extracting, reason: '$status');
+      }
+    });
+
+    test('that failed, went offline or broke its plugin is an error', () {
+      for (final id in ['FAILED', 'FAILED_CRC32', 'OFFLINE', 'PLUGIN_DEFECT']) {
+        final link = _link({
+          'FinalLinkState': _status(id, label: 'Label of $id'),
+        });
+
+        expect(link.state, ItemState.error, reason: id);
+        expect(link.errorText, 'Label of $id');
+      }
+    });
+
+    test('finished but not unpacked is finished with the unpacking error', () {
+      final link = _link(
+        {
+          'FinalLinkState': _status('FINISHED'),
+          'ExtractionStatus': _status('ERROR_PW', label: 'Wrong password'),
+        },
+        fields: {'finished': true},
+      );
+
+      expect(link.state, ItemState.finished);
+      expect(link.errorText, 'Wrong password');
+    });
+
+    test('finished from this or another mirror is finished', () {
+      expect(
+        _link({'FinalLinkState': _status('FINISHED_MIRROR')}).state,
+        ItemState.finished,
+      );
+      expect(_link({}, fields: {'finished': true}).state, ItemState.finished);
+    });
+
+    test('loading data is downloading, with speed and time left', () {
+      final link = _link(
+        {'PluginProgress': _status('DOWNLOAD')},
+        fields: {
+          'running': true,
+          'bytesTotal': 31457280,
+          'bytesLoaded': 7385088,
+          'speed': 40738,
+          'eta': 585,
+        },
+      );
+
+      expect(link.state, ItemState.downloading);
+      expect(link.downloadRate, 40738);
+      expect(link.doneBytes, 7385088);
+      expect(link.eta, const Duration(seconds: 585));
+    });
+
+    test('waiting for a captcha or another answer waits for the user', () {
+      for (final id in ['CAPTCHA', 'WAIT_CAPTCHA_SLOT', 'USERIO']) {
+        expect(
+          _link({'PluginProgress': _status(id)}).state,
+          ItemState.waitingForUser,
+          reason: id,
+        );
+      }
+    });
+
+    test('in a wait time of the host waits for the host until its end', () {
+      final byEta = _link({
+        'PluginProgress': {..._status('WAIT'), 'eta': 95},
+      });
+      final byProgress = _link({
+        'PluginProgress': {
+          ..._status('WAIT'),
+          'current': 15000,
+          'total': 60000,
+        },
+      });
+
+      expect(byEta.state, ItemState.waitingForHost);
+      expect(byEta.waitUntil, _now.add(const Duration(seconds: 95)));
+      expect(byProgress.waitUntil, _now.add(const Duration(seconds: 45)));
+    });
+
+    test('checking its checksum is verifying', () {
+      expect(
+        _link({'PluginProgress': _status('HASH')}).state,
+        ItemState.verifying,
+      );
+    });
+
+    test('held back by a condition waits for the host, counting down', () {
+      final busy = _link({
+        'ConditionalSkipReason': {
+          ..._status('WaitingSkipReason', label: '503-Service Unavailable'),
+          'cause': 'FILE_TEMP_UNAVAILABLE',
+          'timeout': 894131,
+        },
+        'AvailableStatus': _status('UNCHECKABLE'),
+      });
+      final account = _link({
+        'ConditionalSkipReason': _status('WaitForAccountSkipReason'),
+      });
+
+      expect(busy.state, ItemState.waitingForHost);
+      expect(busy.waitUntil, _now.add(const Duration(milliseconds: 894131)));
+      expect(
+        busy.rawState,
+        'ConditionalSkipReason: WaitingSkipReason (FILE_TEMP_UNAVAILABLE), '
+        'AvailableStatus: UNCHECKABLE',
+      );
+      expect(account.state, ItemState.waitingForHost);
+      expect(account.waitUntil, isNull);
+    });
+
+    test(
+      'skipped by the user is stopped, skipped by a problem is an error',
+      () {
+        expect(
+          _link({'SkipReason': _status('MANUAL')}).state,
+          ItemState.stopped,
+        );
+        expect(
+          _link({'SkipReason': _status('CAPTCHA')}).state,
+          ItemState.stopped,
+        );
+        expect(_link({}, fields: {'skipped': true}).state, ItemState.stopped);
+
+        final noAccount = _link({
+          'SkipReason': _status('NO_ACCOUNT', label: 'No premium account'),
+        });
+        expect(noAccount.state, ItemState.error);
+        expect(noAccount.errorText, 'No premium account');
+      },
+    );
+
+    test('starting without progress yet is downloading', () {
+      final link = _link(
+        {
+          'SingleDownloadController': {
+            'iconKey': 'run',
+            'label': 'Starting...',
+          },
+        },
+        fields: {'running': true},
+      );
+
+      expect(link.state, ItemState.downloading);
+      expect(link.rawState, 'SingleDownloadController');
+    });
+
+    test('with nothing going on is queued', () {
+      final link = _link({'AvailableStatus': _status('TRUE')});
+
+      expect(link.state, ItemState.queued);
+      expect(link.availability, LinkAvailability.online);
+    });
+  });
+
+  group('a package', () {
+    HosterLink inState(ItemState state, {bool enabled = true}) => HosterLink(
+      id: ItemId('desk', '${state.index}'),
+      name: state.name,
+      state: state,
+      rawState: 'raw ${state.name}',
+      enabled: enabled,
+      errorText: state == .error ? 'File not found' : null,
+    );
+
+    ItemState stateOf(List<ItemState> states) =>
+        packageStateOf([for (final state in states) inState(state)], {}).$1;
+
+    test('is extracting while any link is', () {
+      expect(
+        stateOf([.downloading, .error, .extracting]),
+        ItemState.extracting,
+      );
+    });
+
+    test('shows an error only when nothing else moves', () {
+      expect(stateOf([.finished, .error, .queued]), ItemState.error);
+      expect(stateOf([.error, .downloading]), ItemState.downloading);
+      expect(stateOf([.error, .waitingForHost]), ItemState.waitingForHost);
+    });
+
+    test('is finished when every enabled link is', () {
+      final missingPart = inState(.error, enabled: false);
+
+      expect(stateOf([.finished, .finished]), ItemState.finished);
+      expect(
+        packageStateOf([inState(.finished), missingPart], {}).$1,
+        ItemState.finished,
+      );
+    });
+
+    test(
+      'ranks downloading over waiting for the user, the host and checks',
+      () {
+        expect(
+          stateOf([.verifying, .waitingForHost, .waitingForUser, .downloading]),
+          ItemState.downloading,
+        );
+        expect(
+          stateOf([.verifying, .waitingForHost, .waitingForUser]),
+          ItemState.waitingForUser,
+        );
+        expect(
+          stateOf([.queued, .verifying, .waitingForHost]),
+          ItemState.waitingForHost,
+        );
+        expect(stateOf([.queued, .verifying]), ItemState.verifying);
+      },
+    );
+
+    test('is stopped when nothing is left to do but skipped links', () {
+      expect(stateOf([.finished, .stopped]), ItemState.stopped);
+      expect(
+        packageStateOf([inState(.queued, enabled: false)], {}).$1,
+        ItemState.stopped,
+      );
+      expect(stateOf([.finished, .stopped, .queued]), ItemState.queued);
+    });
+
+    test('without links follows its own flags', () {
+      expect(packageStateOf([], {'finished': true}).$1, ItemState.finished);
+      expect(packageStateOf([], {'running': true}).$1, ItemState.downloading);
+      expect(packageStateOf([], {}).$1, ItemState.queued);
+    });
+
+    test('takes its raw state and error from the link that decided', () {
+      final item = packageOf(
+        {
+          'uuid': 1792450381540,
+          'name': 'Peercat samples',
+          'bytesTotal': 4065536,
+          'bytesLoaded': 4065536,
+          'eta': -2147483648,
+          'finished': true,
+          'saveTo': '/output/Peercat samples',
+          'hosts': ['peercat-jd-files'],
+        },
+        [inState(.finished), inState(.error)],
+        serverId: 'desk',
+      );
+
+      expect(item.state, ItemState.error);
+      expect(item.errorText, 'File not found');
+      expect(item.rawState, 'raw error');
+      expect(item.progress, 1);
+      expect(item.eta, isNull, reason: 'JDownloader sends infinity as minimum');
+      expect(item.savePath, '/output/Peercat samples');
+    });
+
+    test('of empty files has no progress rather than a division by zero', () {
+      final item = packageOf(
+        {'uuid': 1792450381540, 'bytesTotal': 0, 'bytesLoaded': 0},
+        const [],
+        serverId: 'desk',
+      );
+
+      expect(item.progress, isNull);
+    });
+  });
+}

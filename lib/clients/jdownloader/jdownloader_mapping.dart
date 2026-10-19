@@ -1,0 +1,305 @@
+import 'package:collection/collection.dart';
+import 'package:peercat/domain/item.dart';
+
+/// The fields of a package that the list shows.
+const packageFields = {
+  'bytesLoaded': true,
+  'bytesTotal': true,
+  'comment': true,
+  'enabled': true,
+  'eta': true,
+  'finished': true,
+  'hosts': true,
+  'priority': true,
+  'running': true,
+  'saveTo': true,
+  'speed': true,
+  'status': true,
+};
+
+/// The fields of a link that its state and the list need.
+const linkFields = {
+  'addedDate': true,
+  'advancedStatus': true,
+  'bytesLoaded': true,
+  'bytesTotal': true,
+  'enabled': true,
+  'eta': true,
+  'extractionStatus': true,
+  'finished': true,
+  'finishedDate': true,
+  'host': true,
+  'priority': true,
+  'running': true,
+  'skipped': true,
+  'speed': true,
+  'status': true,
+};
+
+/// Reads a link of the download list.
+///
+/// [json] the link as JDownloader reports it; absent flags are false, as
+/// JDownloader leaves out values equal to their defaults.
+/// [serverId] the server the link belongs to.
+/// [now] when the answer arrived, for wait countdowns.
+HosterLink linkOf(
+  Map<String, Object?> json, {
+  required String serverId,
+  required DateTime now,
+}) {
+  final status = _statuses(json['advancedStatus']);
+  final (state, problem, wait) = _linkState(json, status);
+  final bytesTotal = _positive(json['bytesTotal']);
+  return HosterLink(
+    id: ItemId(serverId, '${json['uuid']}'),
+    name: json['name'] as String? ?? '',
+    state: state,
+    rawState: _rawStateOf(status),
+    statusText: json['status'] as String? ?? '',
+    host: json['host'] as String?,
+    url: json['url'] as String?,
+    sizeBytes: bytesTotal,
+    doneBytes: bytesTotal == null ? null : _int(json['bytesLoaded']),
+    downloadRate: _int(json['speed']) ?? 0,
+    eta: state == .downloading ? _seconds(json['eta']) : null,
+    waitUntil: wait == null ? null : now.add(wait),
+    enabled: json['enabled'] == true,
+    priority: priorityOf(json['priority']),
+    availability: _availabilityOf(status),
+    errorText: problem,
+    addedAt: _date(json['addedDate']),
+    finishedAt: _date(json['finishedDate']),
+  );
+}
+
+/// Reads a package of the download list with its links.
+///
+/// [json] the package as JDownloader reports it.
+/// [links] the package's links, in their order.
+/// [serverId] the server the package belongs to.
+DownloadItem packageOf(
+  Map<String, Object?> json,
+  List<HosterLink> links, {
+  required String serverId,
+}) {
+  final (state, deciding) = packageStateOf(links, json);
+  final bytesTotal = _positive(json['bytesTotal']);
+  final bytesLoaded = _int(json['bytesLoaded']);
+  final added = links.map((link) => link.addedAt).nonNulls;
+  final finished = links.map((link) => link.finishedAt).nonNulls;
+  return DownloadItem(
+    id: ItemId(serverId, '${json['uuid']}'),
+    name: json['name'] as String? ?? '',
+    state: state,
+    rawState: deciding?.rawState ?? json['status'] as String? ?? '',
+    extras: PackageExtras(
+      hosts: [...?(json['hosts'] as List?)?.whereType<String>()],
+      links: links,
+      priority: priorityOf(json['priority']),
+      comment: json['comment'] as String?,
+    ),
+    progress: bytesTotal == null || bytesTotal == 0 || bytesLoaded == null
+        ? null
+        : (bytesLoaded / bytesTotal).clamp(0, 1).toDouble(),
+    sizeBytes: bytesTotal,
+    doneBytes: bytesTotal == null ? null : bytesLoaded,
+    downloadRate: _int(json['speed']) ?? 0,
+    eta: state == .downloading ? _seconds(json['eta']) : null,
+    addedAt: added.isEmpty ? null : added.min,
+    finishedAt: state == .finished && finished.isNotEmpty ? finished.max : null,
+    savePath: json['saveTo'] as String?,
+    errorText: state == .error ? deciding?.errorText : null,
+  );
+}
+
+/// Sums up the states of a package's links into the package's state.
+///
+/// Disabled links do not count, so disabling a missing part lets the package
+/// finish without it.
+///
+/// [links] the package's links.
+/// [json] the package as JDownloader reports it, for a package without
+/// links.
+///
+/// Returns the state and the link that decided it.
+(ItemState, HosterLink?) packageStateOf(
+  List<HosterLink> links,
+  Map<String, Object?> json,
+) {
+  if (links.isEmpty) {
+    return (
+      json['finished'] == true
+          ? ItemState.finished
+          : json['running'] == true
+          ? ItemState.downloading
+          : ItemState.queued,
+      null,
+    );
+  }
+  final counted = links.where((link) => link.enabled).toList();
+  if (counted.isEmpty) return (.stopped, links.first);
+  HosterLink? inState(ItemState state) =>
+      counted.firstWhereOrNull((link) => link.state == state);
+  if (inState(.extracting) case final link?) return (.extracting, link);
+  final active = _activeStates.map(inState).nonNulls.firstOrNull;
+  if (active == null) {
+    if (inState(.error) case final link?) return (.error, link);
+  }
+  if (counted.every((link) => link.state == .finished)) {
+    return (.finished, counted.first);
+  }
+  if (active != null) return (active.state, active);
+  if (counted.every(
+    (link) => link.state == .stopped || link.state == .finished,
+  )) {
+    return (.stopped, inState(.stopped));
+  }
+  return (.queued, inState(.queued));
+}
+
+const List<ItemState> _activeStates = [
+  ItemState.downloading,
+  ItemState.waitingForUser,
+  ItemState.waitingForHost,
+  ItemState.verifying,
+];
+
+/// Reads JDownloader's priority name.
+///
+/// [value] the name, or null for the default.
+HosterPriority priorityOf(Object? value) => switch (value) {
+  'HIGHEST' => .highest,
+  'HIGHER' => .higher,
+  'HIGH' => .high,
+  'LOW' => .low,
+  'LOWER' => .lower,
+  'LOWEST' => .lowest,
+  _ => .normal,
+};
+
+const _postProcessing = {
+  'EXTRACTION',
+  'FFMPEG',
+  'FLV_FIXER',
+  'CONVERT',
+  'MOVE_FILE',
+};
+const _userInput = {'CAPTCHA', 'WAIT_CAPTCHA_SLOT', 'USERIO'};
+const _statusOrder = [
+  'PluginProgress',
+  'ConditionalSkipReason',
+  'SkipReason',
+  'FinalLinkState',
+  'ExtractionStatus',
+  'SingleDownloadController',
+  'AvailableStatus',
+  'LinkCrawlerRetry',
+];
+
+typedef _Statuses = Map<String, Map<String, Object?>>;
+
+// A link reports several statuses at once, for example a finished download
+// being unpacked, so the first matching rule wins.
+(ItemState, String?, Duration?) _linkState(
+  Map<String, Object?> json,
+  _Statuses status,
+) {
+  String? id(String key) => status[key]?['id'] as String?;
+  String? label(String key) => status[key]?['label'] as String?;
+  final progress = id('PluginProgress');
+  final finalState = id('FinalLinkState') ?? '';
+  final extraction = id('ExtractionStatus') ?? json['extractionStatus'];
+  if (json['enabled'] != true) return (.stopped, null, null);
+  if (extraction == 'RUNNING' || _postProcessing.contains(progress)) {
+    return (.extracting, null, null);
+  }
+  if (finalState.startsWith('FAILED') ||
+      finalState == 'OFFLINE' ||
+      finalState == 'PLUGIN_DEFECT') {
+    return (.error, label('FinalLinkState') ?? finalState, null);
+  }
+  if (extraction is String && extraction.startsWith('ERR')) {
+    return (.finished, label('ExtractionStatus') ?? extraction, null);
+  }
+  if (json['finished'] == true || finalState.startsWith('FINISHED')) {
+    return (.finished, null, null);
+  }
+  if (progress == 'DOWNLOAD') return (.downloading, null, null);
+  if (_userInput.contains(progress)) return (.waitingForUser, null, null);
+  if (progress == 'WAIT') {
+    return (.waitingForHost, null, _remainingOf(status['PluginProgress']!));
+  }
+  if (progress == 'HASH') return (.verifying, null, null);
+  if (status['ConditionalSkipReason'] case final reason?) {
+    final timeout = _int(reason['timeout']);
+    return (
+      .waitingForHost,
+      null,
+      timeout == null || timeout < 0 ? null : Duration(milliseconds: timeout),
+    );
+  }
+  final skip = id('SkipReason');
+  if (json['skipped'] == true || skip != null) {
+    return skip == null || skip == 'MANUAL' || skip == 'CAPTCHA'
+        ? (.stopped, null, null)
+        : (.error, label('SkipReason') ?? skip, null);
+  }
+  if (json['running'] == true || progress != null) {
+    return (.downloading, null, null);
+  }
+  return (.queued, null, null);
+}
+
+Duration? _remainingOf(Map<String, Object?> progress) {
+  final eta = _int(progress['eta']);
+  if (eta != null && eta > 0) return Duration(seconds: eta);
+  final total = _int(progress['total']);
+  final current = _int(progress['current']);
+  if (total == null || current == null || total <= current) return null;
+  return Duration(milliseconds: total - current);
+}
+
+String _rawStateOf(_Statuses status) => [
+  for (final key in [
+    ..._statusOrder.where(status.containsKey),
+    ...status.keys.whereNot(_statusOrder.contains),
+  ])
+    switch (status[key]!) {
+      {'id': final Object id, 'cause': final Object cause} =>
+        '$key: $id ($cause)',
+      {'id': final Object id} => '$key: $id',
+      _ => key,
+    },
+].join(', ');
+
+LinkAvailability _availabilityOf(_Statuses status) =>
+    switch (status['AvailableStatus']?['id']) {
+      'TRUE' => .online,
+      'FALSE' => .offline,
+      _ => .unknown,
+    };
+
+_Statuses _statuses(Object? value) => {
+  if (value is Map)
+    for (final MapEntry(:key, :value) in value.entries)
+      if (key is String && value is Map<String, Object?>) key: value,
+};
+
+int? _int(Object? value) => value is num ? value.toInt() : null;
+
+int? _positive(Object? value) {
+  final number = _int(value);
+  return number == null || number < 0 ? null : number;
+}
+
+Duration? _seconds(Object? value) {
+  final seconds = _int(value);
+  return seconds == null || seconds <= 0 ? null : Duration(seconds: seconds);
+}
+
+DateTime? _date(Object? value) {
+  final milliseconds = _int(value);
+  return milliseconds == null || milliseconds <= 0
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(milliseconds);
+}
