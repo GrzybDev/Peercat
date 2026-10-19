@@ -4,6 +4,7 @@ import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/http/server_http.dart';
 import 'package:peercat/clients/transmission/torrent_fields.dart';
 import 'package:peercat/clients/transmission/transmission_rpc.dart';
+import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 
 /// A Transmission daemon, version 3.00 or newer, in either RPC dialect.
@@ -29,6 +30,8 @@ final class TransmissionClient {
 
   // Semantic RPC versions as major * 10^6 + minor * 10^3 + patch.
   static const _v300 = 5002000;
+  static const _v400 = 5003000;
+  static const _v410Beta = 5004000;
 
   // "recently_active" covers 60 s, so a longer gap could miss removals.
   static const _deltaWindow = Duration(seconds: 45);
@@ -58,6 +61,7 @@ final class TransmissionClient {
   final DateTime Function() _clock;
 
   TransmissionRpc? _connected;
+  int _version = 0;
   Map<String, Object?> _session = const {};
   DateTime? _sessionAt;
   int? _freeBytes;
@@ -150,6 +154,22 @@ final class TransmissionClient {
     );
   }
 
+  /// Fetches everything shown in a torrent's details.
+  ///
+  /// [id] the torrent.
+  Future<TorrentDetails> details(ItemId id) async {
+    final fields = await _fieldsOf(id, {
+      ...staticFields,
+      ...dynamicFields,
+      ...detailFields,
+      // 3.00 answers fields it does not know with 0, so ask only for those
+      // the version has.
+      if (_version >= _v400) 'group',
+      if (_version >= _v410Beta) 'sequential_download',
+    });
+    return detailsOf(serverId, fields, speedUnit: _speedUnit);
+  }
+
   /// Ends the connection and releases its resources.
   Future<void> close() async {
     _connected?.close();
@@ -168,6 +188,7 @@ final class TransmissionClient {
       );
     }
     _connected = rpc;
+    _version = version;
     _session = session;
     // The first poll reads the session again, together with the free space.
     _sessionAt = null;
@@ -179,7 +200,7 @@ final class TransmissionClient {
     return ServerInfo(
       kind: .transmission,
       version: '${session['version']}',
-      capabilities: {.freeSpace},
+      capabilities: {.peers, .freeSpace},
       route: '$address',
     );
   }
@@ -259,5 +280,15 @@ final class TransmissionClient {
       alternativeSpeed: alternative,
       freeBytes: _freeBytes,
     );
+  }
+
+  Future<Map<String, Object?>> _fieldsOf(ItemId id, Set<String> fields) async {
+    final result = await _rpc.send('torrent_get', {
+      'ids': [id.nativeId],
+      'fields': fields.toList(),
+    });
+    final rows = rowsOf(result['torrents']);
+    if (rows.isEmpty) throw ServerError('No torrent ${id.nativeId}');
+    return rows.single;
   }
 }

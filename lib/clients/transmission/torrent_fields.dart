@@ -46,6 +46,36 @@ const dynamicFields = [
   'labels',
 ];
 
+/// Fields of one torrent's details, besides those of the list.
+const detailFields = [
+  'corrupt_ever',
+  'have_valid',
+  'have_unchecked',
+  'desired_available',
+  'piece_count',
+  'piece_size',
+  'seconds_downloading',
+  'start_date',
+  'date_created',
+  'creator',
+  'comment',
+  'magnet_link',
+  'files',
+  'file_stats',
+  'tracker_stats',
+  'peers',
+  'download_limit',
+  'download_limited',
+  'upload_limit',
+  'upload_limited',
+  'seed_ratio_mode',
+  'seed_ratio_limit',
+  'seed_idle_mode',
+  'seed_idle_limit',
+  'peer_limit',
+  'honors_session_limits',
+];
+
 /// Libtransmission's names of the status codes, shown as the raw state.
 const _statusNames = [
   'stopped',
@@ -127,6 +157,89 @@ DownloadItem itemOf(String serverId, Map<String, Object?> fields) {
   );
 }
 
+/// Builds the details of a torrent from its fields.
+///
+/// [serverId] the server profile the torrent belongs to.
+/// [fields] the torrent's snake_case fields, those of the list included.
+/// [speedUnit] the bytes in the daemon's "kB" of speed limits.
+TorrentDetails detailsOf(
+  String serverId,
+  Map<String, Object?> fields, {
+  required int speedUnit,
+}) {
+  final files = _maps(fields['files']);
+  final fileStats = _maps(fields['file_stats']);
+  return TorrentDetails(
+    item: itemOf(serverId, fields),
+    files: [
+      for (final (index, file) in files.indexed)
+        TorrentFileEntry(
+          index: index,
+          path: '${file['name']}',
+          sizeBytes: _int(file['length']),
+          doneBytes: _int(file['bytes_completed']),
+          wanted:
+              index >= fileStats.length || _bool(fileStats[index]['wanted']),
+          priority: index < fileStats.length
+              ? _priorityOf(fileStats[index]['priority'])
+              : .normal,
+        ),
+    ],
+    trackers: [
+      for (final tracker in _maps(fields['tracker_stats'])) _trackerOf(tracker),
+    ],
+    peers: [
+      for (final peer in _maps(fields['peers']))
+        TorrentPeer(
+          address: '${peer['address']}',
+          port: _int(peer['port']),
+          client: '${peer['client_name'] ?? ''}',
+          flags: '${peer['flag_str'] ?? ''}',
+          progress: _double(peer['progress']),
+          downloadRate: _int(peer['rate_to_client']),
+          uploadRate: _int(peer['rate_to_peer']),
+          isEncrypted: _bool(peer['is_encrypted']),
+          isUtp: _bool(peer['is_utp']),
+          isIncoming: _bool(peer['is_incoming']),
+        ),
+    ],
+    options: TorrentOptions(
+      downloadLimited: _bool(fields['download_limited']),
+      downloadLimit: _int(fields['download_limit']) * speedUnit,
+      uploadLimited: _bool(fields['upload_limited']),
+      uploadLimit: _int(fields['upload_limit']) * speedUnit,
+      ratioMode: _seedLimitModeOf(fields['seed_ratio_mode']),
+      ratioLimit: _double(fields['seed_ratio_limit']),
+      idleMode: _seedLimitModeOf(fields['seed_idle_mode']),
+      idleLimit: Duration(minutes: _int(fields['seed_idle_limit'])),
+      peerLimit: _int(fields['peer_limit']),
+      priority: _priorityOf(fields['bandwidth_priority']),
+      honorsSessionLimits: _bool(fields['honors_session_limits']),
+      queuePosition: _int(fields['queue_position']),
+      group: switch (fields['group']) {
+        final String group => group,
+        _ => null,
+      },
+      sequentialDownload: switch (fields['sequential_download']) {
+        final bool sequential => sequential,
+        _ => null,
+      },
+    ),
+    corruptBytes: _int(fields['corrupt_ever']),
+    verifiedBytes: _int(fields['have_valid']),
+    uncheckedBytes: _int(fields['have_unchecked']),
+    availableBytes: _int(fields['desired_available']),
+    pieceCount: _int(fields['piece_count']),
+    pieceSize: _int(fields['piece_size']),
+    downloadingTime: Duration(seconds: _int(fields['seconds_downloading'])),
+    startedAt: _date(fields['start_date']),
+    createdAt: _date(fields['date_created']),
+    creator: _text(fields['creator']),
+    comment: _text(fields['comment']),
+    magnetLink: _text(fields['magnet_link']),
+  );
+}
+
 /// Returns the rows of a `torrent_get` answer in either format.
 ///
 /// [torrents] the answer's `torrents`: objects, or a table whose first row
@@ -158,10 +271,42 @@ ItemState _stateOf(
   };
 }
 
+TorrentTracker _trackerOf(Map<String, Object?> tracker) {
+  final announced = _bool(tracker['has_announced']);
+  final activity = _at(TrackerActivity.values, _int(tracker['announce_state']));
+  return TorrentTracker(
+    id: _int(tracker['id']),
+    tier: _int(tracker['tier']),
+    announce: '${tracker['announce']}',
+    host: _hostOf(tracker['announce']) ?? '',
+    activity: activity ?? .inactive,
+    isBackup: _bool(tracker['is_backup']),
+    lastAnnounceSucceeded: announced
+        ? _bool(tracker['last_announce_succeeded'])
+        : null,
+    lastAnnounceResult: announced
+        ? _text(tracker['last_announce_result'])
+        : null,
+    lastAnnounceAt: _date(tracker['last_announce_time']),
+    nextAnnounceAt: activity == .waiting
+        ? _date(tracker['next_announce_time'])
+        : null,
+    seeders: _count(tracker['seeder_count']),
+    leechers: _count(tracker['leecher_count']),
+    downloads: _count(tracker['download_count']),
+  );
+}
+
 TorrentPriority _priorityOf(Object? value) => switch (_int(value)) {
   < 0 => .low,
   > 0 => .high,
   _ => .normal,
+};
+
+SeedLimitMode _seedLimitModeOf(Object? value) => switch (_int(value)) {
+  1 => .custom,
+  2 => .unlimited,
+  _ => .global,
 };
 
 String? _hostOf(Object? url) {
@@ -186,6 +331,11 @@ double _double(Object? value, [double fallback = 0]) =>
     value is num ? value.toDouble() : fallback;
 
 bool _bool(Object? value) => value == true || value == 1;
+
+int? _count(Object? value) => value is num && value >= 0 ? value.toInt() : null;
+
+String? _text(Object? value) =>
+    value is String && value.isNotEmpty ? value : null;
 
 DateTime? _date(Object? seconds) => seconds is num && seconds > 0
     ? DateTime.fromMillisecondsSinceEpoch(seconds.toInt() * 1000, isUtc: true)

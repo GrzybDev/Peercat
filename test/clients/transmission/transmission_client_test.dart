@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/transmission/transmission_client.dart';
+import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 
 import 'fixture_adapter.dart';
@@ -8,6 +9,11 @@ import 'fixture_adapter.dart';
 // The fixtures were recorded from linuxserver/transmission 3.00, 4.0.6 and
 // 4.1.3 in Docker, seeding and downloading invented torrents among
 // themselves through a local tracker.
+const _album = '561ca48300855bdf016f619c0f83267cb459dd59';
+const _swarm = '18aacbd08521427bb320101e037290773e07686b';
+
+ItemId _id(String hash) => ItemId('server-1', hash);
+
 final class _Daemon {
   const new(this.version, this.port, {required this.jsonRpc});
 
@@ -260,5 +266,63 @@ void main() {
       );
       await replay.finish();
     });
+  });
+
+  group('details', () {
+    for (final daemon in _daemons) {
+      test('on ${daemon.version} lists the peers, trackers and files of a '
+          'torrent', () async {
+        final replay = _Replay(daemon, 'details');
+        await replay.client.connect();
+
+        final swarm = await replay.client.details(_id(_swarm));
+        final album = await replay.client.details(_id(_album));
+
+        expect(swarm.peers, isNotEmpty);
+        for (final peer in swarm.peers) {
+          expect(peer.address, startsWith('172.'));
+          expect(peer.client, startsWith('Transmission'));
+          expect(peer.isEncrypted, peer.flags.contains('E'));
+          expect(peer.isIncoming, peer.flags.contains('I'));
+          expect(peer.countryCode, isNull);
+        }
+        expect(swarm.swarmSeeders, 1);
+        expect(swarm.swarmLeechers, 2);
+        expect(swarm.pieceCount * swarm.pieceSize, 4194304);
+        expect(swarm.creator, 'peercat-fixtures');
+        expect(swarm.comment, 'Invented for Peercat tests');
+        expect(swarm.createdAt, DateTime.utc(2025, 10, 20));
+        expect(swarm.magnetLink, startsWith('magnet:?xt=urn:btih:$_swarm'));
+        expect(
+          [for (final file in album.files) (file.index, file.path)],
+          [
+            (0, 'Peercat Sample Album/CD1/01 Intro.flac'),
+            (1, 'Peercat Sample Album/CD1/02 Outro.flac'),
+            (2, 'Peercat Sample Album/cover.jpg'),
+          ],
+        );
+        expect(
+          album.files.every((file) => file.doneBytes == file.sizeBytes),
+          isTrue,
+        );
+        expect(
+          [for (final t in album.trackers) (t.tier, t.isBackup, t.host)],
+          [(0, false, 'tracker'), (0, true, 'tracker'), (1, false, 'tracker')],
+        );
+        expect(album.trackers.first.lastAnnounceSucceeded, isTrue);
+        expect(album.trackers.first.lastAnnounceResult, 'Success');
+        expect(album.trackers[1].lastAnnounceSucceeded, isNull);
+        expect(album.item.labels, {'music', 'invented'});
+        final options = album.options;
+        expect(options.downloadLimit, 900000, reason: 'kB of 1000 bytes');
+        expect(options.ratioMode, SeedLimitMode.global);
+        expect(options.idleLimit, const Duration(minutes: 30));
+        expect(options.peerLimit, 50);
+        expect(options.honorsSessionLimits, isTrue);
+        expect(options.group, daemon == _v300 ? isNull : '');
+        expect(options.sequentialDownload, daemon == _v413 ? isFalse : isNull);
+        await replay.finish();
+      });
+    }
   });
 }
