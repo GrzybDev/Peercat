@@ -116,7 +116,10 @@ final class const PackageExtras({
 }
 
 /// Everything about one package of links shown in its details.
-final class PackageDetails extends ItemDetails {
+final class const PackageDetails({
+  /// The package, with its links' addresses.
+  required final DownloadItem item,
+}) extends ItemDetails {
   /// Creates the details.
-  const new();
+  this;
 }

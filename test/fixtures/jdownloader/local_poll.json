@@ -1,0 +1,739 @@
+[
+  {
+    "path": "/jd/version",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": 48637
+    }
+  },
+  {
+    "path": "/config/get",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "DefaultDownloadFolder"
+    ],
+    "status": 200,
+    "response": {
+      "data": "/output"
+    }
+  },
+  {
+    "path": "/jd/getCoreRevision",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": 50639
+    }
+  },
+  {
+    "path": "/toolbar/getStatus",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": {
+        "running": true,
+        "reconnect": true,
+        "premium": true,
+        "download_complete": 31608644,
+        "stopafter": false,
+        "limit": false,
+        "limitspeed": 0,
+        "state": "RUNNING",
+        "download_current": 909124,
+        "clipboard": true,
+        "speed": 40961,
+        "pause": false
+      }
+    }
+  },
+  {
+    "path": "/downloadsV2/getStructureChangeCounter",
+    "params": [
+      -1
+    ],
+    "status": 200,
+    "response": {
+      "data": 1792450288830
+    }
+  },
+  {
+    "path": "/downloadsV2/queryPackages",
+    "params": [
+      {
+        "bytesLoaded": true,
+        "bytesTotal": true,
+        "comment": true,
+        "enabled": true,
+        "eta": true,
+        "finished": true,
+        "hosts": true,
+        "priority": true,
+        "running": true,
+        "saveTo": true,
+        "speed": true,
+        "status": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "bytesLoaded": 20292,
+          "saveTo": "/output/Notes archive",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Notes archive",
+          "statusIconKey": "true",
+          "finished": true,
+          "uuid": 1792453632971,
+          "bytesTotal": 20292,
+          "enabled": true,
+          "status": "Finished"
+        },
+        {
+          "bytesLoaded": 65536,
+          "saveTo": "/output/Finished and missing",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Finished and missing",
+          "statusIconKey": "kc.67fdeb1f6c243541a7befc20cac00716",
+          "finished": true,
+          "uuid": 1792453632972,
+          "bytesTotal": 65536,
+          "enabled": true,
+          "status": "An Error occurred!  (peercat-jd-files)"
+        },
+        {
+          "bytesLoaded": 0,
+          "saveTo": "/output/Busy host",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Busy host",
+          "statusIconKey": "kc.5661db5cc03f07a36df1222b4da60a65",
+          "uuid": 1792453632973,
+          "enabled": true,
+          "status": "503-Service Unavailable (peercat-jd-files)"
+        },
+        {
+          "running": true,
+          "bytesLoaded": 823296,
+          "eta": 748,
+          "saveTo": "/output/Slow large",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Slow large",
+          "statusIconKey": "kc.34b344b53ed9d06c38f8ae411c07c676",
+          "uuid": 1792453632974,
+          "bytesTotal": 31457280,
+          "speed": 40940,
+          "enabled": true,
+          "status": "Download (peercat-jd-files)"
+        },
+        {
+          "bytesLoaded": 0,
+          "saveTo": "/output/Disabled part",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Disabled part",
+          "uuid": 1792453636047,
+          "bytesTotal": 4000000
+        },
+        {
+          "running": true,
+          "bytesLoaded": 0,
+          "eta": -2147483648,
+          "saveTo": "/output/Finished and missing",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Duplicate",
+          "uuid": 1792453652114,
+          "bytesTotal": 65536,
+          "enabled": true,
+          "status": "Running"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/downloadsV2/queryLinks",
+    "params": [
+      {
+        "addedDate": true,
+        "advancedStatus": true,
+        "bytesLoaded": true,
+        "bytesTotal": true,
+        "enabled": true,
+        "eta": true,
+        "extractionStatus": true,
+        "finished": true,
+        "finishedDate": true,
+        "host": true,
+        "priority": true,
+        "running": true,
+        "skipped": true,
+        "speed": true,
+        "status": true,
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "addedDate": 1792453631939,
+          "statusIconKey": "kc.370e711242839ea27f9f92017c21c769",
+          "finished": true,
+          "packageUUID": 1792453632971,
+          "uuid": 1792453632013,
+          "speed": 0,
+          "enabled": true,
+          "bytesLoaded": 20292,
+          "advancedStatus": {
+            "PluginProgress": {
+              "current": 0,
+              "total": 145788,
+              "eta": -1,
+              "iconKey": "kc.370e711242839ea27f9f92017c21c769",
+              "label": "Extracting",
+              "id": "EXTRACTION"
+            },
+            "FinalLinkState": {
+              "iconKey": "true",
+              "label": "Finished",
+              "id": "FINISHED"
+            },
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "peercat-notes.zip",
+          "bytesTotal": 20292,
+          "finishedDate": 1792453633164,
+          "status": "Extracting"
+        },
+        {
+          "bytesLoaded": 0,
+          "addedDate": 1792453631936,
+          "advancedStatus": {
+            "FinalLinkState": {
+              "iconKey": "false",
+              "label": "File not found",
+              "id": "OFFLINE"
+            },
+            "AvailableStatus": {
+              "iconKey": "error",
+              "label": "Offline",
+              "id": "FALSE"
+            }
+          },
+          "host": "http links",
+          "name": "missing-file.bin",
+          "statusIconKey": "false",
+          "packageUUID": 1792453632972,
+          "uuid": 1792453632374,
+          "bytesTotal": 0,
+          "speed": 0,
+          "enabled": true,
+          "status": "File not found"
+        },
+        {
+          "addedDate": 1792453631936,
+          "statusIconKey": "true",
+          "finished": true,
+          "packageUUID": 1792453632972,
+          "uuid": 1792453632260,
+          "speed": 0,
+          "enabled": true,
+          "bytesLoaded": 65536,
+          "advancedStatus": {
+            "FinalLinkState": {
+              "iconKey": "true",
+              "label": "Finished",
+              "id": "FINISHED"
+            },
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-small.bin",
+          "bytesTotal": 65536,
+          "finishedDate": 1792453633183,
+          "status": "Finished"
+        },
+        {
+          "bytesLoaded": 0,
+          "addedDate": 1792453631943,
+          "advancedStatus": {
+            "AvailableStatus": {
+              "iconKey": "help",
+              "label": "Temporarily uncheckable",
+              "id": "UNCHECKABLE"
+            },
+            "ConditionalSkipReason": {
+              "cause": "FILE_TEMP_UNAVAILABLE",
+              "iconKey": "kc.9ee0afbc66968155a8a9a2361a9f8484",
+              "label": "503-Service Unavailable",
+              "id": "WaitingSkipReason",
+              "timeout": 879863
+            }
+          },
+          "host": "http links",
+          "name": "sample-medium.bin",
+          "statusIconKey": "kc.9ee0afbc66968155a8a9a2361a9f8484",
+          "packageUUID": 1792453632973,
+          "uuid": 1792453632265,
+          "bytesTotal": 0,
+          "speed": 0,
+          "enabled": true,
+          "status": "503-Service Unavailable"
+        },
+        {
+          "addedDate": 1792453631947,
+          "statusIconKey": "kc.d2cc9c369f0bb28a7788a38cecd898c5",
+          "packageUUID": 1792453632974,
+          "uuid": 1792453632371,
+          "speed": 40941,
+          "enabled": true,
+          "running": true,
+          "bytesLoaded": 823296,
+          "eta": 748,
+          "advancedStatus": {
+            "PluginProgress": {
+              "current": 823296,
+              "total": 31457280,
+              "eta": 748,
+              "iconKey": "kc.d2cc9c369f0bb28a7788a38cecd898c5",
+              "label": "Download",
+              "id": "DOWNLOAD"
+            },
+            "SingleDownloadController": {
+              "iconKey": "run",
+              "label": "Starting..."
+            },
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-large.bin",
+          "bytesTotal": 31457280,
+          "status": "Download"
+        },
+        {
+          "bytesLoaded": 0,
+          "addedDate": 1792453635019,
+          "advancedStatus": {
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-medium.bin",
+          "packageUUID": 1792453636047,
+          "uuid": 1792453635045,
+          "bytesTotal": 4000000,
+          "speed": 0
+        },
+        {
+          "addedDate": 1792453637086,
+          "statusIconKey": "run",
+          "packageUUID": 1792453652114,
+          "uuid": 1792453637110,
+          "speed": 0,
+          "enabled": true,
+          "running": true,
+          "bytesLoaded": 0,
+          "advancedStatus": {
+            "SingleDownloadController": {
+              "iconKey": "run",
+              "label": "Starting..."
+            },
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-small.bin",
+          "bytesTotal": 65536,
+          "status": "Starting..."
+        }
+      ]
+    }
+  },
+  {
+    "path": "/system/getStorageInfos",
+    "params": [
+      "/output"
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "error": null,
+          "free": 510421749760,
+          "path": "/output",
+          "size": 1999228628992
+        }
+      ]
+    }
+  },
+  {
+    "path": "/toolbar/getStatus",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": {
+        "running": true,
+        "reconnect": true,
+        "premium": true,
+        "download_complete": 31608644,
+        "stopafter": false,
+        "limit": false,
+        "limitspeed": 0,
+        "state": "RUNNING",
+        "download_current": 909124,
+        "clipboard": true,
+        "speed": 40875,
+        "pause": false
+      }
+    }
+  },
+  {
+    "path": "/downloadsV2/getStructureChangeCounter",
+    "params": [
+      1792450288830
+    ],
+    "status": 200,
+    "response": {
+      "data": -1
+    }
+  },
+  {
+    "path": "/downloadsV2/queryPackages",
+    "params": [
+      {
+        "bytesLoaded": true,
+        "bytesTotal": true,
+        "comment": true,
+        "enabled": true,
+        "eta": true,
+        "finished": true,
+        "hosts": true,
+        "priority": true,
+        "running": true,
+        "saveTo": true,
+        "speed": true,
+        "status": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "bytesLoaded": 20292,
+          "saveTo": "/output/Notes archive",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Notes archive",
+          "statusIconKey": "true",
+          "finished": true,
+          "uuid": 1792453632971,
+          "bytesTotal": 20292,
+          "enabled": true,
+          "status": "Finished"
+        },
+        {
+          "bytesLoaded": 65536,
+          "saveTo": "/output/Finished and missing",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Finished and missing",
+          "statusIconKey": "kc.67fdeb1f6c243541a7befc20cac00716",
+          "finished": true,
+          "uuid": 1792453632972,
+          "bytesTotal": 65536,
+          "enabled": true,
+          "status": "An Error occurred!  (peercat-jd-files)"
+        },
+        {
+          "bytesLoaded": 0,
+          "saveTo": "/output/Busy host",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Busy host",
+          "statusIconKey": "kc.5661db5cc03f07a36df1222b4da60a65",
+          "uuid": 1792453632973,
+          "enabled": true,
+          "status": "503-Service Unavailable (peercat-jd-files)"
+        },
+        {
+          "running": true,
+          "bytesLoaded": 823296,
+          "eta": 748,
+          "saveTo": "/output/Slow large",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Slow large",
+          "statusIconKey": "kc.34b344b53ed9d06c38f8ae411c07c676",
+          "uuid": 1792453632974,
+          "bytesTotal": 31457280,
+          "speed": 40940,
+          "enabled": true,
+          "status": "Download (peercat-jd-files)"
+        },
+        {
+          "bytesLoaded": 0,
+          "saveTo": "/output/Disabled part",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Disabled part",
+          "uuid": 1792453636047,
+          "bytesTotal": 4000000
+        },
+        {
+          "running": true,
+          "bytesLoaded": 0,
+          "eta": -2147483648,
+          "saveTo": "/output/Finished and missing",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Duplicate",
+          "uuid": 1792453652114,
+          "bytesTotal": 65536,
+          "enabled": true,
+          "status": "Running"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/downloadsV2/queryLinks",
+    "params": [
+      {
+        "addedDate": true,
+        "advancedStatus": true,
+        "bytesLoaded": true,
+        "bytesTotal": true,
+        "enabled": true,
+        "eta": true,
+        "extractionStatus": true,
+        "finished": true,
+        "finishedDate": true,
+        "host": true,
+        "priority": true,
+        "running": true,
+        "skipped": true,
+        "speed": true,
+        "status": true,
+        "packageUUIDs": [
+          1792453632974,
+          1792453652114
+        ],
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "addedDate": 1792453631947,
+          "statusIconKey": "kc.d2cc9c369f0bb28a7788a38cecd898c5",
+          "packageUUID": 1792453632974,
+          "uuid": 1792453632371,
+          "speed": 41043,
+          "enabled": true,
+          "running": true,
+          "bytesLoaded": 827392,
+          "eta": 746,
+          "advancedStatus": {
+            "PluginProgress": {
+              "current": 827392,
+              "total": 31457280,
+              "eta": 746,
+              "iconKey": "kc.d2cc9c369f0bb28a7788a38cecd898c5",
+              "label": "Download",
+              "id": "DOWNLOAD"
+            },
+            "SingleDownloadController": {
+              "iconKey": "run",
+              "label": "Starting..."
+            },
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-large.bin",
+          "bytesTotal": 31457280,
+          "status": "Download"
+        },
+        {
+          "addedDate": 1792453637086,
+          "statusIconKey": "run",
+          "packageUUID": 1792453652114,
+          "uuid": 1792453637110,
+          "speed": 0,
+          "enabled": true,
+          "running": true,
+          "bytesLoaded": 0,
+          "advancedStatus": {
+            "SingleDownloadController": {
+              "iconKey": "run",
+              "label": "Starting..."
+            },
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-small.bin",
+          "bytesTotal": 65536,
+          "status": "Starting..."
+        }
+      ]
+    }
+  },
+  {
+    "path": "/downloadsV2/queryLinks",
+    "params": [
+      {
+        "addedDate": true,
+        "advancedStatus": true,
+        "bytesLoaded": true,
+        "bytesTotal": true,
+        "enabled": true,
+        "eta": true,
+        "extractionStatus": true,
+        "finished": true,
+        "finishedDate": true,
+        "host": true,
+        "priority": true,
+        "running": true,
+        "skipped": true,
+        "speed": true,
+        "status": true,
+        "url": true,
+        "packageUUIDs": [
+          1792453632974
+        ],
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "addedDate": 1792453631947,
+          "statusIconKey": "kc.d2cc9c369f0bb28a7788a38cecd898c5",
+          "packageUUID": 1792453632974,
+          "uuid": 1792453632371,
+          "speed": 41043,
+          "url": "http://peercat-jd-files:8000/slow/sample-large.bin",
+          "enabled": true,
+          "running": true,
+          "bytesLoaded": 827392,
+          "eta": 746,
+          "advancedStatus": {
+            "PluginProgress": {
+              "current": 827392,
+              "total": 31457280,
+              "eta": 746,
+              "iconKey": "kc.d2cc9c369f0bb28a7788a38cecd898c5",
+              "label": "Download",
+              "id": "DOWNLOAD"
+            },
+            "SingleDownloadController": {
+              "iconKey": "run",
+              "label": "Starting..."
+            },
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-large.bin",
+          "bytesTotal": 31457280,
+          "status": "Download"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/downloadsV2/queryPackages",
+    "params": [
+      {
+        "bytesLoaded": true,
+        "bytesTotal": true,
+        "comment": true,
+        "enabled": true,
+        "eta": true,
+        "finished": true,
+        "hosts": true,
+        "priority": true,
+        "running": true,
+        "saveTo": true,
+        "speed": true,
+        "status": true,
+        "packageUUIDs": [
+          1792453632974
+        ]
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "running": true,
+          "bytesLoaded": 827392,
+          "eta": 746,
+          "saveTo": "/output/Slow large",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Slow large",
+          "statusIconKey": "kc.34b344b53ed9d06c38f8ae411c07c676",
+          "uuid": 1792453632974,
+          "bytesTotal": 31457280,
+          "speed": 41042,
+          "enabled": true,
+          "status": "Download (peercat-jd-files)"
+        }
+      ]
+    }
+  }
+]

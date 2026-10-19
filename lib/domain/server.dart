@@ -115,6 +115,18 @@ final class const ServerInfo({
   this;
 }
 
+/// What all downloads of a server do, for servers that run them as a whole.
+enum DownloadsState {
+  /// Downloading.
+  running,
+
+  /// Paused, keeping the connections at a crawl.
+  paused,
+
+  /// Not downloading.
+  stopped,
+}
+
 /// The server-wide numbers shown next to its items.
 final class const ServerStats({
   /// The download speed in bytes per second.
@@ -135,6 +147,10 @@ final class const ServerStats({
 
   /// The free space in the default download folder, or null when unknown.
   final int? freeBytes,
+
+  /// What all downloads do, or null for servers that start and stop only
+  /// single items.
+  final DownloadsState? downloadsState,
 }) {
   /// Creates the numbers.
   this;
