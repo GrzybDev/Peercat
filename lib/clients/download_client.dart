@@ -1,0 +1,127 @@
+import 'package:peercat/domain/add_request.dart';
+import 'package:peercat/domain/capability.dart';
+import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/item.dart';
+import 'package:peercat/domain/server.dart';
+
+/// One connected download program, behind the same interface for every kind.
+///
+/// Every method throws a [ClientFailure] when the server cannot be reached or
+/// refuses the request.
+abstract interface class DownloadClient {
+  /// Connects, detects the server's version and what it supports.
+  Future<ServerInfo> connect();
+
+  /// Fetches every item and the server-wide numbers.
+  ///
+  /// Clients that can ask only for changes do so and keep the rest.
+  Future<Snapshot> poll();
+
+  /// Fetches everything shown in an item's details.
+  ///
+  /// [id] the item.
+  Future<ItemDetails> details(ItemId id);
+
+  /// Carries out a command.
+  ///
+  /// [command] what to do; a command the server does not support throws
+  /// [Unsupported].
+  Future<void> execute(ClientCommand command);
+
+  /// Adds a link or a file.
+  ///
+  /// [request] what to add, with the choices made in the review step.
+  Future<AddResult> add(AddRequest request);
+
+  /// Ends the connection and releases its resources.
+  Future<void> close();
+}
+
+/// Why a request to a server failed.
+sealed class ClientFailure implements Exception {
+  /// Creates the failure.
+  const new();
+}
+
+/// The server refused the credentials.
+final class Unauthorized extends ClientFailure {
+  /// Creates the failure.
+  const new();
+}
+
+/// The server could not be reached.
+final class Unreachable extends ClientFailure {
+  /// Creates the failure.
+  ///
+  /// [cause] the underlying error, for logs.
+  const new(this.cause);
+
+  /// The underlying error, for logs.
+  final Object cause;
+}
+
+/// The server did not answer in time.
+final class TimedOut extends ClientFailure {
+  /// Creates the failure.
+  const new();
+}
+
+/// The server's certificate is not trusted; the user may trust it on this
+/// first connection.
+final class UntrustedCertificate extends ClientFailure {
+  /// Creates the failure.
+  ///
+  /// [sha256] the certificate's SHA-256 fingerprint in hexadecimal.
+  /// [subject] the certificate's subject.
+  const new({required this.sha256, required this.subject});
+
+  /// The certificate's SHA-256 fingerprint in hexadecimal.
+  final String sha256;
+
+  /// The certificate's subject.
+  final String subject;
+}
+
+/// The server's answer does not follow its protocol.
+final class ProtocolError extends ClientFailure {
+  /// Creates the failure.
+  ///
+  /// [message] what was wrong, for logs.
+  const new(this.message);
+
+  /// What was wrong, for logs.
+  final String message;
+}
+
+/// The server cannot do what was asked.
+final class Unsupported extends ClientFailure {
+  /// Creates the failure.
+  ///
+  /// [capability] what is missing.
+  const new(this.capability);
+
+  /// What is missing.
+  final Capability capability;
+}
+
+/// The server understood the request and reported an error.
+final class ServerError extends ClientFailure {
+  /// Creates the failure.
+  ///
+  /// [message] the server's message.
+  const new(this.message);
+
+  /// The server's message.
+  final String message;
+}
+
+/// The server asks to slow down.
+final class RateLimited extends ClientFailure {
+  /// Creates the failure.
+  ///
+  /// [retryAfter] how long to wait, when the server says.
+  const new({this.retryAfter});
+
+  /// How long to wait, when the server says.
+  final Duration? retryAfter;
+}

@@ -185,6 +185,28 @@ Win32Window::MessageHandler(HWND hwnd,
 
       return 0;
     }
+    case WM_NCCALCSIZE: {
+      // The client area takes the title bar band from the start, by the same
+      // rule as nativeapi's hidden title bar style: when Dart hides the title
+      // bar, the client size stays, and the engine does not hold up the start
+      // for up to 100 ms waiting for a frame of a new size. Both forms of
+      // lparam begin with the proposed window rect.
+      auto client = reinterpret_cast<RECT*>(lparam);
+      const LONG top = client->top;
+      const LRESULT result = DefWindowProc(hwnd, message, wparam, lparam);
+      if (!wparam || !IsZoomed(hwnd)) {
+        client->top = top;
+        return result;
+      }
+      // A maximised window overhangs the monitor by its resize borders; its
+      // content keeps to the work area, clear of the taskbar.
+      MONITORINFO monitor{sizeof(monitor)};
+      if (GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
+                         &monitor)) {
+        *client = monitor.rcWork;
+      }
+      return result;
+    }
     case WM_SIZE: {
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
