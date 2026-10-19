@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:dio/dio.dart';
@@ -6,6 +7,7 @@ import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/http/server_http.dart';
 import 'package:peercat/clients/transmission/torrent_fields.dart';
 import 'package:peercat/clients/transmission/transmission_rpc.dart';
+import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
@@ -15,7 +17,7 @@ import 'package:peercat/domain/server.dart';
 ///
 /// [connect] tries the addresses in order; the first that answers carries
 /// every later request.
-final class TransmissionClient {
+final class TransmissionClient implements DownloadClient {
   /// Creates the client; [connect] must succeed before anything else.
   ///
   /// [serverId] the id of the server profile.
@@ -83,7 +85,7 @@ final class TransmissionClient {
   int get _speedUnit =>
       ((_session['units'] as Map?)?['speed_bytes'] as num?)?.toInt() ?? 1000;
 
-  /// Connects, detects the daemon's version and what it supports.
+  @override
   Future<ServerInfo> connect() async {
     await close();
     ClientFailure failure = const Unreachable('No address');
@@ -107,9 +109,7 @@ final class TransmissionClient {
     throw failure;
   }
 
-  /// Fetches every torrent and the server-wide numbers.
-  ///
-  /// Between full lists, asks only for the torrents that changed.
+  @override
   Future<Snapshot> poll() async {
     final rpc = _rpc;
     final now = _clock();
@@ -158,9 +158,7 @@ final class TransmissionClient {
     );
   }
 
-  /// Fetches everything shown in a torrent's details.
-  ///
-  /// [id] the torrent.
+  @override
   Future<TorrentDetails> details(ItemId id) async {
     final fields = await _fieldsOf(id, {
       ...staticFields,
@@ -175,10 +173,7 @@ final class TransmissionClient {
   }
 
   // Async, so that a refused command fails the future instead of throwing.
-  /// Carries out a command.
-  ///
-  /// [command] what to do; a command the daemon does not support throws
-  /// [Unsupported].
+  @override
   Future<void> execute(ClientCommand command) async => await switch (command) {
     StartItems(:final ids, :final force) => _act(
       force ? 'torrent_start_now' : 'torrent_start',
@@ -247,7 +242,37 @@ final class TransmissionClient {
     ControlDownloads(:final control) => _controlAll(control),
   };
 
-  /// Ends the connection and releases its resources.
+  @override
+  Future<AddResult> add(AddRequest request) async {
+    final source = switch (request) {
+      AddMagnet(:final magnet) => {'filename': magnet.toString()},
+      AddTorrentFile(:final metainfo, :final unwantedFiles) => {
+        'metainfo': base64Encode(metainfo),
+        if (unwantedFiles.isNotEmpty)
+          'files_unwanted': [...unwantedFiles]..sort(),
+      },
+      AddLinks() => throw const Unsupported(Capability.addLinks),
+      AddContainer() => throw const Unsupported(Capability.addContainers),
+    };
+    final labels = [...request.labels];
+    final labelsOnAdd = _version >= _v400;
+    final result = await _rpc.send('torrent_add', {
+      ...source,
+      'download_dir': ?request.destination,
+      'paused': request.startPaused,
+      if (labelsOnAdd && labels.isNotEmpty) 'labels': labels,
+    });
+    final added = result['torrent_added'];
+    final torrent = added ?? result['torrent_duplicate'];
+    if (torrent is! Map) throw const ProtocolError('No torrent in the answer');
+    final id = ItemId(serverId, '${torrent['hash_string']}');
+    if (added != null && !labelsOnAdd && labels.isNotEmpty) {
+      await _act('torrent_set', [id], {'labels': labels});
+    }
+    return AddResult(id: id, duplicate: added == null);
+  }
+
+  @override
   Future<void> close() async {
     _connected?.close();
     _connected = null;
@@ -296,6 +321,8 @@ final class TransmissionClient {
         .globalSpeedLimits,
         .alternativeSpeed,
         .freeSpace,
+        .addMagnet,
+        .addTorrentFile,
         .globalStartStop,
         if (version >= _v400) .bandwidthGroups,
         if (version >= _v410Beta) .sequentialDownload,

@@ -1,11 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peercat/clients/download_client.dart';
+import 'package:peercat/clients/torrent_file/torrent_metainfo.dart';
 import 'package:peercat/clients/transmission/transmission_client.dart';
+import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 
@@ -23,8 +27,13 @@ const _trackerError = '8ae90d4db0cb69ecfc5bb8bd28a6ac14b4fe3346';
 const _gone = '7ae3768c16c3599cde835fd787cf2cc0dd59ed5f';
 const _finished = 'b02633fe1be7b9cf5c64b2a3fd44c2bd76866535';
 const _big = '2ba207206089f7717d7ecfbce6c95664a1945f95';
+const _padded = 'ec4112645a1e6a218d8d3e1cda95856f97413a22';
+const _nowhere = '0123456789abcdef0123456789abcdef01234567';
 
 ItemId _id(String hash) => ItemId('server-1', hash);
+
+Uint8List _torrent(String name) =>
+    File('test/fixtures/transmission/torrents/$name.torrent').readAsBytesSync();
 
 final class _Daemon {
   const new(this.version, this.port, {required this.jsonRpc});
@@ -222,6 +231,41 @@ void main() {
       });
     }
 
+    test('offers bandwidth groups from 4.0 and sequential download from '
+        '4.1', () async {
+      final capabilities = [
+        for (final daemon in _daemons)
+          (await _Replay(daemon, 'connect').client.connect()).capabilities,
+      ];
+
+      expect(
+        [
+          for (final set in capabilities)
+            set.contains(Capability.bandwidthGroups),
+        ],
+        [false, true, true],
+      );
+      expect(
+        [
+          for (final set in capabilities)
+            set.contains(Capability.sequentialDownload),
+        ],
+        [false, false, true],
+      );
+      expect(
+        capabilities.first,
+        containsAll(const <Capability>{
+          .startStop,
+          .labels,
+          .files,
+          .trackers,
+          .addMagnet,
+          .addTorrentFile,
+        }),
+      );
+      expect(capabilities.first, isNot(contains(Capability.addLinks)));
+    });
+
     test('tries the next address when one does not answer', () async {
       final dead = Uri.parse('http://127.0.0.1:1/transmission/rpc');
       final replay = _Replay(
@@ -346,6 +390,64 @@ void main() {
   });
 
   group('poll', () {
+    for (final daemon in _daemons) {
+      test('on ${daemon.version} follows the full list with recently active '
+          'changes and removals, and resyncs after a gap', () async {
+        final replay = _Replay(daemon, 'poll');
+        final client = replay.client;
+        await client.connect();
+
+        final first = _byHash(await client.poll());
+        await client.execute(StopItems([_id(_album)]));
+        await client.execute(RemoveItems([_id(_queued)], deleteData: false));
+        replay.advance(const Duration(seconds: 2));
+        final second = _byHash(await client.poll());
+        final added = await client.add(
+          AddTorrentFile(_torrent('peercat-queued.bin')),
+        );
+        replay.advance(const Duration(seconds: 2));
+        final third = _byHash(await client.poll());
+        await client.execute(StartItems([_id(_album)]));
+        replay.advance(const Duration(seconds: 50));
+        final fourth = _byHash(await client.poll());
+
+        expect(first, hasLength(9));
+        expect(first[_album]!.state, ItemState.seeding);
+        expect(second.keys, isNot(contains(_queued)));
+        expect(_extras(second[_album]!).status, TorrentStatus.stopped);
+        expect(
+          second[_album]!.state,
+          ItemState.stopped,
+          reason: 'complete, but stopped before its seeding limit',
+        );
+        expect(second[_album]!.name, 'Peercat Sample Album');
+        expect(added.id, _id(_queued));
+        expect(third[_queued]!.name, 'peercat-queued.bin');
+        expect(
+          _extras(third[_queued]!).serverNumber,
+          isNot(_extras(first[_queued]!).serverNumber),
+        );
+        expect(fourth, hasLength(9));
+        expect(fourth[_album]!.state, ItemState.seeding);
+
+        final lists = replay.paramsOf('torrent_get');
+        final recent = daemon.name('recently_active', 'recently-active');
+        expect(lists[0], isNot(contains('ids')));
+        expect(lists[0], containsPair('format', 'table'));
+        expect(lists[1], containsPair('ids', recent));
+        expect(
+          lists[1]['fields'],
+          isNot(contains(daemon.name('total_size', 'totalSize'))),
+        );
+        expect(lists[2], containsPair('ids', recent));
+        expect(lists[3], containsPair('ids', [_queued]));
+        expect(lists[3]['fields'], contains('name'));
+        expect(lists[4], isNot(contains('ids')));
+        expect(replay.paramsOf('torrent_stop').single['ids'], [_album]);
+        await replay.finish();
+      });
+    }
+
     test('on 4.1 asks for the list and the numbers in one batch', () async {
       final replay = _Replay(_v413, 'poll');
       await replay.client.connect();
@@ -557,6 +659,152 @@ void main() {
     }
   });
 
+  group('add', () {
+    for (final daemon in _daemons) {
+      test('on ${daemon.version} adds a file with its choices, a magnet link '
+          'and recognises a duplicate', () async {
+        final replay = _Replay(daemon, 'add');
+        final client = replay.client;
+        final metainfo = TorrentMetainfo.parse(_torrent('peercat-padded'));
+        await client.connect();
+
+        final padded = await client.add(
+          AddTorrentFile(
+            _torrent('peercat-padded'),
+            unwantedFiles: const {2},
+            destination: '/downloads/complete',
+            startPaused: true,
+            labels: const {'invented'},
+          ),
+        );
+        final magnet = await client.add(
+          AddMagnet(
+            Uri.parse('magnet:?xt=urn:btih:$_nowhere&dn=Peercat%20Nowhere'),
+          ),
+        );
+        final duplicate = await client.add(
+          AddTorrentFile(_torrent('peercat-single.iso')),
+        );
+        final details = await client.details(_id(_padded));
+        final waiting = _byHash(await client.poll())[_nowhere]!;
+        await client.execute(
+          RemoveItems([_id(_padded), _id(_nowhere)], deleteData: true),
+        );
+
+        expect((padded.id, padded.duplicate), (_id(_padded), false));
+        expect((magnet.id, magnet.duplicate), (_id(_nowhere), false));
+        expect((duplicate.id, duplicate.duplicate), (_id(_single), true));
+        expect(metainfo.infoHash, _padded);
+        expect(
+          [for (final file in details.files) (file.index, file.path)],
+          [for (final file in metainfo.files) (file.index, file.path)],
+          reason: 'File indexes of the reader and the daemon agree',
+        );
+        expect(
+          [for (final file in details.files) file.wanted],
+          [true, true, false],
+        );
+        expect(details.item.labels, {'invented'});
+        expect(waiting.name, 'Peercat Nowhere');
+        expect(waiting.sizeBytes, isNull);
+        expect(waiting.progress, 0);
+        expect(_extras(waiting).totalBytes, isNull);
+        expect(_extras(waiting).metadataProgress, 0);
+
+        final [file, link, _] = replay.paramsOf('torrent_add');
+        expect(file, {
+          'metainfo': base64Encode(_torrent('peercat-padded')),
+          daemon.name('files_unwanted', 'files-unwanted'): [2],
+          daemon.name('download_dir', 'download-dir'): '/downloads/complete',
+          'paused': true,
+          if (daemon != _v300) 'labels': ['invented'],
+        });
+        expect(link, {
+          'filename': 'magnet:?xt=urn:btih:$_nowhere&dn=Peercat%20Nowhere',
+          'paused': false,
+        });
+        if (daemon == _v300) {
+          expect(replay.paramsOf('torrent_set').single, {
+            'ids': [_padded],
+            'labels': ['invented'],
+          });
+        }
+        await replay.finish();
+      });
+    }
+
+    test('treats the duplicate error string of 4.0.0 to 4.0.2 as a '
+        'duplicate', () async {
+      // Invented from the 4.0.6 recording: those versions answer a duplicate
+      // with an error string and the existing torrent.
+      final recorded = FixtureAdapter.load('4.0.6/add').exchanges;
+      final duplicate = recorded.firstWhere(
+        (exchange) => jsonEncode(exchange['response']).contains('duplicate'),
+      );
+      final answer = (duplicate['response']! as Map)['body']! as Map;
+      final adapter = FixtureAdapter([
+        recorded[0],
+        recorded[1],
+        {
+          'request': {
+            ...duplicate['request']! as Map<String, Object?>,
+            'body': {
+              ...(duplicate['request']! as Map)['body']!
+                  as Map<String, Object?>,
+              'tag': 2,
+            },
+          },
+          'response': {
+            ...duplicate['response']! as Map<String, Object?>,
+            'body': {...answer, 'result': 'duplicate torrent', 'tag': 2},
+          },
+        },
+      ]);
+      final client = TransmissionClient(
+        serverId: 'server-1',
+        connection: TransmissionConnection(
+          addresses: [_v406.address],
+          username: 'peercat',
+        ),
+        adapter: adapter,
+      );
+      await client.connect();
+
+      final result = await client.add(
+        AddTorrentFile(_torrent('peercat-single.iso')),
+      );
+
+      expect((result.id, result.duplicate), (_id(_single), true));
+    });
+
+    test('refuses links and containers without asking the daemon', () async {
+      final replay = _Replay(_v413, 'connect');
+      await replay.client.connect();
+
+      await expectLater(
+        replay.client.add(AddLinks([Uri.parse('https://example.com/a.zip')])),
+        throwsA(
+          isA<Unsupported>().having(
+            (e) => e.capability,
+            'capability',
+            Capability.addLinks,
+          ),
+        ),
+      );
+      await expectLater(
+        replay.client.add(AddContainer(Uint8List(0), ContainerType.dlc)),
+        throwsA(
+          isA<Unsupported>().having(
+            (e) => e.capability,
+            'capability',
+            Capability.addContainers,
+          ),
+        ),
+      );
+      await replay.finish();
+    });
+  });
+
   group('commands', () {
     for (final daemon in _daemons) {
       test('on ${daemon.version} send the ids of the chosen torrents and the '
@@ -711,6 +959,32 @@ void main() {
         await middle.finish();
       },
     );
+  });
+
+  group('errors', () {
+    for (final daemon in _daemons) {
+      test('on ${daemon.version} report a rejected torrent with the '
+          "daemon's message", () async {
+        final replay = _Replay(daemon, 'errors');
+        await replay.client.connect();
+
+        await expectLater(
+          replay.client.add(
+            AddTorrentFile(Uint8List.fromList(utf8.encode('not a torrent'))),
+          ),
+          throwsA(
+            isA<ServerError>().having(
+              (error) => error.message,
+              'message',
+              daemon == _v300
+                  ? 'invalid or corrupt torrent file'
+                  : 'unrecognized info',
+            ),
+          ),
+        );
+        await replay.finish();
+      });
+    }
   });
 
   test('every recorded change names its torrents explicitly', () {
