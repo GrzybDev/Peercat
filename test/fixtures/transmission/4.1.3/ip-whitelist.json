@@ -1,0 +1,35 @@
+[
+  {
+    "request": {
+      "session_id": null,
+      "body": {
+        "jsonrpc": "2.0",
+        "method": "session_get",
+        "params": {
+          "fields": [
+            "version",
+            "rpc_version",
+            "rpc_version_semver",
+            "download_dir",
+            "speed_limit_down",
+            "speed_limit_down_enabled",
+            "speed_limit_up",
+            "speed_limit_up_enabled",
+            "alt_speed_enabled",
+            "alt_speed_down",
+            "alt_speed_up",
+            "units"
+          ]
+        },
+        "id": 1
+      }
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "text/html; charset=ISO-8859-1"
+      },
+      "body": "<h1>403: Forbidden</h1>"
+    }
+  }
+]
