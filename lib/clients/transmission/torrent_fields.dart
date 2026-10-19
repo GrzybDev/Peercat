@@ -1,0 +1,195 @@
+import 'package:peercat/domain/item.dart';
+
+/// Fields that rarely change, fetched with the full list and again when a
+/// torrent's edit date moves.
+const staticFields = [
+  'id',
+  'hash_string',
+  'name',
+  'total_size',
+  'added_date',
+  'is_private',
+  'download_dir',
+  'trackers',
+];
+
+/// Fields fetched for the torrents that changed since the last poll.
+const dynamicFields = [
+  'id',
+  'hash_string',
+  'status',
+  'error',
+  'error_string',
+  'percent_done',
+  'metadata_percent_complete',
+  'recheck_progress',
+  'rate_download',
+  'rate_upload',
+  'eta',
+  'left_until_done',
+  'size_when_done',
+  'downloaded_ever',
+  'uploaded_ever',
+  'upload_ratio',
+  'peers_connected',
+  'peers_sending_to_us',
+  'peers_getting_from_us',
+  'webseeds_sending_to_us',
+  'queue_position',
+  'bandwidth_priority',
+  'is_finished',
+  'is_stalled',
+  'done_date',
+  'activity_date',
+  'edit_date',
+  'seconds_seeding',
+  'labels',
+];
+
+/// Libtransmission's names of the status codes, shown as the raw state.
+const _statusNames = [
+  'stopped',
+  'check_wait',
+  'check',
+  'download_wait',
+  'download',
+  'seed_wait',
+  'seed',
+];
+
+/// Builds a list item from a torrent's fields.
+///
+/// [serverId] the server profile the torrent belongs to.
+/// [fields] the torrent's snake_case fields.
+DownloadItem itemOf(String serverId, Map<String, Object?> fields) {
+  final code = _int(fields['status']);
+  final status = _at(TorrentStatus.values, code) ?? .stopped;
+  final problem = _at(TorrentProblem.values, _int(fields['error'])) ?? .none;
+  final metadata = _double(fields['metadata_percent_complete'], 1);
+  final hasMetadata = metadata >= 1;
+  final percentDone = _double(fields['percent_done']);
+  final sizeWhenDone = _int(fields['size_when_done']);
+  final errorText = '${fields['error_string'] ?? ''}';
+  final trackers = fields['trackers'];
+  final firstTracker = trackers is List && trackers.isNotEmpty
+      ? trackers.first
+      : null;
+  return DownloadItem(
+    id: ItemId(serverId, '${fields['hash_string']}'),
+    name: '${fields['name'] ?? ''}',
+    state: _stateOf(status, problem, finished: _bool(fields['is_finished'])),
+    rawState: '$code ${_at(_statusNames, code) ?? ''}'.trim(),
+    progress: switch (status) {
+      .verifying => _double(fields['recheck_progress']),
+      _ when !hasMetadata => metadata,
+      _ => percentDone,
+    },
+    sizeBytes: hasMetadata ? sizeWhenDone : null,
+    doneBytes: hasMetadata
+        ? sizeWhenDone - _int(fields['left_until_done'])
+        : null,
+    downloadRate: _int(fields['rate_download']),
+    uploadRate: _int(fields['rate_upload']),
+    eta: status == .downloading ? _duration(fields['eta']) : null,
+    addedAt: _date(fields['added_date']),
+    finishedAt: _date(fields['done_date']),
+    savePath: fields['download_dir'] as String?,
+    errorText: problem == .none || errorText.isEmpty ? null : errorText,
+    labels: {...?(fields['labels'] as List?)?.cast<String>()},
+    extras: TorrentExtras(
+      infoHash: '${fields['hash_string']}',
+      serverNumber: _int(fields['id']),
+      status: status,
+      problem: problem,
+      totalBytes: hasMetadata ? _int(fields['total_size']) : null,
+      metadataProgress: metadata,
+      downloadedEverBytes: _int(fields['downloaded_ever']),
+      uploadedEverBytes: _int(fields['uploaded_ever']),
+      ratio: switch (_double(fields['upload_ratio'], -1)) {
+        -2 => double.infinity,
+        < 0 => null,
+        final ratio => ratio,
+      },
+      peersConnected: _int(fields['peers_connected']),
+      peersSendingToUs: _int(fields['peers_sending_to_us']),
+      peersGettingFromUs: _int(fields['peers_getting_from_us']),
+      webSeedsSendingToUs: _int(fields['webseeds_sending_to_us']),
+      queuePosition: _int(fields['queue_position']),
+      priority: _priorityOf(fields['bandwidth_priority']),
+      isPrivate: _bool(fields['is_private']),
+      isStalled: _bool(fields['is_stalled']),
+      trackerHost: firstTracker is Map
+          ? _hostOf(firstTracker['announce'])
+          : null,
+      seedingTime: Duration(seconds: _int(fields['seconds_seeding'])),
+      lastActiveAt: _date(fields['activity_date']),
+    ),
+  );
+}
+
+/// Returns the rows of a `torrent_get` answer in either format.
+///
+/// [torrents] the answer's `torrents`: objects, or a table whose first row
+/// names the fields.
+List<Map<String, Object?>> rowsOf(Object? torrents) {
+  if (torrents is! List || torrents.isEmpty) return const [];
+  final header = torrents.first;
+  if (header is! List) return _maps(torrents);
+  return [
+    for (final row in torrents.skip(1).cast<List<Object?>>())
+      {for (final (index, name) in header.indexed) '$name': row[index]},
+  ];
+}
+
+// A complete torrent the user stopped is stopped; only one that reached its
+// seeding limit is finished.
+ItemState _stateOf(
+  TorrentStatus status,
+  TorrentProblem problem, {
+  required bool finished,
+}) {
+  if (problem == .trackerError || problem == .localError) return .error;
+  return switch (status) {
+    .stopped => finished ? .finished : .stopped,
+    .queuedToVerify || .queuedToDownload || .queuedToSeed => .queued,
+    .verifying => .verifying,
+    .downloading => .downloading,
+    .seeding => .seeding,
+  };
+}
+
+TorrentPriority _priorityOf(Object? value) => switch (_int(value)) {
+  < 0 => .low,
+  > 0 => .high,
+  _ => .normal,
+};
+
+String? _hostOf(Object? url) {
+  final host = Uri.tryParse('${url ?? ''}')?.host;
+  return host == null || host.isEmpty ? null : host;
+}
+
+T? _at<T>(List<T> values, int index) =>
+    index >= 0 && index < values.length ? values[index] : null;
+
+List<Map<String, Object?>> _maps(Object? value) => [
+  if (value is List)
+    for (final item in value)
+      if (item is Map<String, Object?>) item,
+];
+
+// Numbers come as integers or doubles depending on the version, and flags
+// as booleans or 0/1.
+int _int(Object? value) => value is num ? value.toInt() : 0;
+
+double _double(Object? value, [double fallback = 0]) =>
+    value is num ? value.toDouble() : fallback;
+
+bool _bool(Object? value) => value == true || value == 1;
+
+DateTime? _date(Object? seconds) => seconds is num && seconds > 0
+    ? DateTime.fromMillisecondsSinceEpoch(seconds.toInt() * 1000, isUtc: true)
+    : null;
+
+Duration? _duration(Object? seconds) =>
+    seconds is num && seconds >= 0 ? Duration(seconds: seconds.toInt()) : null;

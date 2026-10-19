@@ -35,12 +35,35 @@ final class _Replay {
       ),
       password: password,
       adapter: adapter,
+      clock: () => now,
     );
   }
 
   final _Daemon daemon;
   final FixtureAdapter adapter;
   late final TransmissionClient client;
+  DateTime now = DateTime.utc(2026, 10, 20, 12);
+
+  /// The calls sent so far, batches flattened, methods in snake_case and
+  /// parameters as sent.
+  List<({String method, Map<String, Object?> params})> get calls => [
+    for (final request in adapter.requests)
+      for (final call in request is List ? request : [request])
+        if (call is Map<String, Object?>)
+          (
+            method: '${call['method']}'.replaceAll('-', '_'),
+            params:
+                (call['params'] ?? call['arguments'] ?? const {})
+                    as Map<String, Object?>,
+          ),
+  ];
+
+  List<Map<String, Object?>> paramsOf(String method) => [
+    for (final call in calls)
+      if (call.method == method) call.params,
+  ];
+
+  void advance(Duration duration) => now = now.add(duration);
 
   Future<void> finish() async {
     await client.close();
@@ -196,6 +219,46 @@ void main() {
           ),
         ),
       );
+      await expectLater(client.poll(), throwsStateError);
+    });
+  });
+
+  group('poll', () {
+    test('on 4.1 asks for the list and the numbers in one batch', () async {
+      final replay = _Replay(_v413, 'poll');
+      await replay.client.connect();
+
+      await replay.client.poll();
+
+      final [_, _, batch, freeSpace] = replay.adapter.requests;
+      expect(
+        [for (final call in batch! as List) (call as Map)['method']],
+        ['torrent_get', 'session_stats', 'session_get'],
+      );
+      expect(freeSpace, containsPair('method', 'free_space'));
+    });
+
+    test('resyncs the full list after the daemon restarts', () async {
+      final replay = _Replay(_v413, 'restart');
+      await replay.client.connect();
+      await replay.client.poll();
+
+      replay.advance(const Duration(seconds: 2));
+      final delta = await replay.client.poll();
+      replay.advance(const Duration(seconds: 2));
+      final full = await replay.client.poll();
+
+      final sessionIds = {
+        for (final exchange in replay.adapter.exchanges)
+          (exchange['request']! as Map)['session_id'],
+      };
+      expect(sessionIds, hasLength(3), reason: 'None, then two daemon runs');
+      expect(replay.paramsOf('torrent_get').last, isNot(contains('ids')));
+      expect(
+        full.items.map((item) => item.id),
+        unorderedEquals(delta.items.map((item) => item.id)),
+      );
+      await replay.finish();
     });
   });
 }

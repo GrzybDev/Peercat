@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:meta/meta.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/http/server_http.dart';
+import 'package:peercat/clients/transmission/torrent_fields.dart';
 import 'package:peercat/clients/transmission/transmission_rpc.dart';
 import 'package:peercat/domain/server.dart';
 
@@ -16,15 +17,25 @@ final class TransmissionClient {
   /// [_connection] how to reach the daemon.
   /// [_password] the password for HTTP authentication, if any.
   /// [_adapter] replaces the HTTP transport, for tests.
+  /// [_clock] tells the time, which decides when to fetch the full list;
+  /// tests replace it.
   new({
     required this.serverId,
     required this._connection,
     this._password,
     @visibleForTesting this._adapter,
+    @visibleForTesting this._clock = DateTime.now,
   });
 
   // Semantic RPC versions as major * 10^6 + minor * 10^3 + patch.
   static const _v300 = 5002000;
+
+  // "recently_active" covers 60 s, so a longer gap could miss removals.
+  static const _deltaWindow = Duration(seconds: 45);
+
+  // Catches changes that did not move a torrent's change date.
+  static const _fullSweep = Duration(seconds: 60);
+  static const _sessionRefresh = Duration(seconds: 30);
 
   static const _sessionFields = [
     'download_dir',
@@ -44,8 +55,25 @@ final class TransmissionClient {
   final TransmissionConnection _connection;
   final String? _password;
   final HttpClientAdapter? _adapter;
+  final DateTime Function() _clock;
 
   TransmissionRpc? _connected;
+  Map<String, Object?> _session = const {};
+  DateTime? _sessionAt;
+  int? _freeBytes;
+  DateTime? _lastPollAt;
+  DateTime? _lastFullAt;
+  int _handshakesSeen = 0;
+
+  // Keyed by info hash because the daemon renumbers torrents on restart.
+  final _torrents = <String, Map<String, Object?>>{};
+  final _hashes = <int, String>{};
+
+  TransmissionRpc get _rpc =>
+      _connected ?? (throw StateError('connect() has not succeeded'));
+
+  int get _speedUnit =>
+      ((_session['units'] as Map?)?['speed_bytes'] as num?)?.toInt() ?? 1000;
 
   /// Connects, detects the daemon's version and what it supports.
   Future<ServerInfo> connect() async {
@@ -71,6 +99,57 @@ final class TransmissionClient {
     throw failure;
   }
 
+  /// Fetches every torrent and the server-wide numbers.
+  ///
+  /// Between full lists, asks only for the torrents that changed.
+  Future<Snapshot> poll() async {
+    final rpc = _rpc;
+    final now = _clock();
+    final handshakes = rpc.handshakes;
+    final lastPollAt = _lastPollAt;
+    final lastFullAt = _lastFullAt;
+    final full =
+        lastPollAt == null ||
+        lastFullAt == null ||
+        handshakes != _handshakesSeen ||
+        now.difference(lastPollAt) > _deltaWindow ||
+        now.difference(lastFullAt) >= _fullSweep;
+    final sessionAt = _sessionAt;
+    final refreshSession =
+        sessionAt == null || now.difference(sessionAt) >= _sessionRefresh;
+    final results = await rpc.sendAll([
+      (
+        'torrent_get',
+        {
+          if (!full) 'ids': 'recently_active',
+          'fields': full
+              ? {...staticFields, ...dynamicFields}.toList()
+              : dynamicFields,
+          'format': 'table',
+        },
+      ),
+      ('session_stats', const {}),
+      if (refreshSession) ('session_get', {'fields': _sessionFields}),
+    ]);
+    if (full) {
+      _replaceAll(rowsOf(results[0]['torrents']));
+      _lastFullAt = now;
+    } else {
+      await _merge(results[0]);
+    }
+    if (refreshSession) {
+      _session = results[2];
+      _sessionAt = now;
+      _freeBytes = await _freeSpace();
+    }
+    _lastPollAt = now;
+    _handshakesSeen = handshakes;
+    return Snapshot(
+      items: [for (final fields in _torrents.values) itemOf(serverId, fields)],
+      stats: _statsOf(results[1]),
+    );
+  }
+
   /// Ends the connection and releases its resources.
   Future<void> close() async {
     _connected?.close();
@@ -89,10 +168,18 @@ final class TransmissionClient {
       );
     }
     _connected = rpc;
+    _session = session;
+    // The first poll reads the session again, together with the free space.
+    _sessionAt = null;
+    _lastPollAt = null;
+    _lastFullAt = null;
+    _handshakesSeen = rpc.handshakes;
+    _torrents.clear();
+    _hashes.clear();
     return ServerInfo(
       kind: .transmission,
       version: '${session['version']}',
-      capabilities: const {},
+      capabilities: {.freeSpace},
       route: '$address',
     );
   }
@@ -104,5 +191,73 @@ final class TransmissionClient {
     final parts = [for (final part in semver.split('.')) int.tryParse(part)];
     if (parts.length != 3 || parts.contains(null)) return 0;
     return parts[0]! * 1000000 + parts[1]! * 1000 + parts[2]!;
+  }
+
+  void _replaceAll(List<Map<String, Object?>> rows) {
+    _torrents.clear();
+    _hashes.clear();
+    for (final row in rows) {
+      final hash = '${row['hash_string']}';
+      _torrents[hash] = row;
+      _hashes[(row['id']! as num).toInt()] = hash;
+    }
+  }
+
+  Future<void> _merge(Map<String, Object?> delta) async {
+    for (final id in (delta['removed'] as List?) ?? const []) {
+      _torrents.remove(_hashes.remove(id));
+    }
+    final stale = <String>[];
+    for (final row in rowsOf(delta['torrents'])) {
+      final hash = '${row['hash_string']}';
+      final cached = _torrents[hash];
+      if (cached == null || cached['edit_date'] != row['edit_date']) {
+        stale.add(hash);
+      }
+      _hashes[(row['id']! as num).toInt()] = hash;
+      (_torrents[hash] ??= {}).addAll(row);
+    }
+    if (stale.isEmpty) return;
+    final result = await _rpc.send('torrent_get', {
+      'ids': stale,
+      'fields': staticFields,
+      'format': 'table',
+    });
+    for (final row in rowsOf(result['torrents'])) {
+      _torrents['${row['hash_string']}']?.addAll(row);
+    }
+  }
+
+  Future<int?> _freeSpace() async {
+    final folder = _session['download_dir'];
+    if (folder is! String) return null;
+    try {
+      final result = await _rpc.send('free_space', {'path': folder});
+      final bytes = result['size_bytes'];
+      return bytes is num && bytes >= 0 ? bytes.toInt() : null;
+    } on ServerError {
+      return null;
+    }
+  }
+
+  ServerStats _statsOf(Map<String, Object?> stats) {
+    final alternative = _session['alt_speed_enabled'] == true;
+    int? limit(String direction) {
+      final key = alternative
+          ? 'alt_speed_$direction'
+          : 'speed_limit_$direction';
+      final enabled = alternative || _session['${key}_enabled'] == true;
+      final value = _session[key];
+      return enabled && value is num ? value.toInt() * _speedUnit : null;
+    }
+
+    return ServerStats(
+      downloadRate: (stats['download_speed'] as num?)?.toInt() ?? 0,
+      uploadRate: (stats['upload_speed'] as num?)?.toInt() ?? 0,
+      downloadLimit: limit('down'),
+      uploadLimit: limit('up'),
+      alternativeSpeed: alternative,
+      freeBytes: _freeBytes,
+    );
   }
 }
