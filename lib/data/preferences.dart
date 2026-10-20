@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/profile_codec.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/platform/app_visibility.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The keys Peercat stores its preferences under.
@@ -147,4 +148,49 @@ class ProfilesNotifier extends Notifier<List<ServerProfile>> {
           ),
     );
   }
+}
+
+/// When the user last looked at Peercat before this session, for the items
+/// finished since then.
+final lastVisitProvider = NotifierProvider<LastVisitNotifier, DateTime?>(
+  LastVisitNotifier.new,
+);
+
+/// Remembers when the user last looked at Peercat.
+///
+/// The moment is stored when Peercat goes out of sight, so the next visit
+/// shows what finished in between; the shown moment stays put meanwhile.
+class LastVisitNotifier extends Notifier<DateTime?> {
+  @override
+  DateTime? build() {
+    final visibility = ref.watch(appVisibilityProvider);
+    void onVisibility() {
+      if (!visibility.value) _store(DateTime.now());
+    }
+
+    visibility.addListener(onVisibility);
+    ref.onDispose(() => visibility.removeListener(onVisibility));
+    return switch (ref
+        .read(preferencesProvider)
+        .getInt(PreferenceKeys.lastVisit)) {
+      final int milliseconds => DateTime.fromMillisecondsSinceEpoch(
+        milliseconds,
+      ),
+      null => null,
+    };
+  }
+
+  /// Hides what finished so far.
+  ///
+  /// [now] the current time.
+  void clear(DateTime now) {
+    state = now;
+    _store(now);
+  }
+
+  void _store(DateTime moment) => unawaited(
+    ref
+        .read(preferencesProvider)
+        .setInt(PreferenceKeys.lastVisit, moment.millisecondsSinceEpoch),
+  );
 }

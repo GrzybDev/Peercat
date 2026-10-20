@@ -175,6 +175,18 @@
       }
     }
   },
+  "connectedShort": "{connected}/{total}",
+  "@connectedShort": {
+    "description": "The connected servers out of all, where the full text does not fit beside a green check.",
+    "placeholders": {
+      "connected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "statusConnected": "Connected",
   "statusConnecting": "Connecting…",
   "statusRetrying": "No connection",
@@ -576,6 +588,18 @@
       }
     }
   },
+  "activeOfItems": "{active} of {total} active",
+  "@activeOfItems": {
+    "description": "How many of a server's items are active.",
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "free": "Free",
   "freeSpace": "{size} free",
   "@freeSpace": {
@@ -604,7 +628,7 @@
       }
     }
   },
-  "retryingIn": "since {time} · next try in {seconds} s",
+  "retryingIn": "since {time} · next try in {seconds} s",
   "@retryingIn": {
     "placeholders": {
       "time": {

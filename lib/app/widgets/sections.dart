@@ -15,6 +15,7 @@ class SectionHeader extends StatelessWidget {
   /// [action] the link's label.
   /// [onAction] called when the link is tapped.
   /// [subtitle] a line under the name.
+  /// [opens] whether the link leads to another screen, shown by a chevron.
   const new(
     this.title, {
     this.count,
@@ -22,6 +23,7 @@ class SectionHeader extends StatelessWidget {
     this.action,
     this.onAction,
     this.subtitle,
+    this.opens = true,
     super.key,
   });
 
@@ -42,6 +44,9 @@ class SectionHeader extends StatelessWidget {
 
   /// A line under the name.
   final String? subtitle;
+
+  /// Whether the link leads to another screen.
+  final bool opens;
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +84,8 @@ class SectionHeader extends StatelessWidget {
                 spacing: 2,
                 children: [
                   Text(action),
-                  const Icon(Symbols.chevron_right_rounded, size: 18),
+                  if (opens)
+                    const Icon(Symbols.chevron_right_rounded, size: 18),
                 ],
               ),
             ),
@@ -272,11 +278,13 @@ class StatusPill extends StatelessWidget {
   /// Creates the pill.
   ///
   /// [label] the text.
+  /// [shortLabel] the text when [label] does not fit.
   /// [icon] the icon before it.
   /// [iconColor] the icon's colour, the tone's by default.
   /// [tone] the pill's colours.
   const new(
     this.label, {
+    this.shortLabel,
     this.icon,
     this.iconColor,
     this.tone = .neutral,
@@ -285,6 +293,9 @@ class StatusPill extends StatelessWidget {
 
   /// The text.
   final String label;
+
+  /// The text when [label] does not fit.
+  final String? shortLabel;
 
   /// The icon before it.
   final IconData? icon;
@@ -304,6 +315,33 @@ class StatusPill extends StatelessWidget {
       .error => (colors.badSoft, colors.badText),
       .accent => (colors.accentSoft, colors.accentText),
     };
+    final style = Theme.of(context).textTheme.bodySmall!
+        .copyWith(color: foreground, fontWeight: .w600);
+    if (shortLabel case final short?) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final text = TextPainter(
+            text: TextSpan(text: label, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          final room = constraints.maxWidth - 18 - (icon == null ? 0 : 20);
+          final fits = text.width <= room;
+          text.dispose();
+          return _pill(context, fits ? label : short, style, background);
+        },
+      );
+    }
+    return _pill(context, label, style, background);
+  }
+
+  Widget _pill(
+    BuildContext context,
+    String label,
+    TextStyle style,
+    Color background,
+  ) {
     return AnimatedContainer(
       duration: motion(context, Motion.toggle),
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -316,15 +354,9 @@ class StatusPill extends StatelessWidget {
         spacing: 5,
         children: [
           if (icon case final icon?)
-            Icon(icon, size: 15, fill: 1, color: iconColor ?? foreground),
+            Icon(icon, size: 15, fill: 1, color: iconColor ?? style.color),
           Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: .ellipsis,
-              style: Theme.of(context).textTheme.bodySmall!
-                  .copyWith(color: foreground, fontWeight: .w600),
-            ),
+            child: Text(label, maxLines: 1, overflow: .ellipsis, style: style),
           ),
         ],
       ),

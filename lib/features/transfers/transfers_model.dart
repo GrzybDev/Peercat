@@ -527,3 +527,20 @@ class PendingRemovalsNotifier extends Notifier<Map<ItemId, DateTime>> {
   static Iterable<(String, List<ItemId>)> _byServer(List<ItemId> ids) =>
       groupBy(ids, (id) => id.serverId).entries.map((e) => (e.key, e.value));
 }
+
+/// The active items of one server, or of all for null, in the order of
+/// what needs attention, for the dashboard and the tray.
+final ProviderFamily<Listing, String?> activeItemsProvider = Provider.family((
+  ref,
+  server,
+) {
+  final items = [
+    for (final (profile, session) in ref.watch(allSessionsProvider))
+      if (server == null || profile.id == server)
+        ...session.items.values.where(isActive),
+  ]..sort(comparatorOf(.attention, descending: true));
+  return Listing(
+    rows: [for (final item in items) item.id],
+    total: items.length,
+  );
+});
