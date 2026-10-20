@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Generated from lib/l10n by tool/platform_texts.dart. -->
+<component type="desktop-application">
+  <id>dev.grzyb.peercat</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Peercat</name>
+  <summary>Watches downloads and manages the programs that do them</summary>
+  <summary xml:lang="pl">Obserwowanie pobierania i zarządzanie programami, które pobierają</summary>
+  <description>
+    <p>Peercat shows what Transmission and JDownloader 2 download on computers and servers: progress, speeds and what needs attention. It adds magnet links, torrent files and link containers, pauses and resumes downloads, limits speeds and notifies when downloads finish or run into problems.</p>
+    <p xml:lang="pl">Peercat pokazuje, co pobierają Transmission i JDownloader 2 na komputerze i serwerach: postęp, prędkości i to, co wymaga uwagi. Dodaje linki magnet, pliki .torrent i kontenery z linkami, wstrzymuje i wznawia pobieranie, ogranicza prędkości i powiadamia o ukończonych pobraniach i problemach.</p>
+  </description>
+  <launchable type="desktop-id">dev.grzyb.peercat.desktop</launchable>
+  <url type="homepage">https://github.com/GrzybDev/Peercat</url>
+  <developer id="dev.grzyb">
+    <name>Marek Grzyb</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+</component>

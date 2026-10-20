@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -67,7 +68,7 @@ class DesktopController {
       hint();
     }
     // A development build would point the system at its build folder.
-    if (Platform.isWindows && kReleaseMode) {
+    if (kReleaseMode) {
       _container.listen(
         settingsProvider.select((s) => s.disabledIntake),
         (_, disabled) => _registerKinds(disabled),
@@ -87,16 +88,20 @@ class DesktopController {
 
   void _registerKinds(Set<IntakeKind> disabled) {
     final strings = _container.read(stringsProvider);
-    _desktop.associations.sync(
-      targets: {
-        for (final kind in IntakeKind.values)
-          if (!disabled.contains(kind)) ...kind.targets,
-      },
-      known: {for (final kind in IntakeKind.values) ...kind.targets},
-      description: strings.appDescription,
-      magnetName: strings.intakeMagnet,
-      torrentName: strings.intakeTorrent,
-      containerName: strings.fileTypeContainer,
+    unawaited(
+      _desktop.associations.sync(
+        targets: {
+          for (final kind in IntakeKind.values)
+            if (!disabled.contains(kind)) ...kind.targets,
+        },
+        known: {for (final kind in IntakeKind.values) ...kind.targets},
+        texts: (
+          description: strings.appDescription,
+          magnetName: strings.intakeMagnet,
+          torrentName: strings.intakeTorrent,
+          containerName: strings.fileTypeContainer,
+        ),
+      ),
     );
   }
 }

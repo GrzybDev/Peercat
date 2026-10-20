@@ -3,7 +3,10 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
+import 'package:path/path.dart' as p;
+import 'package:peercat/platform/desktop/associations.dart';
 import 'package:peercat/platform/desktop/global_shortcut.dart';
+import 'package:peercat/platform/desktop/linux_associations.dart';
 import 'package:peercat/platform/desktop/taskbar_service.dart';
 import 'package:peercat/platform/desktop/tray_service.dart';
 import 'package:peercat/platform/desktop/window_service.dart';
@@ -12,6 +15,12 @@ import 'package:peercat/platform/system_channel.dart';
 
 /// The desktop integrations of Peercat on Windows, or null elsewhere.
 final desktopServicesProvider = Provider<DesktopServices?>((ref) => null);
+
+/// Peercat's registration for links and files with the desktop, or null on a
+/// phone.
+final associationsProvider = Provider<Associations?>(
+  (ref) => ref.watch(desktopServicesProvider)?.associations,
+);
 
 /// The window, tray, taskbar, autostart and file associations of Peercat on
 /// Windows.
@@ -37,7 +46,7 @@ class DesktopServices {
           shown: !minimized,
         )..start(),
         taskbar: TaskbarService(),
-        associations: WindowsAssociations(Platform.resolvedExecutable),
+        associations: _associations(),
         system: system..followSettings(),
       );
 
@@ -51,7 +60,7 @@ class DesktopServices {
   final TaskbarService taskbar;
 
   /// The registration for magnet links, torrent files and link containers.
-  final WindowsAssociations associations;
+  final Associations associations;
 
   /// The system settings the engine does not report.
   final SystemChannel system;
@@ -63,5 +72,20 @@ class DesktopServices {
   void quit() {
     tray.dispose();
     window.quit();
+  }
+
+  static Associations _associations() {
+    final executable = Platform.resolvedExecutable;
+    if (Platform.isWindows) return WindowsAssociations(executable);
+    final environment = Platform.environment;
+    return LinuxAssociations(
+      // An AppImage mounts at a new place each run; the desktop runs the
+      // file itself.
+      executable: environment['APPIMAGE'] ?? executable,
+      bundle: p.dirname(executable),
+      dataHome:
+          environment['XDG_DATA_HOME'] ??
+          p.join(environment['HOME'] ?? '', '.local', 'share'),
+    );
   }
 }

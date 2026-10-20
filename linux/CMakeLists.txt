@@ -95,6 +95,22 @@ install(CODE "
 install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
   DESTINATION "${INSTALL_BUNDLE_DATA_DIR}" COMPONENT Runtime)
 
+# The desktop entry, MIME types, metadata and icons, which Peercat registers
+# for the user at start.
+set(INSTALL_BUNDLE_SHARE_DIR "${CMAKE_INSTALL_PREFIX}/share")
+install(FILES "packaging/${APPLICATION_ID}.desktop"
+  DESTINATION "${INSTALL_BUNDLE_SHARE_DIR}/applications" COMPONENT Runtime)
+install(FILES "packaging/${APPLICATION_ID}.xml"
+  DESTINATION "${INSTALL_BUNDLE_SHARE_DIR}/mime/packages" COMPONENT Runtime)
+install(FILES "packaging/${APPLICATION_ID}.metainfo.xml"
+  DESTINATION "${INSTALL_BUNDLE_SHARE_DIR}/metainfo" COMPONENT Runtime)
+install(FILES "../branding/logo.svg"
+  DESTINATION "${INSTALL_BUNDLE_SHARE_DIR}/icons/hicolor/scalable/apps"
+  RENAME "${APPLICATION_ID}.svg" COMPONENT Runtime)
+install(FILES "../branding/logo-256.png"
+  DESTINATION "${INSTALL_BUNDLE_SHARE_DIR}/icons/hicolor/256x256/apps"
+  RENAME "${APPLICATION_ID}.png" COMPONENT Runtime)
+
 if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
   install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)

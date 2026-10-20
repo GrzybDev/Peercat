@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Generated from lib/l10n by tool/platform_texts.dart. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-dlc">
+    <comment>Link container</comment>
+    <comment xml:lang="pl">Kontener z linkami</comment>
+    <glob pattern="*.dlc"/>
+  </mime-type>
+  <mime-type type="application/x-ccf">
+    <comment>Link container</comment>
+    <comment xml:lang="pl">Kontener z linkami</comment>
+    <glob pattern="*.ccf"/>
+  </mime-type>
+  <mime-type type="application/x-rsdf">
+    <comment>Link container</comment>
+    <comment xml:lang="pl">Kontener z linkami</comment>
+    <glob pattern="*.rsdf"/>
+  </mime-type>
+  <mime-type type="application/x-sfdl">
+    <comment>Link container</comment>
+    <comment xml:lang="pl">Kontener z linkami</comment>
+    <glob pattern="*.sfdl"/>
+  </mime-type>
+  <mime-type type="application/x-sft">
+    <comment>Link container</comment>
+    <comment xml:lang="pl">Kontener z linkami</comment>
+    <glob pattern="*.sft"/>
+  </mime-type>
+  <mime-type type="application/x-crawljob">
+    <comment>Link container</comment>
+    <comment xml:lang="pl">Kontener z linkami</comment>
+    <glob pattern="*.crawljob"/>
+  </mime-type>
+</mime-info>

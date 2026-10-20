@@ -1,6 +1,7 @@
 import 'dart:ffi';
-import 'dart:io';
 
+import 'package:peercat/platform/desktop/associations.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:win32/win32.dart' show WindowsException;
 import 'package:win32_registry/win32_registry.dart';
 
@@ -9,13 +10,15 @@ import 'package:win32_registry/win32_registry.dart';
 ///
 /// Peercat then appears in "Open with" and in the default apps settings;
 /// becoming the default stays the user's choice, as Windows requires.
-class WindowsAssociations {
+class WindowsAssociations implements Associations {
   /// Creates the registration for an executable.
   ///
   /// [executable] the path of Peercat's executable.
-  new(String executable) : _executable = executable;
+  /// [_launch] opens a link through the shell.
+  new(String executable, {this._launch = launchUrl}) : _executable = executable;
 
   final String _executable;
+  final Future<bool> Function(Uri) _launch;
 
   static const _appName = 'Peercat';
   static const _capabilitiesPath = r'Software\Peercat\Capabilities';
@@ -26,25 +29,13 @@ class WindowsAssociations {
 
   String get _openCommand => '"$_executable" "%1"';
 
-  /// Registers the handler for [targets] and withdraws it from the other
-  /// schemes and extensions Peercat knows, writing only what differs.
-  ///
-  /// [targets] the scheme `magnet` and the extensions, with their dot,
-  /// Peercat opens.
-  /// [known] every scheme and extension Peercat can open.
-  /// [description] what Peercat does, shown in the default apps settings.
-  /// [magnetName] the name of the magnet link type.
-  /// [torrentName] the name of the torrent file type.
-  /// [containerName] the name of the link container type.
-  /// Returns whether anything changed.
-  bool sync({
+  @override
+  Future<void> sync({
     required Set<String> targets,
     required Set<String> known,
-    required String description,
-    required String magnetName,
-    required String torrentName,
-    required String containerName,
-  }) {
+    required AssociationTexts texts,
+  }) async {
+    final (:description, :magnetName, :torrentName, :containerName) = texts;
     var changed = false;
     void write(String path, String name, String value) {
       if (_read(path, name) == value) return;
@@ -107,13 +98,35 @@ class WindowsAssociations {
     }
     write(_registeredAppsPath, _appName, _capabilitiesPath);
     if (changed) _notifyShell();
-    return changed;
   }
 
-  /// Opens the system page where Peercat can be made the default app.
-  Future<void> openDefaultAppsSettings() => Process.run('explorer.exe', [
-    'ms-settings:defaultapps?registeredAppUser=$_appName',
-  ]);
+  @override
+  Future<DefaultApp> defaultFor(String target) async {
+    final chosen = chosenProgId(target);
+    return (
+      peercat: isOwn(chosen),
+      other: chosen == null ? null : nameOf(chosen) ?? chosen,
+    );
+  }
+
+  // Windows keeps the choice to the user, on its own settings page.
+  @override
+  bool get setsDefaultItself => false;
+
+  @override
+  Future<bool> makeDefault(List<String> targets) async {
+    await openSystemSettings();
+    return false;
+  }
+
+  @override
+  bool get hasSystemPage => false;
+
+  // Explorer opens Documents for an ms-settings: link, while the shell opens
+  // Settings.
+  @override
+  Future<void> openSystemSettings() =>
+      _launch(Uri.parse('ms-settings:defaultapps?registeredAppUser=$_appName'));
 
   /// The program the user chose for a link scheme or a file extension, as
   /// its ProgId, or null when none is chosen.

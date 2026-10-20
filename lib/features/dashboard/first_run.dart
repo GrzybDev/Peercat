@@ -1,16 +1,19 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
+import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/cat_logo.dart';
 import 'package:peercat/app/widgets/motion.dart';
+import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat/platform/desktop/associations.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
-import 'package:peercat/platform/desktop/windows_associations.dart';
 
 /// What the dashboard shows before the first server: what Peercat is, the
 /// ways to add a server and, on a desktop, becoming the default for magnet
@@ -29,12 +32,7 @@ class FirstRun extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final text = Theme.of(context).textTheme;
-    final associations = ref.watch(
-      desktopServicesProvider.select((desktop) => desktop?.associations),
-    );
-    final offerDefault =
-        associations != null &&
-        !WindowsAssociations.isOwn(associations.chosenProgId('magnet'));
+    final associations = ref.watch(associationsProvider);
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -70,29 +68,73 @@ class FirstRun extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               TextButton(onPressed: onTryDemo, child: Text(strings.tryDemo)),
-              if (offerDefault) ...[
-                const SizedBox(height: 20),
-                Row(
+              if (associations != null) _DefaultOffer(associations),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Offers to open magnet links and torrent files with Peercat, until it
+/// does.
+class _DefaultOffer extends StatefulWidget {
+  const new(this.associations);
+
+  final Associations associations;
+
+  @override
+  State<_DefaultOffer> createState() => _DefaultOfferState();
+}
+
+class _DefaultOfferState extends State<_DefaultOffer> {
+  late Future<DefaultApp> _magnet = widget.associations.defaultFor('magnet');
+
+  Future<void> _makeDefault() async {
+    await widget.associations.makeDefault([
+      ...IntakeKind.magnet.targets,
+      ...IntakeKind.torrent.targets,
+    ]);
+    if (mounted) {
+      setState(() {
+        _magnet = widget.associations.defaultFor('magnet');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    return FutureBuilder(
+      future: _magnet,
+      builder: (context, snapshot) => MotionSize(
+        duration: Motion.toggle,
+        child: snapshot.data?.peercat ?? true
+            ? const SizedBox(width: double.infinity)
+            : Padding(
+                padding: const EdgeInsets.only(top: 20),
+                child: Row(
                   spacing: 12,
                   children: [
                     Icon(Symbols.link_rounded, color: colors.ink2),
                     Expanded(
                       child: Text(
-                        strings.firstRunDefaultApp,
+                        defaultTargetPlatform == .linux
+                            ? strings.firstRunDefaultAppLinux
+                            : strings.firstRunDefaultApp,
                         style: text.bodySmall!.copyWith(color: colors.ink2),
                       ),
                     ),
                     OutlinedButton(
-                      onPressed: () =>
-                          unawaited(associations.openDefaultAppsSettings()),
+                      onPressed: () => unawaited(_makeDefault()),
                       child: Text(strings.associationsSetDefault),
                     ),
                   ],
                 ),
-              ],
-            ],
-          ),
-        ),
+              ),
       ),
     );
   }

@@ -20,8 +20,8 @@ import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/add/add_targets.dart';
 import 'package:peercat/features/settings/path_mapping_settings.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat/platform/desktop/associations.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
-import 'package:peercat/platform/desktop/windows_associations.dart';
 
 /// Whether Peercat runs on Windows or Linux, which have the desktop settings.
 bool get desktopSystem => switch (defaultTargetPlatform) {
@@ -336,30 +336,36 @@ class _AssociationsSettingsState extends ConsumerState<AssociationsSettings>
   }
 
   // Back from the system's default apps page, the choices are read again.
+  int _generation = 0;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == .resumed) setState(() {});
+    if (state == .resumed) setState(() => _generation++);
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final associations = ref.watch(
-      desktopServicesProvider.select((desktop) => desktop?.associations),
-    );
+    final associations = ref.watch(associationsProvider);
     return Column(
       crossAxisAlignment: .stretch,
       spacing: Spacing.cardGap,
       children: [
         const SizedBox(height: 4),
-        _Note(
-          associations == null
-              ? strings.associationsPhoneNote
-              : strings.associationsWindowsNote,
-          accent: true,
-        ),
+        _Note(switch (defaultTargetPlatform) {
+          _ when associations == null => strings.associationsPhoneNote,
+          .linux => strings.associationsLinuxNote,
+          _ => strings.associationsWindowsNote,
+        }, accent: true),
         for (final kind in IntakeKind.values)
-          _KindCard(kind: kind, associations: associations),
+          _KindCard(
+            kind: kind,
+            associations: associations,
+            generation: _generation,
+          ),
+        if (associations case final associations?
+            when associations.hasSystemPage)
+          _SystemPageLink(associations: associations),
         Overline(strings.afterOpening),
         for (final (icon, title, body) in [
           (
@@ -393,10 +399,15 @@ class _AssociationsSettingsState extends ConsumerState<AssociationsSettings>
 }
 
 class _KindCard extends ConsumerWidget {
-  const new({required this.kind, required this.associations});
+  const new({
+    required this.kind,
+    required this.associations,
+    required this.generation,
+  });
 
   final IntakeKind kind;
-  final WindowsAssociations? associations;
+  final Associations? associations;
+  final int generation;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -439,13 +450,6 @@ class _KindCard extends ConsumerWidget {
       ),
     };
     final associations = this.associations;
-    final chosen = associations?.chosenProgId(switch (kind) {
-      .magnet => 'magnet',
-      .torrent => '.torrent',
-      .container => '.dlc',
-      .nzb => '.nzb',
-      .metalink => '.metalink',
-    });
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 150),
       opacity: enabled ? 1 : 0.6,
@@ -500,45 +504,123 @@ class _KindCard extends ConsumerWidget {
                 ),
                 if (enabled) ServerChoice(needs: needs, kinds: {kind}),
                 if (associations != null && enabled)
-                  Row(
-                    spacing: 8,
-                    children: [
-                      Icon(
-                        WindowsAssociations.isOwn(chosen)
-                            ? Symbols.check_circle_rounded
-                            : Symbols.error_rounded,
-                        fill: 1,
-                        size: 18,
-                        color: WindowsAssociations.isOwn(chosen)
-                            ? colors.good
-                            : colors.attn,
-                      ),
-                      Expanded(
-                        child: Text(
-                          WindowsAssociations.isOwn(chosen)
-                              ? strings.defaultAppYes
-                              : chosen == null
-                              ? strings.defaultAppNone
-                              : strings.defaultAppOther(
-                                  associations.nameOf(chosen) ?? chosen,
-                                ),
-                          style: text.bodySmall!.copyWith(color: colors.ink2),
-                        ),
-                      ),
-                      if (!WindowsAssociations.isOwn(chosen))
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              unawaited(associations.openDefaultAppsSettings()),
-                          icon: const Icon(Symbols.open_in_new_rounded),
-                          label: Text(strings.associationsSetDefault),
-                        ),
-                    ],
+                  _DefaultApp(
+                    associations: associations,
+                    targets: kind.targets,
+                    generation: generation,
                   ),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Whether the system opens a kind with Peercat, with a way to make it so.
+class _DefaultApp extends StatefulWidget {
+  const new({
+    required this.associations,
+    required this.targets,
+    required this.generation,
+  });
+
+  final Associations associations;
+  final List<String> targets;
+  final int generation;
+
+  @override
+  State<_DefaultApp> createState() => _DefaultAppState();
+}
+
+class _DefaultAppState extends State<_DefaultApp> {
+  late Future<DefaultApp> _chosen = _read();
+
+  Future<DefaultApp> _read() =>
+      widget.associations.defaultFor(widget.targets.first);
+
+  @override
+  void didUpdateWidget(_DefaultApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.generation != widget.generation) _chosen = _read();
+  }
+
+  Future<void> _makeDefault() async {
+    await widget.associations.makeDefault(widget.targets);
+    if (mounted) {
+      setState(() {
+        _chosen = _read();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    return FutureBuilder(
+      future: _chosen,
+      builder: (context, snapshot) {
+        final chosen = snapshot.data;
+        if (chosen == null) return const SizedBox(height: 36);
+        return Row(
+          spacing: 8,
+          children: [
+            Icon(
+              chosen.peercat
+                  ? Symbols.check_circle_rounded
+                  : Symbols.error_rounded,
+              fill: 1,
+              size: 18,
+              color: chosen.peercat ? colors.good : colors.attn,
+            ),
+            Expanded(
+              child: Text(
+                chosen.peercat
+                    ? strings.defaultAppYes
+                    : chosen.other == null
+                    ? strings.defaultAppNone
+                    : strings.defaultAppOther(chosen.other!),
+                style: text.bodySmall!.copyWith(color: colors.ink2),
+              ),
+            ),
+            if (!chosen.peercat)
+              OutlinedButton.icon(
+                onPressed: () => unawaited(_makeDefault()),
+                icon: Icon(
+                  widget.associations.setsDefaultItself
+                      ? Symbols.check_rounded
+                      : Symbols.open_in_new_rounded,
+                ),
+                label: Text(strings.associationsSetDefault),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// A link to the desktop's own page of file associations.
+class _SystemPageLink extends StatelessWidget {
+  const new({required this.associations});
+
+  final Associations associations;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    return GroupCard(
+      children: [
+        ListTile(
+          leading: const Icon(Symbols.settings_applications_rounded),
+          title: Text(strings.kdeFileAssociations),
+          trailing: const Icon(Symbols.open_in_new_rounded),
+          onTap: () => unawaited(associations.openSystemSettings()),
+        ),
+      ],
     );
   }
 }

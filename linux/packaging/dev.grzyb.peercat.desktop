@@ -1,0 +1,20 @@
+# Generated from lib/l10n by tool/platform_texts.dart.
+[Desktop Entry]
+Type=Application
+Name=Peercat
+GenericName=Download manager
+GenericName[pl]=Zarządzanie pobieraniem
+Comment=Watches downloads and manages the programs that do them.
+Comment[pl]=Obserwowanie pobierania i zarządzanie programami, które pobierają.
+Keywords=download;torrent;magnet;Transmission;JDownloader;
+Keywords[pl]=pobieranie;torrent;magnet;Transmission;JDownloader;
+Icon=dev.grzyb.peercat
+TryExec=peercat
+Exec=peercat %U
+Terminal=false
+Categories=Network;FileTransfer;P2P;
+MimeType=x-scheme-handler/magnet;application/x-bittorrent;application/x-dlc;application/x-ccf;application/x-rsdf;application/x-sfdl;application/x-sft;application/x-crawljob;application/x-nzb;application/metalink+xml;application/metalink4+xml;
+StartupNotify=true
+StartupWMClass=dev.grzyb.peercat
+SingleMainWindow=true
+X-GNOME-UsesNotifications=true
