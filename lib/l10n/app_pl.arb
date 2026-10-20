@@ -559,5 +559,9 @@
   "alwaysSendHint": "Następne pójdą prosto do kroku „Sprawdź”; zmiana w Skojarzeniach plików i linków",
   "sendToServer": "Wyślij na serwer",
   "refusedBy": "{program} nie przyjmuje {what}",
-  "nextReview": "Dalej: sprawdź"
+  "nextReview": "Dalej: sprawdź",
+  "dropTitle": "Upuść, aby dodać",
+  "dropSubtitle": "Pliki .torrent, kontenery linków i listy linków .txt",
+  "dropToReview": "od razu do kroku „Sprawdź”",
+  "dropNote": "Upuszczenie poza kafelkami otwiera wybór serwera. Kilka plików naraz: każdy rodzaj dostaje swój krok „Sprawdź”; linki i tekst działają tak samo po wklejeniu."
 }

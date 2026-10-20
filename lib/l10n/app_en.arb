@@ -1428,5 +1428,9 @@
       }
     }
   },
-  "nextReview": "Next: review"
+  "nextReview": "Next: review",
+  "dropTitle": "Drop to add",
+  "dropSubtitle": ".torrent files, link containers and .txt lists of links",
+  "dropToReview": "straight to the review",
+  "dropNote": "Dropping outside the tiles asks for the server. Several files at once: each kind gets its own review; links and text work the same when pasted."
 }
