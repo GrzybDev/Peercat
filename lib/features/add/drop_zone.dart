@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
-import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nativeapi_flutter/nativeapi_flutter.dart'
+    show DropRegion, DropRegionDropDetails;
+import 'package:path/path.dart' as p;
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/monogram.dart';
@@ -15,8 +18,9 @@ import 'package:peercat/features/add/add_review.dart';
 import 'package:peercat/features/add/intake_listener.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
-/// F13.9: files dragged over the window show the servers as drop targets;
-/// a file dropped on one goes to its review, elsewhere to the chooser.
+/// Files and links dragged over the window show the servers as drop
+/// targets; what is dropped on one goes to its review, elsewhere to the
+/// chooser.
 class DropZone extends ConsumerStatefulWidget {
   /// Creates the zone.
   ///
@@ -45,31 +49,44 @@ class _DropZoneState extends ConsumerState<DropZone> {
     return null;
   }
 
-  Future<void> _drop(DropDoneDetails details) async {
-    final server = _serverAt(details.globalPosition);
+  Offset _global(Offset local) =>
+      (context.findRenderObject()! as RenderBox).localToGlobal(local);
+
+  Future<void> _drop(DropRegionDropDetails details) async {
+    final server = _serverAt(_global(details.localPosition));
     setState(() {
       _dragging = false;
       _hovered = null;
     });
-    final files = [
-      for (final file in details.files)
-        PickedFile(name: file.name, bytes: await file.readAsBytes()),
-    ];
-    if (mounted) await openIntake(ref, parseFiles(files), server: server);
+    final files = <PickedFile>[];
+    for (final path in details.filePaths) {
+      try {
+        files.add(
+          PickedFile(
+            name: p.basename(path),
+            bytes: await File(path).readAsBytes(),
+          ),
+        );
+      } on FileSystemException {
+        // A dropped folder holds nothing to add by itself.
+      }
+    }
+    final groups = [...parseFiles(files), ...parseText(details.text ?? '')];
+    if (mounted) await openIntake(ref, groups, server: server);
   }
 
   @override
-  Widget build(BuildContext context) => DropTarget(
+  Widget build(BuildContext context) => DropRegion(
     onDragEntered: (_) => setState(() => _dragging = true),
-    onDragExited: (_) => setState(() {
+    onDragExited: () => setState(() {
       _dragging = false;
       _hovered = null;
     }),
-    onDragUpdated: (details) {
-      final hovered = _serverAt(details.globalPosition);
+    onDragUpdated: (position) {
+      final hovered = _serverAt(_global(position));
       if (hovered != _hovered) setState(() => _hovered = hovered);
     },
-    onDragDone: (details) => unawaited(_drop(details)),
+    onDropped: (details) => unawaited(_drop(details)),
     child: Stack(
       children: [
         widget.child,
