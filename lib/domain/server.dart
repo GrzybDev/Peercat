@@ -299,11 +299,17 @@ final class const ServerStats({
   /// The upload speed in bytes per second.
   final int uploadRate = 0,
 
-  /// The download limit in bytes per second, or null for none.
+  /// The download limit in force in bytes per second, or null for none.
   final int? downloadLimit,
 
-  /// The upload limit in bytes per second, or null for none.
+  /// The upload limit in force in bytes per second, or null for none.
   final int? uploadLimit,
+
+  /// The download limit outside the slow mode, or null for none.
+  final int? normalDownloadLimit,
+
+  /// The upload limit outside the slow mode, or null for none.
+  final int? normalUploadLimit,
 
   /// Whether the alternative, slower limits apply, or null when the server
   /// has none.

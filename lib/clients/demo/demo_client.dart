@@ -40,6 +40,8 @@ final class DemoClient implements DownloadClient, CaptchaSource {
   DateTime? _lastPoll;
   var _paused = false;
   var _alternativeSpeed = false;
+  int? _downloadLimit;
+  late int? _uploadLimit = server == .nas ? 5 * _megabyte : null;
   var _nextId = 1000;
 
   static const _gigabyte = 1000000000;
@@ -131,12 +133,10 @@ final class DemoClient implements DownloadClient, CaptchaSource {
       stats: ServerStats(
         downloadRate: items.fold(0, (sum, item) => sum + item.downloadRate),
         uploadRate: items.fold(0, (sum, item) => sum + item.uploadRate),
-        downloadLimit: _alternativeSpeed ? 2 * _megabyte : null,
-        uploadLimit: switch (server) {
-          .nas => 5 * _megabyte,
-          .seedbox when _alternativeSpeed => 1500000,
-          _ => null,
-        },
+        downloadLimit: _alternativeSpeed ? 2 * _megabyte : _downloadLimit,
+        uploadLimit: _alternativeSpeed ? 1500000 : _uploadLimit,
+        normalDownloadLimit: _downloadLimit,
+        normalUploadLimit: _uploadLimit,
         alternativeSpeed: _isTorrents ? _alternativeSpeed : null,
         freeBytes: switch (server) {
           .nas => 1200 * _gigabyte,
@@ -253,8 +253,12 @@ final class DemoClient implements DownloadClient, CaptchaSource {
         for (final id in ids) {
           _torrent(id).applyOptions(command);
         }
-      case SetGlobalSpeedLimits():
-        break;
+      case SetGlobalSpeedLimits(
+        :final downloadBytesPerSecond,
+        :final uploadBytesPerSecond,
+      ):
+        _downloadLimit = downloadBytesPerSecond;
+        if (_isTorrents) _uploadLimit = uploadBytesPerSecond;
       case SetAlternativeSpeed(:final enabled):
         _onlyTorrents(Capability.alternativeSpeed);
         _alternativeSpeed = enabled;

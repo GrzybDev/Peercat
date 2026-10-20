@@ -18,6 +18,7 @@ import 'package:peercat/features/dashboard/speed_figure.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/servers/servers_page.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/stats/limits_sheet.dart';
 import 'package:peercat/features/stats/speed_chart.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
@@ -92,20 +93,24 @@ class ServerCard extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 14,
-                children: [
-                  SpeedFigure(
-                    rate: stats.downloadRate,
-                    direction: .down,
-                    style: text.displaySmall!.copyWith(fontSize: 26),
-                  ),
-                  SpeedFigure(
-                    rate: stats.uploadRate,
-                    direction: .up,
-                    style: text.displaySmall!.copyWith(fontSize: 26),
-                  ),
-                ],
+              GestureDetector(
+                onTap: () =>
+                    unawaited(showLimitsSheet(context, serverId: profile.id)),
+                child: Wrap(
+                  spacing: 14,
+                  children: [
+                    SpeedFigure(
+                      rate: stats.downloadRate,
+                      direction: .down,
+                      style: text.displaySmall!.copyWith(fontSize: 26),
+                    ),
+                    SpeedFigure(
+                      rate: stats.uploadRate,
+                      direction: .up,
+                      style: text.displaySmall!.copyWith(fontSize: 26),
+                    ),
+                  ],
+                ),
               ),
               if (!compact)
                 SizedBox(

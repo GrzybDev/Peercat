@@ -30,6 +30,7 @@ import 'package:peercat/features/details/details_page.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/servers/server_wizard.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/stats/limits_sheet.dart';
 import 'package:peercat/features/stats/speed_chart.dart';
 import 'package:peercat/features/transfers/item_row.dart';
 import 'package:peercat/features/transfers/transfer_list.dart';
@@ -318,21 +319,24 @@ class _SpeedSection extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 4),
-        Wrap(
-          spacing: 18,
-          crossAxisAlignment: .end,
-          children: [
-            SpeedFigure(
-              rate: totals.downloadRate,
-              direction: .down,
-              style: text.displayLarge!,
-            ),
-            SpeedFigure(
-              rate: totals.uploadRate,
-              direction: .up,
-              style: text.displayMedium!.copyWith(fontSize: 34),
-            ),
-          ],
+        GestureDetector(
+          onTap: () => unawaited(showLimitsSheet(context)),
+          child: Wrap(
+            spacing: 18,
+            crossAxisAlignment: .end,
+            children: [
+              SpeedFigure(
+                rate: totals.downloadRate,
+                direction: .down,
+                style: text.displayLarge!,
+              ),
+              SpeedFigure(
+                rate: totals.uploadRate,
+                direction: .up,
+                style: text.displayMedium!.copyWith(fontSize: 34),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 8),
         SizedBox(

@@ -476,6 +476,8 @@ void main() {
       expect(alternative.alternativeSpeed, isTrue);
       expect(alternative.downloadLimit, 50000);
       expect(alternative.uploadLimit, 20000);
+      expect(alternative.normalDownloadLimit, 1000000);
+      expect(alternative.normalUploadLimit, isNull);
     });
 
     test('reports what the daemon moved since it started and in all, in '

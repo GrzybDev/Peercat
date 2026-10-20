@@ -182,6 +182,9 @@ final class JDownloaderClient
         ? status
         : const <String, Object?>{};
     final limit = toolbar['limitspeed'];
+    final downloadLimit = toolbar['limit'] == true && limit is int && limit > 0
+        ? limit
+        : null;
     return Snapshot(
       items: [
         for (final package in list)
@@ -196,9 +199,8 @@ final class JDownloaderClient
           final int speed => speed,
           _ => 0,
         },
-        downloadLimit: toolbar['limit'] == true && limit is int && limit > 0
-            ? limit
-            : null,
+        downloadLimit: downloadLimit,
+        normalDownloadLimit: downloadLimit,
         freeBytes: await _freeBytes(now),
         downloadsState: toolbar['pause'] == true
             ? .paused

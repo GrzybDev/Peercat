@@ -664,7 +664,7 @@
       }
     }
   },
-  "noLimit": "no limit",
+  "noLimit": "No limit",
   "dropHint": "Drop a .torrent, .dlc or .nzb file or a link; paste",
   "nothingActive": "Nothing moves right now",
   "itemCount": "{count, plural, =1{1 item} other{{count} items}}",
@@ -1434,10 +1434,26 @@
   "dropToReview": "straight to the review",
   "dropNote": "Dropping outside the tiles asks for the server. Several files at once: each kind gets its own review; links and text work the same when pasted.",
   "allServers": "All servers",
+  "allServersShort": "All",
   "byServer": "By server",
   "peak": "peak",
   "directionDownload": "Download",
   "directionUpload": "Upload",
+  "slowModeOff": "off",
+  "slowModeOn": "on",
+  "slowModeOnFor": "on for {on} of {count} servers",
+  "@slowModeOnFor": {
+    "placeholders": {
+      "on": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "slowModeHint": "lower limits at once, for when the network is needed",
+  "limits": "Limits",
   "serverStats": "Server statistics",
   "serverStatsHint": "this run and in all",
   "noTotals": "This server does not report what it moved in all.",
@@ -1461,5 +1477,10 @@
         "type": "String"
       }
     }
-  }
+  },
+  "slowModeOverrides": "The slow mode is in force now. The global limits apply once it is off; choosing a limit does not turn it off.",
+  "downloadLimitTitle": "Global download limit",
+  "uploadLimitTitle": "Global upload limit",
+  "customLimit": "Custom…",
+  "megabytesPerSecond": "MB/s"
 }

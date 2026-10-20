@@ -11,18 +11,20 @@ import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
+import 'package:peercat/app/widgets/turtle_icon.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/dashboard/speed_figure.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/sessions/speed_history.dart';
+import 'package:peercat/features/stats/limits_sheet.dart';
 import 'package:peercat/features/stats/speed_chart.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 typedef _Session = (ServerProfile, SessionState);
 
-/// The speed chart at full size, with ranges, a crosshair, the limit line
-/// and the share of each server.
+/// The speed chart at full size, with ranges, a crosshair, the limit line,
+/// the share of each server and the slow mode.
 class StatsPage extends ConsumerStatefulWidget {
   /// Creates the page.
   const new({super.key});
@@ -52,7 +54,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
       height: wide ? 300 : 200,
     );
     final breakdown = scoped.length > 1 ? _Breakdown(sessions: scoped) : null;
-    final cards = [_ServerStatsLink(serverId: _scope)];
+    final cards = [const _SlowModeCard(), _ServerStatsLink(serverId: _scope)];
     return Scaffold(
       appBar: AppBar(
         title: Text(strings.navStats),
@@ -95,6 +97,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                         spacing: Spacing.cardGap,
                         children: [
                           if (breakdown != null) _Panel(child: breakdown),
+                          const _SlowModeCard(),
                         ],
                       ),
                     ),
@@ -437,6 +440,37 @@ class _ShareBar extends StatelessWidget {
                 ],
               ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SlowModeCard extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final (on, of) = ref.watch(slowModeProvider);
+    if (of == 0) return const SizedBox.shrink();
+    return GroupCard(
+      children: [
+        ListTile(
+          leading: TurtleIcon(color: on > 0 ? colors.accent : null),
+          title: Text(strings.turtleMode),
+          subtitle: Text(
+            on == 0
+                ? strings.slowModeOff
+                : of == 1
+                ? strings.slowModeOn
+                : strings.slowModeOnFor(on, of),
+          ),
+          trailing: FilledButton.tonal(
+            onPressed: () => unawaited(showLimitsSheet(context)),
+            child: Text(strings.limits),
+          ),
         ),
       ],
     );

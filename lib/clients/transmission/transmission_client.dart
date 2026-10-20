@@ -399,11 +399,9 @@ final class TransmissionClient implements DownloadClient {
 
   ServerStats _statsOf(Map<String, Object?> stats) {
     final alternative = _session['alt_speed_enabled'] == true;
-    int? limit(String direction) {
-      final key = alternative
-          ? 'alt_speed_$direction'
-          : 'speed_limit_$direction';
-      final enabled = alternative || _session['${key}_enabled'] == true;
+    int? limit(String direction, {required bool slow}) {
+      final key = slow ? 'alt_speed_$direction' : 'speed_limit_$direction';
+      final enabled = slow || _session['${key}_enabled'] == true;
       final value = _session[key];
       return enabled && value is num ? value.toInt() * _speedUnit : null;
     }
@@ -411,8 +409,10 @@ final class TransmissionClient implements DownloadClient {
     return ServerStats(
       downloadRate: (stats['download_speed'] as num?)?.toInt() ?? 0,
       uploadRate: (stats['upload_speed'] as num?)?.toInt() ?? 0,
-      downloadLimit: limit('down'),
-      uploadLimit: limit('up'),
+      downloadLimit: limit('down', slow: alternative),
+      uploadLimit: limit('up', slow: alternative),
+      normalDownloadLimit: limit('down', slow: false),
+      normalUploadLimit: limit('up', slow: false),
       alternativeSpeed: alternative,
       freeBytes: _freeBytes,
       sessionTotals: _totalsOf(stats['current_stats']),
