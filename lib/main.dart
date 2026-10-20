@@ -87,6 +87,7 @@ Future<void> main(List<String> arguments) async {
           .questions: strings.channelQuestions,
           .connection: strings.channelConnection,
           .added: strings.channelAdded,
+          .summary: strings.channelSummary,
         },
         onOpen: (route) => unawaited(open(route)),
       );

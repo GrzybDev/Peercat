@@ -27,7 +27,39 @@
     }
   },
   "noticeFinished": "Download finished",
+  "noticeFinishedMany": "{count, plural, =1{1 download finished} other{{count} downloads finished}}",
+  "@noticeFinishedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "noticeAdded": "New download",
+  "noticeAddedMany": "{count, plural, =1{1 download added} other{{count} downloads added}}",
+  "@noticeAddedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noticeErrorMany": "{count, plural, =1{1 item stopped on an error} other{{count} items stopped on errors}}",
+  "@noticeErrorMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noticeTrackerMany": "{count, plural, =1{Tracker error in 1 torrent} other{Tracker errors in {count} torrents}}",
+  "@noticeTrackerMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "noticeLost": "{server} does not answer",
   "@noticeLost": {
     "placeholders": {
@@ -46,11 +78,37 @@
     }
   },
   "noticeRestoredBody": "The connection is back.",
+  "noticeSummary": "Since the last visit",
+  "summaryFinished": "{count} finished",
+  "@summaryFinished": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "summaryFailed": "{count} with errors",
+  "@summaryFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "summaryAdded": "{count} new",
+  "@summaryAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "channelFinished": "Finished downloads",
   "channelProblems": "Errors",
   "channelQuestions": "Captchas and questions",
   "channelConnection": "Connections",
   "channelAdded": "Added downloads",
+  "channelSummary": "Since the last visit",
   "settingsNotifications": "Notifications",
   "notificationsHint": "events × servers",
   "noticeEvent": "Event",
@@ -100,6 +158,10 @@
   },
   "quietFrom": "From",
   "quietTo": "To",
+  "summaryAfterReturn": "Summary after a return",
+  "summaryAfterReturnHint": "what changed since the last visit",
+  "groupSeries": "Group series",
+  "groupSeriesHint": "“3 downloads finished” instead of three",
   "notificationsBlocked": "The system does not let Peercat show notifications.",
   "notificationsAllow": "Allow",
   "autostartTitle": "Start with Windows",

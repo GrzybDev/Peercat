@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/data/seen_items.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/notifications/notice_controller.dart';
@@ -50,18 +51,36 @@ class _Notifications extends Fake implements NotificationService {
   }) async => shown.add((title, body, channel, route));
 }
 
+class _Seen extends Fake implements SeenItemsStore {
+  new(this.stored);
+
+  Map<String, SeenItems> stored;
+  int writes = 0;
+
+  @override
+  Map<String, SeenItems> read() => stored;
+
+  @override
+  Future<void> write(Map<String, SeenItems> seen) async {
+    writes++;
+    stored = {...seen};
+  }
+}
+
 Snapshot _snapshot(List<DownloadItem> items) =>
     Snapshot(items: items, stats: const ServerStats());
 
 void main() {
   late FakeClient client;
   late _Notifications notifications;
+  late _Seen seen;
   late bool inFront;
 
   setUp(() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     client = FakeClient();
     notifications = _Notifications();
+    seen = _Seen(const {});
     inFront = false;
   });
   tearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -81,6 +100,7 @@ void main() {
           FakeClientFactory({'nas': client}),
         ),
         clockProvider.overrideWithValue(() => start.add(async.elapsed)),
+        seenItemsProvider.overrideWithValue(seen),
       ],
       retry: (_, _) => null,
     );
@@ -106,10 +126,30 @@ void main() {
     torrent('b', name: 'Bravo', state: .seeding, progress: 1),
   ];
 
-  test('tells each event in a notification of its own', () {
+  test('tells a series in one notification, or each event alone', () {
     fakeAsync((async) {
       client.results.add(_snapshot(downloading));
       start(async);
+      poll(async, finished);
+
+      expect(notifications.shown, [
+        (
+          '2 downloads finished',
+          'Alpha, Bravo',
+          NotificationChannel.finished,
+          '/transfers',
+        ),
+      ]);
+    });
+
+    notifications.shown.clear();
+    client = FakeClient();
+    fakeAsync((async) {
+      client.results.add(_snapshot(downloading));
+      start(
+        async,
+        settings: const AppSettings(language: 'en', groupSeries: false),
+      );
       poll(async, finished);
 
       expect(notifications.shown.map((n) => (n.$1, n.$2)), [
@@ -191,6 +231,39 @@ void main() {
         'NAS does not answer',
         'NAS answers again',
       ]);
+    });
+  });
+
+  test('sums up what changed since the last run and remembers what it saw', () {
+    fakeAsync((async) {
+      seen = _Seen({
+        'nas': const SeenItems(other: {'a', 'b'}),
+      });
+      client.results.add(
+        _snapshot([
+          torrent('a', name: 'Alpha', state: .seeding, progress: 1),
+          torrent('b', name: 'Bravo', state: .error, errorText: 'gone'),
+          torrent('c', name: 'Echo'),
+        ]),
+      );
+      start(async);
+      async.elapse(const Duration(seconds: 2));
+
+      expect(notifications.shown, [
+        (
+          'Since the last visit',
+          'NAS: 1 finished, 1 with errors',
+          NotificationChannel.summary,
+          '/',
+        ),
+      ], reason: 'additions are off by default');
+
+      async.elapse(const Duration(seconds: 30));
+      expect(seen.writes, 1);
+      expect(
+        seen.stored['nas'],
+        const SeenItems(done: {'a'}, failed: {'b'}, other: {'c'}),
+      );
     });
   });
 }

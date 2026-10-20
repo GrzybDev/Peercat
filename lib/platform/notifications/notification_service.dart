@@ -21,7 +21,10 @@ enum NotificationChannel {
   connection(Importance.low),
 
   /// Items added on a server.
-  added(Importance.low);
+  added(Importance.low),
+
+  /// What changed while Peercat did not watch.
+  summary(Importance.defaultImportance);
 
   new(this._importance);
 

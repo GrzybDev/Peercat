@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:peercat/data/seen_items.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/notifications/notices.dart';
@@ -97,6 +98,34 @@ void main() {
       noticesBetween(_nas, first, _state([...first.items.values])),
       isEmpty,
       reason: 'the captcha was asked already',
+    );
+  });
+
+  test('tells what changed since Peercat last saw a server', () {
+    final seen = seenOf(
+      _state([
+        torrent('a', name: 'Alpha'),
+        torrent('b', name: 'Bravo', state: .seeding, progress: 1),
+        torrent('c', name: 'Charlie', state: .error, errorText: 'gone'),
+      ]),
+    );
+    expect(seen, const SeenItems(done: {'b'}, failed: {'c'}, other: {'a'}));
+
+    final now = _state([
+      torrent('a', name: 'Alpha', state: .seeding, progress: 1),
+      torrent('b', name: 'Bravo', state: .seeding, progress: 1),
+      torrent('c', name: 'Charlie', state: .error, errorText: 'gone'),
+      torrent('d', name: 'Echo'),
+    ]);
+
+    expect(_describe(noticesSince(_nas, seen, now)), [
+      'finished Alpha',
+      'added Echo',
+    ]);
+    expect(
+      SeenItems.fromJson(seen.toJson()),
+      seen,
+      reason: 'it survives storing',
     );
   });
 }

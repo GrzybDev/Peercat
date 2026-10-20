@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/data/seen_items.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/attention/attention.dart';
@@ -70,6 +71,52 @@ List<Notice> noticesBetween(
       },
     ..._questions(server, before, after),
   ];
+}
+
+/// The notices for what changed on a server since Peercat last saw it, as
+/// it finds the server again after a start.
+///
+/// [server] the server.
+/// [seen] what Peercat saw last time.
+/// [now] the server's state now.
+List<Notice> noticesSince(
+  ServerProfile server,
+  SeenItems seen,
+  SessionState now,
+) {
+  final known = seen.all;
+  return [
+    for (final item in now.items.values)
+      if (!known.contains(item.id.nativeId))
+        Notice(.added, server, item: item)
+      else ...[
+        if (isDone(item) && !seen.done.contains(item.id.nativeId))
+          Notice(.finished, server, item: item),
+        if (problemOf(item) case final problem?
+            when !seen.failed.contains(item.id.nativeId))
+          _problem(server, item, problem),
+      ],
+  ];
+}
+
+/// What Peercat sees of a server now, to compare with later.
+///
+/// [state] the server's state.
+SeenItems seenOf(SessionState state) {
+  final done = <String>{};
+  final failed = <String>{};
+  final other = <String>{};
+  for (final item in state.items.values) {
+    final id = item.id.nativeId;
+    if (problemOf(item) != null) {
+      failed.add(id);
+    } else if (isDone(item)) {
+      done.add(id);
+    } else {
+      other.add(id);
+    }
+  }
+  return SeenItems(done: done, failed: failed, other: other);
 }
 
 List<Notice> _changes(

@@ -139,6 +139,7 @@ void main() {
             },
             quietHours: true,
             quietTo: 6 * 60 + 30,
+            groupSeries: false,
           ),
         );
     await pumpEventQueue();
@@ -185,6 +186,8 @@ void main() {
     expect(settings.isQuiet(DateTime(2026, 10, 20, 23, 30)), isTrue);
     expect(settings.isQuiet(DateTime(2026, 10, 21, 6, 29)), isTrue);
     expect(settings.isQuiet(DateTime(2026, 10, 21, 6, 30)), isFalse);
+    expect(settings.groupSeries, isFalse);
+    expect(settings.summaryAfterReturn, isTrue);
   });
 
   test('unreadable settings start from the defaults', () async {

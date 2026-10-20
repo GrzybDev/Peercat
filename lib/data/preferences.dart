@@ -25,6 +25,10 @@ abstract final class PreferenceKeys {
   /// The latest searches, newest first.
   static const searches = 'searches';
 
+  /// What each server's items were when Peercat last looked, as JSON, for
+  /// what changed while it did not watch.
+  static const seen = 'seen';
+
   /// Every key, for the preferences cache.
   static const Set<String> all = {
     settings,
@@ -32,6 +36,7 @@ abstract final class PreferenceKeys {
     lastVisit,
     folders,
     searches,
+    seen,
   };
 }
 

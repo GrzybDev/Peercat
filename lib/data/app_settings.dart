@@ -346,6 +346,13 @@ final class const AppSettings({
 
   /// When the quiet hours end, in minutes after midnight.
   final int quietTo = 7 * 60,
+
+  /// Whether what changed while Peercat did not watch is told in one
+  /// notification when it watches again.
+  final bool summaryAfterReturn = true,
+
+  /// Whether several events of a kind at once make one notification.
+  final bool groupSeries = true,
 }) {
   /// Creates the settings.
   this;
@@ -448,6 +455,8 @@ final class const AppSettings({
         final int minute when minute >= 0 && minute < 24 * 60 => minute,
         _ => defaults.quietTo,
       },
+      summaryAfterReturn: json['summaryAfterReturn'] != false,
+      groupSeries: json['groupSeries'] != false,
     );
   }
 
@@ -504,6 +513,8 @@ final class const AppSettings({
     'quietHours': quietHours,
     'quietFrom': quietFrom,
     'quietTo': quietTo,
+    'summaryAfterReturn': summaryAfterReturn,
+    'groupSeries': groupSeries,
   };
 
   /// Returns the settings with the given values replaced.
@@ -537,6 +548,8 @@ final class const AppSettings({
   /// [quietHours] whether notifications keep quiet at night.
   /// [quietFrom] when the quiet hours start, in minutes after midnight.
   /// [quietTo] when the quiet hours end, in minutes after midnight.
+  /// [summaryAfterReturn] whether changes found later are told at once.
+  /// [groupSeries] whether events of a kind at once make one notification.
   AppSettings copyWith({
     ThemeChoice? theme,
     bool? pureBlack,
@@ -567,6 +580,8 @@ final class const AppSettings({
     bool? quietHours,
     int? quietFrom,
     int? quietTo,
+    bool? summaryAfterReturn,
+    bool? groupSeries,
   }) => AppSettings(
     theme: theme ?? this.theme,
     pureBlack: pureBlack ?? this.pureBlack,
@@ -596,5 +611,7 @@ final class const AppSettings({
     quietHours: quietHours ?? this.quietHours,
     quietFrom: quietFrom ?? this.quietFrom,
     quietTo: quietTo ?? this.quietTo,
+    summaryAfterReturn: summaryAfterReturn ?? this.summaryAfterReturn,
+    groupSeries: groupSeries ?? this.groupSeries,
   );
 }

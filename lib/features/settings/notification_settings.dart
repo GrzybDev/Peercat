@@ -14,7 +14,8 @@ import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
-/// Which events each server tells about and the quiet hours.
+/// Which events each server tells about, the quiet hours, the summary after
+/// a return and grouped series.
 class NotificationSettings extends ConsumerStatefulWidget {
   /// Creates the part.
   const new({super.key});
@@ -129,6 +130,22 @@ class _NotificationSettingsState extends ConsumerState<NotificationSettings>
                       ),
                     )
                   : const SizedBox(width: double.infinity),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Symbols.history_rounded),
+              title: Text(strings.summaryAfterReturn),
+              subtitle: Text(strings.summaryAfterReturnHint),
+              value: settings.summaryAfterReturn,
+              onChanged: (value) =>
+                  notifier.update((s) => s.copyWith(summaryAfterReturn: value)),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Symbols.stacks_rounded),
+              title: Text(strings.groupSeries),
+              subtitle: Text(strings.groupSeriesHint),
+              value: settings.groupSeries,
+              onChanged: (value) =>
+                  notifier.update((s) => s.copyWith(groupSeries: value)),
             ),
           ],
         ),
