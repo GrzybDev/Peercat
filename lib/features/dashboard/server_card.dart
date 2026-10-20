@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -5,26 +7,35 @@ import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/monogram.dart';
+import 'package:peercat/app/widgets/turtle_icon.dart';
 import 'package:peercat/clients/http/address.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
 import 'package:peercat/core/format.dart';
+import 'package:peercat/domain/capability.dart';
+import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/dashboard/speed_figure.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/servers/servers_page.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/stats/speed_chart.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
-/// A server's card: its state, speeds and the facts that matter at a
-/// glance; a tap opens the server's list.
+/// A server's card: its state, speeds, a small chart and the facts that
+/// matter at a glance; a tap opens the server's list.
 class ServerCard extends ConsumerWidget {
   /// Creates the card.
   ///
   /// [profile] the server.
-  const new(this.profile, {super.key});
+  /// [compact] whether to leave out the chart and the switch, as in a
+  /// narrow desktop column.
+  const new(this.profile, {this.compact = false, super.key});
 
   /// The server.
   final ServerProfile profile;
+
+  /// Whether to leave out the chart and the switch.
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -55,7 +66,7 @@ class ServerCard extends ConsumerWidget {
               Row(
                 spacing: 12,
                 children: [
-                  Monogram(profile, size: 38),
+                  Monogram(profile, size: compact ? 28 : 38),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: .start,
@@ -96,6 +107,17 @@ class ServerCard extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (!compact)
+                SizedBox(
+                  height: 44,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: SpeedChart(
+                      histories: [ref.watch(speedHistoryProvider(profile.id))],
+                      labels: false,
+                    ),
+                  ),
+                ),
               const SizedBox(height: 10),
               Row(
                 children: [
@@ -122,6 +144,21 @@ class ServerCard extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (!compact &&
+                  info?.capabilities.contains(Capability.alternativeSpeed) ==
+                      true)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  secondary: TurtleIcon(color: colors.ink2),
+                  title: Text(strings.turtleMode, style: text.bodyMedium),
+                  value: stats.alternativeSpeed ?? false,
+                  onChanged: (enabled) => unawaited(
+                    ref
+                        .read(sessionProvider(profile.id).notifier)
+                        .execute(SetAlternativeSpeed(enabled: enabled)),
+                  ),
+                ),
             ],
           ),
         ),

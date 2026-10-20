@@ -282,6 +282,18 @@
       }
     }
   },
+  "legendDownload": "download",
+  "legendUpload": "upload",
+  "legendLimit": "limit",
+  "chartNow": "now",
+  "chartMinutesAgo": "−{minutes} min",
+  "@chartMinutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "sectionAttention": "Needs attention",
   "sectionActive": "Active",
   "sectionServers": "Servers",
@@ -390,6 +402,9 @@
       }
     }
   },
+  "turtleMode": "Slow mode",
+  "turtleOn": "on",
+  "turtleOff": "off",
   "pasteLinks": "Paste",
   "pasteHint": "magnet or links",
   "addFile": "File",
