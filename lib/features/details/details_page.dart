@@ -35,6 +35,12 @@ enum DetailsTab {
 
   /// The files of a torrent.
   files,
+
+  /// The trackers of a torrent.
+  trackers,
+
+  /// The peers of a torrent.
+  peers,
 }
 
 /// The details of an item: a page on a phone, a panel beside or under the
@@ -91,7 +97,12 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
     }
     final torrent = item.extras is TorrentExtras;
     final tabs = torrent
-        ? const [DetailsTab.overview, DetailsTab.files]
+        ? const [
+            DetailsTab.overview,
+            DetailsTab.files,
+            DetailsTab.trackers,
+            DetailsTab.peers,
+          ]
         : const [DetailsTab.overview];
     final tab = tabs.contains(_tab) ? _tab : DetailsTab.overview;
     final counts = _counts(details);
@@ -115,6 +126,8 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
           ),
           .overview => PackageOverview(item: item, details: details),
           .files => TorrentFiles(item: item, details: details),
+          .trackers => TorrentTrackers(item: item, details: details),
+          .peers => TorrentPeers(item: item, details: details),
         },
       ),
     );
@@ -171,7 +184,11 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
 
   static Map<DetailsTab, int> _counts(ItemDetails? details) =>
       switch (details) {
-        TorrentDetails(:final files) => {DetailsTab.files: files.length},
+        TorrentDetails(:final files, :final trackers, :final peers) => {
+          DetailsTab.files: files.length,
+          DetailsTab.trackers: trackers.length,
+          DetailsTab.peers: peers.length,
+        },
         PackageDetails() || null => const {},
       };
 }
@@ -321,6 +338,8 @@ class _Tabs extends StatelessWidget {
     String name(DetailsTab tab) => switch (tab) {
       .overview => strings.tabOverview,
       .files => strings.tabFiles,
+      .trackers => strings.tabTrackers,
+      .peers => strings.tabPeers,
     };
     return DecoratedBox(
       decoration: BoxDecoration(

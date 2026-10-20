@@ -247,6 +247,47 @@ final class DetailsActions {
     await _items.run([item.id], (_) => RenameItem(item.id, name));
   }
 
+  /// Asks for a tracker to add to a torrent.
+  ///
+  /// [item] the torrent.
+  Future<void> addTracker(DownloadItem item) async {
+    final strings = AppLocalizations.of(context);
+    final controller = TextEditingController();
+    final url = await showDialog<String>(
+      context: context,
+      builder: (context) => DialogControllers(
+        controllers: [controller],
+        child: AlertDialog(
+          title: Text(strings.addTrackerTitle),
+          content: SizedBox(
+            width: 420,
+            child: TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: .url,
+              decoration: InputDecoration(
+                labelText: strings.trackerUrl,
+                hintText: 'udp://tracker.example.org:6969/announce',
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: Text(strings.addTracker),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (url == null || Uri.tryParse(url)?.hasScheme != true) return;
+    await _items.run([item.id], (_) => AddTrackers(item.id, [url]));
+  }
+
   /// Edits the labels of torrents: chips with crosses, suggestions from
   /// every server, and for several torrents whether to add, remove or
   /// replace.

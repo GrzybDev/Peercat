@@ -866,6 +866,380 @@ class _PriorityBar extends StatelessWidget {
   }
 }
 
+/// The trackers of a torrent by tier, with what each last said.
+class TorrentTrackers extends ConsumerWidget {
+  /// Creates the tab.
+  ///
+  /// [item] the torrent.
+  /// [details] its details, once fetched.
+  const new({required this.item, required this.details, super.key});
+
+  /// The torrent.
+  final DownloadItem item;
+
+  /// Its details, once fetched.
+  final ItemDetails? details;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final details = this.details;
+    if (details is! TorrentDetails) return const DetailsLoading();
+    final actions = DetailsActions(ref, context);
+    final tiers = groupBy(details.trackers, (t) => t.tier);
+    return ListView(
+      padding: detailsTabPadding,
+      children: [
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: FilledButton.tonalIcon(
+                onPressed: () => unawaited(
+                  ItemActions(ref, context).run([item.id], ReannounceItems.new),
+                ),
+                icon: const Icon(Symbols.campaign_rounded),
+                label: Text(strings.actionReannounce),
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => unawaited(actions.addTracker(item)),
+              icon: const Icon(Symbols.add_rounded),
+              label: Text(strings.addTracker),
+            ),
+          ],
+        ),
+        for (final MapEntry(key: tier, value: trackers) in tiers.entries) ...[
+          Overline(
+            strings.tier(tier + 1),
+            note: trackers.every((t) => t.isBackup) ? strings.tierBackup : null,
+          ),
+          for (final tracker in trackers)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _TrackerCard(item: item, tracker: tracker),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _TrackerCard extends ConsumerWidget {
+  const new({required this.item, required this.tracker});
+
+  final DownloadItem item;
+  final TorrentTracker tracker;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final formats = Formats.of(context);
+    final now = ref.read(clockProvider)();
+    final failed = tracker.lastAnnounceSucceeded == false;
+    String count(int? value) => value == null ? '—' : formats.count(value);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(Radii.tile),
+        border: Border.all(color: colors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: .start,
+        spacing: 8,
+        children: [
+          SelectableText(
+            tracker.announce,
+            style: PeercatTypography.mono.copyWith(color: colors.ink),
+          ),
+          Row(
+            spacing: 8,
+            children: [
+              StatusPill(
+                failed
+                    ? strings.trackerFailing
+                    : tracker.lastAnnounceSucceeded == true
+                    ? strings.trackerWorking
+                    : strings.probePending,
+                icon: failed
+                    ? Symbols.error_rounded
+                    : Symbols.check_circle_rounded,
+                iconColor: failed ? colors.bad : colors.good,
+                tone: failed ? .error : .neutral,
+              ),
+              if (tracker.nextAnnounceAt case final next?)
+                Text(
+                  (failed ? strings.retryIn : strings.nextAnnounceIn)(
+                    formats.duration(next.difference(now)),
+                  ),
+                  style: text.bodySmall!.copyWith(color: colors.muted),
+                ),
+            ],
+          ),
+          if (failed && tracker.lastAnnounceResult != null)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tracker.lastAnnounceResult!,
+                    style: text.bodySmall!.copyWith(color: colors.badText),
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: () => unawaited(
+                    ItemActions(ref, context).run([
+                      item.id,
+                    ], (_) => RemoveTrackers(item.id, [tracker.id])),
+                  ),
+                  child: Text(strings.serverRemove),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                for (final (label, value) in [
+                  (strings.factSeeders, count(tracker.seeders)),
+                  (strings.factPeersGetting, count(tracker.leechers)),
+                  (strings.trackerDownloads, count(tracker.downloads)),
+                  (
+                    strings.trackerLast,
+                    tracker.lastAnnounceAt == null
+                        ? '—'
+                        : formats.time(tracker.lastAnnounceAt!),
+                  ),
+                ])
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: .start,
+                      children: [
+                        Text(
+                          label,
+                          style: text.bodySmall!.copyWith(
+                            color: colors.muted,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                        Text(
+                          value,
+                          style: text.bodyMedium!.copyWith(fontWeight: .w700),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The peers of a torrent, sortable by speed, progress or program.
+class TorrentPeers extends StatefulWidget {
+  /// Creates the tab.
+  ///
+  /// [item] the torrent.
+  /// [details] its details, once fetched.
+  const new({required this.item, required this.details, super.key});
+
+  /// The torrent.
+  final DownloadItem item;
+
+  /// Its details, once fetched.
+  final ItemDetails? details;
+
+  @override
+  State<TorrentPeers> createState() => _TorrentPeersState();
+}
+
+enum _PeerSort { speed, progress, client }
+
+class _TorrentPeersState extends State<TorrentPeers> {
+  _PeerSort _sort = .speed;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final formats = Formats.of(context);
+    final details = widget.details;
+    if (details is! TorrentDetails) return const DetailsLoading();
+    final extras = widget.item.extras as TorrentExtras;
+    final peers = [...details.peers]
+      ..sort(switch (_sort) {
+        .speed => (a, b) => (b.downloadRate + b.uploadRate).compareTo(
+          a.downloadRate + a.uploadRate,
+        ),
+        .progress => (a, b) => b.progress.compareTo(a.progress),
+        .client => (a, b) => a.client.compareTo(b.client),
+      });
+    return ListView(
+      padding: detailsTabPadding,
+      children: [
+        Row(
+          crossAxisAlignment: .end,
+          spacing: 8,
+          children: [
+            Text('${peers.length}', style: text.displaySmall),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: Text(
+                  strings.peersSummary(
+                    extras.peersSendingToUs,
+                    extras.peersGettingFromUs,
+                  ),
+                  style: text.bodySmall!.copyWith(color: colors.muted),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final (sort, label) in [
+              (_PeerSort.speed, strings.sortPeersSpeed),
+              (_PeerSort.progress, strings.sortProgress),
+              (_PeerSort.client, strings.sortPeersClient),
+            ])
+              ChoiceChip(
+                selected: _sort == sort,
+                showCheckmark: true,
+                label: Text(label),
+                onSelected: (_) => setState(() => _sort = sort),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (peers.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              strings.peersEmpty,
+              textAlign: .center,
+              style: text.bodyMedium!.copyWith(color: colors.muted),
+            ),
+          )
+        else
+          GroupCard(
+            children: [
+              for (final peer in peers)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: .start,
+                          spacing: 2,
+                          children: [
+                            Text(
+                              peer.address,
+                              style: PeercatTypography.mono.copyWith(
+                                color: colors.ink,
+                              ),
+                            ),
+                            Row(
+                              spacing: 4,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    peer.client,
+                                    overflow: .ellipsis,
+                                    style: text.bodySmall!.copyWith(
+                                      color: colors.muted,
+                                    ),
+                                  ),
+                                ),
+                                if (peer.isEncrypted)
+                                  Icon(
+                                    Symbols.lock_rounded,
+                                    size: 14,
+                                    color: colors.ink2,
+                                  ),
+                                if (peer.isUtp)
+                                  Icon(
+                                    Symbols.bolt_rounded,
+                                    size: 14,
+                                    color: colors.ink2,
+                                  ),
+                                Icon(
+                                  peer.isIncoming
+                                      ? Symbols.call_received_rounded
+                                      : Symbols.call_made_rounded,
+                                  size: 14,
+                                  color: colors.ink2,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(
+                        width: 64,
+                        child: Column(
+                          crossAxisAlignment: .end,
+                          spacing: 4,
+                          children: [
+                            Text(
+                              formats.percent(peer.progress),
+                              style: text.bodySmall!.copyWith(
+                                fontWeight: .w700,
+                              ),
+                            ),
+                            ProgressLine(
+                              value: peer.progress,
+                              color: colors.good,
+                              track: colors.sunk,
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(
+                        width: 84,
+                        child: Column(
+                          crossAxisAlignment: .end,
+                          children: [
+                            Text(
+                              peer.downloadRate > 0
+                                  ? '↓${formats.speed(peer.downloadRate)}'
+                                  : '—',
+                              style: text.bodySmall!.copyWith(
+                                fontWeight: .w700,
+                              ),
+                            ),
+                            Text(
+                              peer.uploadRate > 0
+                                  ? '↑${formats.speed(peer.uploadRate)}'
+                                  : '↑0',
+                              style: text.bodySmall!.copyWith(
+                                color: colors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
 /// What the details show until the first answer arrives.
 class DetailsLoading extends StatelessWidget {
   /// Creates the placeholder.

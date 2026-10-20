@@ -945,6 +945,9 @@
   "swipeResume": "Resume",
   "swipeRemove": "Remove",
   "add": "Add",
+  "addTracker": "Add",
+  "addTrackerTitle": "Add a tracker",
+  "trackerUrl": "Announce address",
   "magnetCopied": "Magnet link copied",
   "copy": "Copy",
   "createLabel": "Create the label “{name}”",
@@ -1059,6 +1062,20 @@
       }
     }
   },
+  "peersEmpty": "No connected peers",
+  "peersSummary": "connected · downloading from {from}, uploading to {to}",
+  "@peersSummary": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      }
+    }
+  },
+  "sortPeersSpeed": "Speed",
+  "sortPeersClient": "Program",
   "priorityDefault": "Default",
   "priorityHigh": "High",
   "priorityHigher": "Higher",
@@ -1070,6 +1087,22 @@
   "prioritySkip": "Skip",
   "rawState": "State as the server reports it",
   "reset": "Reset",
+  "retryIn": "next try in {time}",
+  "@retryIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "nextAnnounceIn": "next in {time}",
+  "@nextAnnounceIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "save": "Save",
   "saveFor": "Save for {count}",
   "@saveFor": {
@@ -1084,7 +1117,22 @@
   "sectionTransfer": "Transfer",
   "tabOverview": "Overview",
   "tabFiles": "Files",
+  "tabTrackers": "Trackers",
+  "tabPeers": "Peers",
+  "tier": "Tier {number}",
+  "@tier": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "tierBackup": "backup",
+  "trackerDownloads": "Downloads",
   "trackerErrorTitle": "Tracker error",
+  "trackerFailing": "Error",
+  "trackerLast": "Last",
   "trackerWarning": "Tracker warning",
+  "trackerWorking": "Works",
   "verify": "Verify"
 }
