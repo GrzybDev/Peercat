@@ -4,39 +4,13 @@
   "appDescription": "Watches downloads and manages the programs that do them.",
   "trayOpen": "Open Peercat",
   "trayQuit": "Quit",
-  "integrationTitle": "System integration",
   "autostartTitle": "Start with Windows",
   "autostartSubtitle": "Peercat starts minimised to the tray.",
-  "associationsTitle": "Links and files",
-  "associationsRegistered": "Peercat can open magnet links, .torrent files and link containers.",
-  "associationsNotRegistered": "Magnet links, .torrent files and link containers are not associated with Peercat yet.",
-  "associationsRegister": "Register",
   "associationsSetDefault": "Set as default",
   "notificationChannel": "Downloads",
-  "notificationTest": "Show a test notification",
-  "notificationFinishedTitle": "Download finished",
-  "notificationFinishedBody": "{name} has finished downloading.",
-  "@notificationFinishedBody": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "taskbarProgressTitle": "Taskbar progress",
-  "receivedTitle": "Received from the system",
-  "receivedEmpty": "Magnet links and files opened with Peercat appear here.",
   "intakeMagnet": "Magnet link",
   "intakeTorrent": "Torrent file",
   "fileTypeContainer": "Link container",
-  "intakeContainer": "Link container ({type})",
-  "@intakeContainer": {
-    "placeholders": {
-      "type": {
-        "type": "String"
-      }
-    }
-  },
   "amountOf": "{done} of {total}",
   "@amountOf": {
     "placeholders": {
@@ -1154,7 +1128,7 @@
   "prioritySkip": "Skip",
   "rawState": "State as the server reports it",
   "rememberChoice": "Remember the choice",
-  "rememberChoiceHint": "For the other files of this package",
+  "rememberChoiceHint": "Change it in Settings › Computer",
   "reset": "Reset",
   "retryIn": "next try in {time}",
   "@retryIn": {
@@ -1486,6 +1460,7 @@
   "settingsRefresh": "Refreshing",
   "settingsAdding": "Adding",
   "settingsAssociations": "File and link associations",
+  "settingsComputer": "Computer",
   "settingsAbout": "About",
   "settingsApp": "App",
   "settingsLook": "Theme",
@@ -1502,6 +1477,7 @@
   "addingRightAway": "right away with the defaults",
   "addingReview": "review before adding",
   "associationsHint": "what Peercat opens from the system",
+  "computerHint": "start, tray and closing the window",
   "aboutHint": "licence and components",
   "themeSystem": "System",
   "themeSystemHint": "as the device",
@@ -1591,5 +1567,17 @@
       }
     }
   },
+  "startingUp": "Starting",
+  "afterClosing": "After closing the window",
+  "closeAsk": "Ask",
+  "closeAskHint": "each time",
+  "closeMinimize": "Minimise to the tray",
+  "closeMinimizeHint": "keeps running",
+  "closeQuit": "Quit the app",
+  "closeQuitHint": "stops until the next start",
+  "closeTitle": "Close the window?",
+  "closeBody": "Peercat can keep running in the tray: the servers download on their own, but notifications and the attention queue work only while the app runs.",
+  "closeQuitShort": "Quit",
+  "closeMinimizeShort": "Minimise",
   "quickAddHint": "Paste a magnet link or an address"
 }

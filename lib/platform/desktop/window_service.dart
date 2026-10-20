@@ -23,8 +23,12 @@ class WindowService {
   /// Whether the window is shown rather than hidden in the tray.
   final ValueNotifier<bool> visible;
 
-  /// Replaces the system title bar with the app's own and makes closing the
-  /// window hide it to the tray.
+  /// Decides what closing the window does; until the app sets it, closing
+  /// hides the window to the tray.
+  VoidCallback? onCloseRequested;
+
+  /// Replaces the system title bar with the app's own and hands closing the
+  /// window to [onCloseRequested].
   void start() {
     _window
       ..titleBarStyle = TitleBarStyle.hidden
@@ -32,7 +36,7 @@ class WindowService {
         switch (event) {
           case WindowCloseRequestedEvent(:final request) when !_quitting:
             request.cancel();
-            hideToTray();
+            (onCloseRequested ?? hideToTray)();
           case WindowMaximizedEvent() || WindowRestoredEvent():
             maximized.value = _window.isMaximized;
           default:

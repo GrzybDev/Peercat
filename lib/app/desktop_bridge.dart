@@ -1,0 +1,166 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/app.dart';
+import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/item.dart';
+import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/settings/settings_sections.dart';
+import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat/platform/desktop/desktop_services.dart';
+
+/// Ties the app to its desktop window: closing goes the way the settings
+/// say, asking on the first close (F13.8), and the taskbar button shows how
+/// far the downloads are.
+class DesktopBridge extends ConsumerStatefulWidget {
+  /// Creates the bridge.
+  ///
+  /// [desktop] the window, tray and taskbar.
+  /// [child] the app below.
+  const new({required this.desktop, required this.child, super.key});
+
+  /// The window, tray and taskbar.
+  final DesktopServices desktop;
+
+  /// The app below.
+  final Widget child;
+
+  @override
+  ConsumerState<DesktopBridge> createState() => _DesktopBridgeState();
+}
+
+class _DesktopBridgeState extends ConsumerState<DesktopBridge> {
+  int? _shownProgress;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.desktop.window.onCloseRequested = _close;
+    ref.listenManual(
+      allSessionsProvider,
+      (_, sessions) => _showProgress(sessions),
+      fireImmediately: true,
+    );
+  }
+
+  @override
+  void dispose() {
+    widget.desktop.window.onCloseRequested = null;
+    super.dispose();
+  }
+
+  void _close() => switch (ref.read(settingsProvider).closeAction) {
+    .minimize => widget.desktop.window.hideToTray(),
+    .quit => widget.desktop.quit(),
+    .ask => unawaited(_ask()),
+  };
+
+  Future<void> _ask() async {
+    final context = ref
+        .read(routerProvider)
+        .routerDelegate
+        .navigatorKey
+        .currentContext;
+    if (context == null || !context.mounted) return;
+    final answer = await showDialog<(CloseAction, bool)>(
+      context: context,
+      builder: (_) => const _CloseDialog(),
+    );
+    if (answer == null) return;
+    final (action, remember) = answer;
+    if (remember) {
+      ref
+          .read(settingsProvider.notifier)
+          .update((s) => s.copyWith(closeAction: action));
+    }
+    action == .quit
+        ? widget.desktop.quit()
+        : widget.desktop.window.hideToTray();
+  }
+
+  // Only whole percents reach the taskbar, so a poll that changes nothing
+  // visible sends nothing.
+  void _showProgress(List<(ServerProfile, SessionState)> sessions) {
+    var done = 0;
+    var size = 0;
+    for (final (_, session) in sessions) {
+      for (final item in session.items.values) {
+        if (item.state != ItemState.downloading) continue;
+        done += item.doneBytes ?? 0;
+        size += item.sizeBytes ?? 0;
+      }
+    }
+    final percent = size == 0 ? null : done * 100 ~/ size;
+    if (percent == _shownProgress) return;
+    _shownProgress = percent;
+    unawaited(
+      widget.desktop.taskbar.setProgress(
+        percent == null ? null : percent / 100,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+class _CloseDialog extends StatefulWidget {
+  const new();
+
+  @override
+  State<_CloseDialog> createState() => _CloseDialogState();
+}
+
+class _CloseDialogState extends State<_CloseDialog> {
+  CloseAction _action = .minimize;
+  bool _remember = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(strings.closeTitle),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(
+          mainAxisSize: .min,
+          crossAxisAlignment: .stretch,
+          spacing: 14,
+          children: [
+            Text(strings.closeBody),
+            CloseChoice(
+              selected: _action,
+              ask: false,
+              onSelected: (action) => setState(() => _action = action),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(strings.rememberChoice),
+              subtitle: Text(strings.rememberChoiceHint),
+              value: _remember,
+              onChanged: (value) => setState(() => _remember = value),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(strings.cancel),
+        ),
+        FilledButton(
+          autofocus: true,
+          onPressed: () => Navigator.pop(context, (_action, _remember)),
+          child: Text(
+            _action == .quit
+                ? strings.closeQuitShort
+                : strings.closeMinimizeShort,
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -189,15 +189,6 @@ abstract final class PeercatTheme {
         // shrink with it.
         shape: _rounded(5),
       ),
-      sliderTheme: SliderThemeData(
-        trackHeight: 8,
-        activeTrackColor: c.accent,
-        inactiveTrackColor: c.sunk,
-        thumbColor: c.accent,
-        overlayColor: c.accent.withValues(alpha: 0.12),
-        valueIndicatorColor: c.ink,
-        valueIndicatorTextStyle: text.bodySmall!.copyWith(color: c.surface),
-      ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: c.down,
         linearTrackColor: c.sunk,

@@ -32,6 +32,9 @@ enum SettingsSection {
   /// What Peercat opens from the system.
   associations(Symbols.link_rounded),
 
+  /// Start, tray and closing on a desktop.
+  computer(Symbols.computer_rounded),
+
   /// Peercat itself.
   about(Symbols.info_rounded);
 
@@ -39,6 +42,12 @@ enum SettingsSection {
 
   /// The section's icon.
   final IconData icon;
+
+  /// The sections this platform has.
+  static List<SettingsSection> get available => [
+    for (final section in values)
+      if (section != .computer || desktopSystem) section,
+  ];
 
   /// The section's name.
   ///
@@ -48,6 +57,7 @@ enum SettingsSection {
     .refresh => strings.settingsRefresh,
     .adding => strings.settingsAdding,
     .associations => strings.settingsAssociations,
+    .computer => strings.settingsComputer,
     .about => strings.settingsAbout,
   };
 }
@@ -94,7 +104,7 @@ class SettingsPage extends ConsumerWidget {
                 subtitle: strings.serversHint,
                 onTap: () => context.go('/servers'),
               ),
-              for (final section in SettingsSection.values)
+              for (final section in SettingsSection.available)
                 if (section != .appearance)
                   _SectionLink(
                     icon: section.icon,
@@ -120,6 +130,7 @@ class SettingsPage extends ConsumerWidget {
       .adding =>
         settings.addRightAway ? strings.addingRightAway : strings.addingReview,
       .associations => strings.associationsHint,
+      .computer => strings.computerHint,
       .about => strings.aboutHint,
       .appearance => '',
     };
@@ -183,7 +194,7 @@ class _DesktopSettingsState extends State<_DesktopSettings> {
                     padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
                     child: Text(strings.navSettings, style: text.titleLarge),
                   ),
-                  for (final entry in SettingsSection.values)
+                  for (final entry in SettingsSection.available)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 2),
                       child: ListTile(
@@ -269,6 +280,7 @@ class SectionBody extends StatelessWidget {
     .refresh => const RefreshSettings(),
     .adding => const AddingSettings(),
     .associations => const AssociationsSettings(),
+    .computer => const ComputerSettings(),
     .about => const AboutSettings(),
   };
 }

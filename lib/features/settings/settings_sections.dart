@@ -515,6 +515,108 @@ class _KindCard extends ConsumerWidget {
   }
 }
 
+/// F11.6: starting with the system and what closing the window does.
+class ComputerSettings extends ConsumerStatefulWidget {
+  /// Creates the part.
+  const new({super.key});
+
+  @override
+  ConsumerState<ComputerSettings> createState() => _ComputerSettingsState();
+}
+
+class _ComputerSettingsState extends ConsumerState<ComputerSettings> {
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final autostart = ref.watch(
+      desktopServicesProvider.select((desktop) => desktop?.autostart),
+    );
+    final close = ref.watch(settingsProvider.select((s) => s.closeAction));
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        if (autostart != null) ...[
+          Overline(strings.startingUp),
+          GroupCard(
+            children: [
+              SwitchListTile(
+                secondary: const Icon(Symbols.power_settings_new_rounded),
+                title: Text(strings.autostartTitle),
+                subtitle: Text(strings.autostartSubtitle),
+                value: autostart.isEnabled,
+                onChanged: (enabled) =>
+                    setState(() => autostart.setEnabled(enabled: enabled)),
+              ),
+            ],
+          ),
+        ],
+        Overline(strings.afterClosing),
+        CloseChoice(
+          selected: close,
+          onSelected: (action) => ref
+              .read(settingsProvider.notifier)
+              .update((s) => s.copyWith(closeAction: action)),
+        ),
+      ],
+    );
+  }
+}
+
+/// The three ways closing the window can go, as tiles; the dialog shown on
+/// the first close leaves out "ask".
+class CloseChoice extends StatelessWidget {
+  /// Creates the tiles.
+  ///
+  /// [selected] the chosen way.
+  /// [onSelected] called with a tapped way.
+  /// [ask] whether asking each time is offered.
+  const new({
+    required this.selected,
+    required this.onSelected,
+    this.ask = true,
+    super.key,
+  });
+
+  /// The chosen way.
+  final CloseAction? selected;
+
+  /// Called with a tapped way.
+  final ValueChanged<CloseAction> onSelected;
+
+  /// Whether asking each time is offered.
+  final bool ask;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    return ChoiceTiles<CloseAction>(
+      selected: selected,
+      onSelected: onSelected,
+      choices: [
+        if (ask)
+          Choice(
+            value: .ask,
+            icon: Symbols.help_rounded,
+            title: strings.closeAsk,
+            subtitle: strings.closeAskHint,
+          ),
+        Choice(
+          value: .minimize,
+          icon: Symbols.move_to_inbox_rounded,
+          title: strings.closeMinimize,
+          subtitle: strings.closeMinimizeHint,
+        ),
+        Choice(
+          value: .quit,
+          icon: Symbols.power_settings_new_rounded,
+          title: strings.closeQuit,
+          subtitle: strings.closeQuitHint,
+        ),
+      ],
+    );
+  }
+}
+
 class _Note extends StatelessWidget {
   const new(this.text, {this.accent = false});
 

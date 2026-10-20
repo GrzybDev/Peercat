@@ -5,17 +5,72 @@ import 'package:peercat/platform/notifications/notification_service.dart';
 
 void main() {
   const plugin = MethodChannel('dexterous.com/flutter/local_notifications');
+  final android = TargetPlatformVariant.only(TargetPlatform.android);
   late List<String> calls;
+  late Object? shown;
+  late bool allowed;
 
   setUp(() {
     calls = [];
+    shown = null;
+    allowed = true;
     AndroidFlutterLocalNotificationsPlugin.registerWith();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(plugin, (call) async {
           calls.add(call.method);
-          return call.method == 'initialize' ? true : null;
+          if (call.method == 'show') shown = call.arguments;
+          return switch (call.method) {
+            'initialize' => true,
+            'requestNotificationsPermission' => allowed,
+            _ => null,
+          };
         });
   });
+
+  Future<NotificationService> started() async {
+    final notifications = NotificationService();
+    await notifications.start(
+      openLabel: 'Open Peercat',
+      channelName: 'Downloads',
+      onOpen: () {},
+    );
+    return notifications;
+  }
+
+  testWidgets(
+    'asks Android for permission, then shows the notification in its channel',
+    (tester) async {
+      final notifications = await started();
+
+      if (await notifications.requestPermission()) {
+        await notifications.show(
+          id: 1,
+          title: 'Download finished',
+          body: 'alpha.iso',
+        );
+      }
+
+      expect(calls, ['initialize', 'requestNotificationsPermission', 'show']);
+      final arguments = shown! as Map<Object?, Object?>;
+      expect(arguments['title'], 'Download finished');
+      expect(
+        arguments['platformSpecifics'],
+        allOf(
+          containsPair('channelId', 'downloads'),
+          containsPair('channelName', 'Downloads'),
+        ),
+      );
+    },
+    variant: android,
+  );
+
+  testWidgets('reports a refusal of notifications', (tester) async {
+    allowed = false;
+    final notifications = await started();
+
+    expect(await notifications.requestPermission(), isFalse);
+    expect(calls, ['initialize', 'requestNotificationsPermission']);
+  }, variant: android);
 
   tearDown(
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -46,6 +101,6 @@ void main() {
       expect(calls, ['initialize', 'show']);
       expect(shown, isTrue);
     },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
+    variant: android,
   );
 }
