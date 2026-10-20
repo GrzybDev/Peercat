@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peercat/app/app.dart';
 import 'package:peercat/app/providers.dart';
@@ -60,12 +61,14 @@ const demoProfiles = [
 /// [settings] the settings kept from earlier launches.
 /// [factory] creates the servers' clients, the real one by default.
 /// [visible] whether Peercat is in front.
+/// [overrides] more services replaced for the test.
 Future<ProviderContainer> pumpPeercat(
   WidgetTester tester, {
   List<ServerProfile> profiles = const [],
   AppSettings settings = const AppSettings(),
   ClientFactory? factory,
   ValueNotifier<bool>? visible,
+  List<Override> overrides = const [],
 }) async {
   SharedPreferencesAsyncPlatform.instance =
       InMemorySharedPreferencesAsync.withData({
@@ -85,6 +88,7 @@ Future<ProviderContainer> pumpPeercat(
         secretStoreProvider.overrideWithValue(SecretStore(MemorySecrets())),
         appVisibilityProvider.overrideWithValue(visible ?? ValueNotifier(true)),
         if (factory != null) clientFactoryProvider.overrideWithValue(factory),
+        ...overrides,
       ],
       retry: (_, _) => null,
       child: const PeercatApp(),

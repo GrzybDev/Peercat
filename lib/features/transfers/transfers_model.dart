@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderFamily;
 import 'package:meta/meta.dart';
+import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/attention/attention.dart';
 import 'package:peercat/features/sessions/session.dart';
@@ -423,3 +427,78 @@ int _queue(DownloadItem item) => switch (item.extras) {
     queuePosition + ((item.progress ?? 0) >= 1 ? 1000000 : 0),
   PackageExtras() => 2000000,
 };
+
+/// Items leaving the list after a countdown with undo, by when their removal
+/// is sent; they stay until the server confirms.
+final pendingRemovalsProvider =
+    NotifierProvider<PendingRemovalsNotifier, Map<ItemId, DateTime>>(
+      PendingRemovalsNotifier.new,
+    );
+
+/// Counts down removals from the list and sends them unless undone.
+class PendingRemovalsNotifier extends Notifier<Map<ItemId, DateTime>> {
+  final _timers = <ItemId, Timer>{};
+
+  @override
+  Map<ItemId, DateTime> build() {
+    ref
+      ..onDispose(() {
+        for (final timer in _timers.values) {
+          timer.cancel();
+        }
+      })
+      // A removal is over once the server's list no longer has the item.
+      ..listen(allSessionsProvider, (_, sessions) {
+        if (state.isEmpty) return;
+        final known = {
+          for (final (_, session) in sessions)
+            for (final item in session.items.values) item.id,
+        };
+        final gone = [
+          for (final id in state.keys)
+            if (!known.contains(id) && !(_timers[id]?.isActive ?? false)) id,
+        ];
+        if (gone.isNotEmpty) undo(gone);
+      });
+    return const {};
+  }
+
+  /// Starts the countdown for items; their data stays on the server.
+  ///
+  /// [ids] the items.
+  void remove(List<ItemId> ids) {
+    final at = ref.read(clockProvider)().add(Motion.removalCountdown);
+    state = {...state, for (final id in ids) id: at};
+    for (final (server, group) in _byServer(ids)) {
+      final timer = Timer(Motion.removalCountdown, () async {
+        try {
+          await ref
+              .read(sessionProvider(server).notifier)
+              .execute(RemoveItems(group, deleteData: false));
+        } on Object {
+          // The rows come back as they were when the server refuses.
+          undo(group);
+        }
+      });
+      for (final id in group) {
+        _timers[id] = timer;
+      }
+    }
+  }
+
+  /// Cancels the countdown for items.
+  ///
+  /// [ids] the items.
+  void undo(Iterable<ItemId> ids) {
+    for (final id in ids) {
+      _timers.remove(id)?.cancel();
+    }
+    state = {
+      for (final MapEntry(:key, :value) in state.entries)
+        if (!ids.contains(key)) key: value,
+    };
+  }
+
+  static Iterable<(String, List<ItemId>)> _byServer(List<ItemId> ids) =>
+      groupBy(ids, (id) => id.serverId).entries.map((e) => (e.key, e.value));
+}

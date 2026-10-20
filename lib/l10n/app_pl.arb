@@ -293,9 +293,16 @@
   "clearFiltersKeepSearch": "Wyczyść filtry, zostaw wyszukiwanie",
   "emptyList": "Na razie nie ma transferów",
   "emptyListBody": "Dodane torrenty i linki pojawią się tutaj.",
+  "removedFromList": "{count, plural, =1{Usunięto z listy 1 pozycję.} few{Usunięto z listy {count} pozycje.} many{Usunięto z listy {count} pozycji.} other{Usunięto z listy {count} pozycji.}} Dane zostają.",
+  "undo": "Cofnij",
+  "paused": "Wstrzymano: {name}",
+  "commandFailed": "Serwer odmówił: {reason}",
   "startAll": "Uruchom wszystkie",
   "stopAll": "Zatrzymaj wszystkie",
   "limitUp": "Limit ↑",
   "start": "Uruchom",
-  "stop": "Zatrzymaj"
+  "stop": "Zatrzymaj",
+  "swipePause": "Wstrzymaj",
+  "swipeResume": "Wznów",
+  "swipeRemove": "Usuń"
 }

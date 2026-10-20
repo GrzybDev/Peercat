@@ -509,6 +509,12 @@ final totalsProvider = Provider<Totals>((ref) {
   );
 });
 
+/// Whether an item in a state runs, so that pausing it does something: it
+/// is neither stopped nor finished.
+///
+/// [state] the item's state.
+bool isRunning(ItemState state) => state != .stopped && state != .finished;
+
 /// Whether an item moves data or is busy on the server.
 ///
 /// [item] the item.

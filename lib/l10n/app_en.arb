@@ -788,9 +788,37 @@
   "clearFiltersKeepSearch": "Clear filters, keep the search",
   "emptyList": "No transfers yet",
   "emptyListBody": "Added torrents and links appear here.",
+  "removedFromList": "{count, plural, =1{1 item removed from the list.} other{{count} items removed from the list.}} The data stays.",
+  "@removedFromList": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "undo": "Undo",
+  "paused": "{name} paused",
+  "@paused": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commandFailed": "The server refused: {reason}",
+  "@commandFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "startAll": "Start all",
   "stopAll": "Stop all",
   "limitUp": "Limit ↑",
   "start": "Start",
-  "stop": "Stop"
+  "stop": "Stop",
+  "swipePause": "Pause",
+  "swipeResume": "Resume",
+  "swipeRemove": "Remove"
 }

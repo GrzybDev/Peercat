@@ -9,6 +9,7 @@ import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/live_values.dart';
 import 'package:peercat/app/widgets/middle_ellipsis.dart';
 import 'package:peercat/app/widgets/monogram.dart';
+import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/state_glyph.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/data/app_settings.dart';
@@ -35,10 +36,12 @@ class ItemRow extends ConsumerWidget {
   /// [id] the item.
   /// [density] how much the row shows.
   /// [showServer] whether the server's monogram marks the row.
+  /// [removalAt] when a pending removal from the list is sent, if one is.
   const new(
     this.id, {
     this.density = .standard,
     this.showServer = true,
+    this.removalAt,
     super.key,
   });
 
@@ -50,6 +53,9 @@ class ItemRow extends ConsumerWidget {
 
   /// Whether the server's monogram marks the row.
   final bool showServer;
+
+  /// When a pending removal from the list is sent, if one is.
+  final DateTime? removalAt;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -75,10 +81,15 @@ class ItemRow extends ConsumerWidget {
       now: now,
     );
     final style = look.styleOf(colors);
+    final removing = removalAt != null;
     final queue = switch (item.extras) {
       TorrentExtras(:final queuePosition) => queuePosition + 1,
       _ => null,
     };
+    final nameStyle = text.titleSmall!.copyWith(
+      decoration: removing ? TextDecoration.lineThrough : null,
+      color: removing ? colors.muted : null,
+    );
     final small = text.bodySmall!;
     final secondLine = Row(
       spacing: 5,
@@ -89,13 +100,28 @@ class ItemRow extends ConsumerWidget {
             TextSpan(
               children: [
                 TextSpan(
-                  text: look.label,
+                  text: removing ? strings.stateRemoving : look.label,
                   style: small.copyWith(
-                    color: look.labelColor,
+                    color: removing ? colors.ink2 : look.labelColor,
                     fontWeight: .w700,
                   ),
                 ),
-                if (look.details.isNotEmpty)
+                if (removing)
+                  WidgetSpan(
+                    alignment: .baseline,
+                    baseline: .alphabetic,
+                    style: small,
+                    child: _Countdown(
+                      until: removalAt!,
+                      builder: (context, now) => Text(
+                        '  ·  ${strings.inSeconds(_secondsLeft(now))}',
+                        style: small.copyWith(color: colors.muted),
+                        // The line scales the span's child with its text.
+                        textScaler: .noScaling,
+                      ),
+                    ),
+                  )
+                else if (look.details.isNotEmpty)
                   TextSpan(
                     text: '  ·  ${look.details}',
                     style: small.copyWith(color: colors.muted),
@@ -108,7 +134,9 @@ class ItemRow extends ConsumerWidget {
         ),
       ],
     );
-    final trailing = look.waitUntil != null
+    final trailing = removing
+        ? _RemovalRing(at: removalAt!)
+        : look.waitUntil != null
         ? CountdownChip(until: look.waitUntil!)
         : Column(
             mainAxisAlignment: .center,
@@ -129,11 +157,15 @@ class ItemRow extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: Spacing.phoneMargin),
       child: Row(
         children: [
-          StateGlyph(
-            look.glyphState,
-            size: density == .compact ? 28 : 36,
-            queuePosition: queue,
-            style: style,
+          AnimatedOpacity(
+            opacity: removing ? 0.4 : 1,
+            duration: motion(context, Motion.toggle),
+            child: StateGlyph(
+              look.glyphState,
+              size: density == .compact ? 28 : 36,
+              queuePosition: queue,
+              style: style,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -146,10 +178,7 @@ class ItemRow extends ConsumerWidget {
                   spacing: 10,
                   children: [
                     Expanded(
-                      child: MiddleEllipsisText(
-                        item.name,
-                        style: text.titleSmall,
-                      ),
+                      child: MiddleEllipsisText(item.name, style: nameStyle),
                     ),
                     if (density == .compact) trailing,
                   ],
@@ -159,7 +188,7 @@ class ItemRow extends ConsumerWidget {
                     spacing: 10,
                     children: [
                       Expanded(child: secondLine),
-                      if (look.speed != null && look.value == null)
+                      if (!removing && look.speed != null && look.value == null)
                         Text(
                           look.speed!,
                           style: small.copyWith(color: colors.muted),
@@ -173,7 +202,7 @@ class ItemRow extends ConsumerWidget {
                     overflow: .ellipsis,
                     style: small.copyWith(color: colors.muted),
                   ),
-                if (look.bar case final bar?)
+                if (look.bar case final bar? when !removing)
                   ProgressLine(
                     value: bar,
                     color: style.bar,
@@ -183,7 +212,7 @@ class ItemRow extends ConsumerWidget {
             ),
           ),
           if (density != .compact &&
-              (look.value != null || look.waitUntil != null)) ...[
+              (look.value != null || removing || look.waitUntil != null)) ...[
             const SizedBox(width: 12),
             trailing,
           ],
@@ -191,6 +220,9 @@ class ItemRow extends ConsumerWidget {
       ),
     );
   }
+
+  int _secondsLeft(DateTime now) =>
+      (removalAt!.difference(now).inMilliseconds / 1000).ceil().clamp(0, 99);
 
   // The third line of the detailed density: fields that do not repeat the
   // second one.
@@ -211,7 +243,7 @@ class ItemRow extends ConsumerWidget {
 
 /// A countdown that ticks once a second until a moment, such as the end of a
 /// file host's wait; it stops while Peercat is hidden.
-class CountdownChip extends StatefulWidget {
+class CountdownChip extends StatelessWidget {
   /// Creates the countdown.
   ///
   /// [until] the moment it counts to.
@@ -221,10 +253,47 @@ class CountdownChip extends StatefulWidget {
   final DateTime until;
 
   @override
-  State<CountdownChip> createState() => _CountdownChipState();
+  Widget build(BuildContext context) {
+    final colors = PeercatColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: colors.attnSoft,
+        borderRadius: BorderRadius.circular(Radii.timer),
+      ),
+      child: Row(
+        mainAxisSize: .min,
+        spacing: 4,
+        children: [
+          Icon(Symbols.timer_rounded, size: 14, color: colors.attnText),
+          _Countdown(
+            until: until,
+            builder: (context, now) => Text(
+              Formats.of(context).countdown(until.difference(now)),
+              style: Theme.of(context).textTheme.bodySmall!
+                  .copyWith(color: colors.attnText, fontWeight: .w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _CountdownChipState extends State<CountdownChip> {
+/// Builds its child again each second until a moment; it stops while
+/// Peercat is hidden.
+class _Countdown extends ConsumerStatefulWidget {
+  const new({required this.until, required this.builder});
+
+  final DateTime until;
+
+  final Widget Function(BuildContext context, DateTime now) builder;
+
+  @override
+  ConsumerState<_Countdown> createState() => _CountdownState();
+}
+
+class _CountdownState extends ConsumerState<_Countdown> {
   Timer? _timer;
 
   @override
@@ -234,7 +303,7 @@ class _CountdownChipState extends State<CountdownChip> {
   }
 
   @override
-  void didUpdateWidget(CountdownChip oldWidget) {
+  void didUpdateWidget(_Countdown oldWidget) {
     super.didUpdateWidget(oldWidget);
     _schedule();
   }
@@ -242,7 +311,7 @@ class _CountdownChipState extends State<CountdownChip> {
   // One wake-up per shown second, and none while hidden or after the end.
   void _schedule() {
     _timer?.cancel();
-    final left = widget.until.difference(DateTime.now());
+    final left = widget.until.difference(ref.read(clockProvider)());
     if (!TickerMode.valuesOf(context).enabled || left.isNegative) return;
     _timer = Timer(Duration(milliseconds: left.inMilliseconds % 1000 + 1), () {
       if (!mounted) return;
@@ -257,27 +326,72 @@ class _CountdownChipState extends State<CountdownChip> {
   }
 
   @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, ref.read(clockProvider)());
+}
+
+/// The ring that empties over the seconds before a removal is sent.
+class _RemovalRing extends ConsumerStatefulWidget {
+  const new({required this.at});
+
+  final DateTime at;
+
+  @override
+  ConsumerState<_RemovalRing> createState() => _RemovalRingState();
+}
+
+class _RemovalRingState extends ConsumerState<_RemovalRing>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: Motion.removalCountdown,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    final left = widget.at.difference(ref.read(clockProvider)());
+    final total = Motion.removalCountdown.inMilliseconds;
+    _controller.value = 1 - (left.inMilliseconds / total).clamp(0, 1);
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = PeercatColors.of(context);
-    final left = widget.until.difference(DateTime.now());
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: colors.attnSoft,
-        borderRadius: BorderRadius.circular(Radii.timer),
-      ),
-      child: Row(
-        mainAxisSize: .min,
-        spacing: 4,
-        children: [
-          Icon(Symbols.timer_rounded, size: 14, color: colors.attnText),
-          Text(
-            Formats.of(context).countdown(left),
-            style: Theme.of(context).textTheme.bodySmall!
-                .copyWith(color: colors.attnText, fontWeight: .w700),
-          ),
-        ],
-      ),
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final seconds =
+            (Motion.removalCountdown.inSeconds * (1 - _controller.value))
+                .ceil();
+        return Row(
+          mainAxisSize: .min,
+          spacing: 6,
+          children: [
+            SizedBox.square(
+              dimension: 22,
+              child: CircularProgressIndicator(
+                value: 1 - _controller.value,
+                strokeWidth: 3,
+                color: colors.accent,
+                backgroundColor: colors.sunk,
+              ),
+            ),
+            Text(
+              AppLocalizations.of(context).durationSeconds(seconds),
+              style: Theme.of(context).textTheme.bodySmall!
+                  .copyWith(color: colors.muted),
+            ),
+          ],
+        );
+      },
     );
   }
 }

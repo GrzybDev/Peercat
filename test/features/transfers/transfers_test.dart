@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/app.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/sessions/client_factory.dart';
 import 'package:peercat/features/sessions/session.dart';
@@ -87,7 +89,9 @@ ProviderContainer _container(FakeAsync async, Map<String, FakeClient> clients) {
     retry: (_, _) => null,
   );
   addTearDown(container.dispose);
-  container.listen(allSessionsProvider, (_, _) {});
+  container
+    ..listen(allSessionsProvider, (_, _) {})
+    ..listen(pendingRemovalsProvider, (_, _) {});
   async.flushMicrotasks();
   return container;
 }
@@ -126,6 +130,68 @@ void main() {
         ..clear()
         ..search('ZRODLA');
       expect(shown(), ['a']);
+    });
+  });
+
+  testWidgets('the seconds before a removal from the list count down while '
+      'the item stays the same', (tester) async {
+    tester.view
+      ..physicalSize = const Size(412, 892) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      factory: FakeClientFactory(_clients()),
+      overrides: [
+        clockProvider.overrideWithValue(() => tester.binding.clock.now()),
+      ],
+    );
+    container.read(routerProvider).go('/transfers');
+    await tester.pumpAndSettle();
+
+    container.read(pendingRemovalsProvider.notifier).remove([
+      const ItemId('nas', 'b'),
+    ]);
+    await tester.pump();
+    expect(find.textContaining('in 5 s'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.textContaining('in 3 s'), findsOneWidget);
+  });
+
+  test('removing from the list waits five seconds for undo, then sends one '
+      'call per server and keeps the rows until the servers confirm', () {
+    fakeAsync((async) {
+      final clients = _clients();
+      final container = _container(async, clients);
+      final removals = container.read(pendingRemovalsProvider.notifier);
+      const a = ItemId('nas', 'a');
+      const c = ItemId('seedbox', 'c');
+
+      removals.remove([a]);
+      async.elapse(const Duration(seconds: 4));
+      removals.undo([a]);
+      async.elapse(const Duration(seconds: 10));
+      expect(clients['nas']!.commands, isEmpty);
+
+      removals.remove([a, c]);
+      async.elapse(const Duration(seconds: 5));
+      final nas = clients['nas']!.commands.single as RemoveItems;
+      final seedbox = clients['seedbox']!.commands.single as RemoveItems;
+      expect(nas.ids, [a]);
+      expect(nas.deleteData, isFalse);
+      expect(seedbox.ids, [c]);
+      expect(container.read(pendingRemovalsProvider).keys, {a, c});
+
+      clients['nas']!.results.add(
+        Snapshot(
+          items: [torrent('b', name: 'Copperwing', state: .seeding)],
+          stats: const ServerStats(),
+        ),
+      );
+      async.elapse(const Duration(seconds: 5));
+      expect(container.read(pendingRemovalsProvider).keys, {c});
     });
   });
 

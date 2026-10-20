@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/layout.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/monogram.dart';
@@ -14,6 +15,7 @@ import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/filter_sheet.dart';
+import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/features/transfers/item_row.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/l10n/app_localizations.dart';
@@ -310,7 +312,9 @@ class TransferList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final listing = ref.watch(listingProvider(scope));
     final density = ref.watch(settingsProvider.select((s) => s.density));
+    final removals = ref.watch(pendingRemovalsProvider);
     final servers = ref.watch(profilesProvider.select((p) => p.length));
+    final desktop = AppLayout.of(context).isDesktop;
     final rows = listing.rows;
     if (rows.isEmpty) return _EmptyList(scope: scope, total: listing.total);
     final extent = rowExtent(density);
@@ -329,6 +333,8 @@ class TransferList extends ConsumerWidget {
               id: id,
               density: density,
               showServer: scope == null && servers > 1,
+              removalAt: removals[id],
+              desktop: desktop,
             ),
             _ => const SizedBox.shrink(),
           },
@@ -344,21 +350,105 @@ class _ListRow extends StatelessWidget {
     required this.id,
     required this.density,
     required this.showServer,
+    required this.removalAt,
+    required this.desktop,
     super.key,
   });
 
   final ItemId id;
   final Density density;
   final bool showServer;
+  final DateTime? removalAt;
+  final bool desktop;
 
   @override
   Widget build(BuildContext context) {
     final colors = PeercatColors.of(context);
-    return Column(
+    final row = Column(
       children: [
-        ItemRow(id, density: density, showServer: showServer),
+        ItemRow(
+          id,
+          density: density,
+          showServer: showServer,
+          removalAt: removalAt,
+        ),
         Divider(height: 1, thickness: 1, color: colors.line),
       ],
+    );
+    if (desktop || removalAt != null) return row;
+    return _Swipe(id: id, child: row);
+  }
+}
+
+/// Swiping right pauses or resumes; swiping left removes from the list with
+/// undo. The row springs back either way.
+class _Swipe extends ConsumerWidget {
+  const new({required this.id, required this.child});
+
+  final ItemId id;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final state = ref.watch(
+      sessionProvider(id.serverId).select((s) => s.items[id.nativeId]?.state),
+    );
+    final running = state != null && isRunning(state);
+    Widget side(
+      Color background,
+      Color foreground,
+      IconData icon,
+      String label,
+      Alignment alignment,
+    ) => ColoredBox(
+      color: background,
+      child: Align(
+        alignment: alignment,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Row(
+            mainAxisSize: .min,
+            spacing: 8,
+            children: [
+              Icon(icon, color: foreground),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge!
+                    .copyWith(color: foreground),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Dismissible(
+      key: ValueKey(('swipe', id)),
+      background: side(
+        colors.accent,
+        colors.onAccent,
+        running ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
+        running ? strings.swipePause : strings.swipeResume,
+        Alignment.centerLeft,
+      ),
+      secondaryBackground: side(
+        colors.badSoft,
+        colors.badText,
+        Symbols.playlist_remove_rounded,
+        strings.swipeRemove,
+        Alignment.centerRight,
+      ),
+      confirmDismiss: (direction) async {
+        final actions = ItemActions(ref, context);
+        if (direction == .startToEnd) {
+          unawaited(running ? actions.pause([id]) : actions.start([id]));
+        } else {
+          actions.removeFromList([id]);
+        }
+        return false;
+      },
+      child: child,
     );
   }
 }
