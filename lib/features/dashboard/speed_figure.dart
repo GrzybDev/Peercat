@@ -44,46 +44,51 @@ class SpeedFigure extends StatelessWidget {
     final size = style.fontSize ?? 20;
     final color = direction == .down ? colors.down : colors.up;
     final unit = formats.speedMeasure(rate).unit;
-    return Row(
-      mainAxisSize: .min,
-      spacing: size * 0.18,
-      children: [
-        Container(
-          width: size * 0.62,
-          height: size * 0.62,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          child: Icon(
-            direction == .down
-                ? Symbols.arrow_downward_rounded
-                : Symbols.arrow_upward_rounded,
-            size: size * 0.44,
-            color: colors.onDirection,
-            weight: 700,
+    // In a narrow card the figure shrinks rather than overflowing.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Row(
+        mainAxisSize: .min,
+        spacing: size * 0.18,
+        children: [
+          Container(
+            width: size * 0.62,
+            height: size * 0.62,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            child: Icon(
+              direction == .down
+                  ? Symbols.arrow_downward_rounded
+                  : Symbols.arrow_upward_rounded,
+              size: size * 0.44,
+              color: colors.onDirection,
+              weight: 700,
+            ),
           ),
-        ),
-        Row(
-          mainAxisSize: .min,
-          crossAxisAlignment: .baseline,
-          textBaseline: TextBaseline.alphabetic,
-          spacing: size * 0.16,
-          children: [
-            LiveNumber(
-              value: rate.toDouble(),
-              format: (value) => formats.speedMeasure(value.round()).value,
-              style: style,
-            ),
-            Text(
-              unit,
-              style: style.copyWith(
-                fontSize: size * 0.4,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0,
-                color: colors.muted,
+          Row(
+            mainAxisSize: .min,
+            crossAxisAlignment: .baseline,
+            textBaseline: TextBaseline.alphabetic,
+            spacing: size * 0.16,
+            children: [
+              LiveNumber(
+                value: rate.toDouble(),
+                format: (value) => formats.speedMeasure(value.round()).value,
+                style: style,
               ),
-            ),
-          ],
-        ),
-      ],
+              Text(
+                unit,
+                style: style.copyWith(
+                  fontSize: size * 0.4,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0,
+                  color: colors.muted,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

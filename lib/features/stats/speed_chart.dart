@@ -10,6 +10,14 @@ import 'package:peercat/core/format.dart';
 import 'package:peercat/features/sessions/speed_history.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
+/// The name of a range the chart can show, such as "10 min" or "24 h".
+///
+/// [strings] the texts of the user's language.
+/// [span] the range, in whole minutes or hours.
+String spanLabel(AppLocalizations strings, Duration span) => span.inHours > 0
+    ? strings.chartSpanHours(span.inHours)
+    : strings.chartSpanMinutes(span.inMinutes);
+
 /// The speeds of one or more servers over the recent past: download above
 /// the axis, upload below it.
 ///
@@ -232,7 +240,12 @@ class _ChartPainter extends CustomPainter {
     canvas.drawLine(Offset(0, axisY), Offset(size.width, axisY), grid);
 
     if (labels) {
-      _label(canvas, formats.speed(downMax), Offset.zero);
+      // Scale steps are round, so they read without a decimal.
+      _label(
+        canvas,
+        formats.speed(downMax).replaceFirst(RegExp(r'[,.]0(?=\s)'), ''),
+        Offset.zero,
+      );
       _label(
         canvas,
         formats.megabytes(downMax ~/ 2),

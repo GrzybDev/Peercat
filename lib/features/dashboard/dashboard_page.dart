@@ -15,9 +15,12 @@ import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/app/widgets/state_glyph.dart';
 import 'package:peercat/app/widgets/turtle_icon.dart';
 import 'package:peercat/core/format.dart';
+import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
+import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/dashboard/first_run.dart';
 import 'package:peercat/features/dashboard/server_card.dart';
 import 'package:peercat/features/dashboard/speed_figure.dart';
@@ -39,31 +42,22 @@ class DashboardPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
-    final profiles = ref.watch(profilesProvider);
-    if (profiles.isNotEmpty && !AppLayout.of(context).isDesktop) {
-      return const _PhoneDashboard();
-    }
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: Spacing.phoneMargin,
-        title: Row(
-          spacing: 10,
-          children: [
-            const CatLogo(size: 30),
-            Text(profiles.isEmpty ? strings.appTitle : strings.navDashboard),
-          ],
+    final empty = ref.watch(profilesProvider.select((p) => p.isEmpty));
+    if (empty) {
+      return Scaffold(
+        appBar: AppBar(
+          titleSpacing: Spacing.phoneMargin,
+          title: Row(
+            spacing: 10,
+            children: [const CatLogo(size: 30), Text(strings.appTitle)],
+          ),
         ),
-      ),
-      body: profiles.isEmpty
-          ? FirstRun(onTryDemo: () => addDemoServers(ref, strings))
-          : ListView.separated(
-              padding: const EdgeInsets.all(Spacing.phoneMargin),
-              itemCount: profiles.length,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(height: Spacing.cardGap),
-              itemBuilder: (context, index) => ServerCard(profiles[index]),
-            ),
-    );
+        body: FirstRun(onTryDemo: () => addDemoServers(ref, strings)),
+      );
+    }
+    return AppLayout.of(context).isDesktop
+        ? const _DesktopDashboard()
+        : const _PhoneDashboard();
   }
 }
 
@@ -492,7 +486,10 @@ class _SingleServerHeader extends ConsumerWidget {
 }
 
 class _ActiveSection extends ConsumerWidget {
-  const new();
+  const new({this.limit = 3, this.dense = false});
+
+  final int limit;
+  final bool dense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -507,7 +504,7 @@ class _ActiveSection extends ConsumerWidget {
         SectionHeader(
           strings.sectionActive,
           count: ids.length,
-          action: strings.navTransfers,
+          action: dense ? strings.allTransfers : strings.navTransfers,
           onAction: () => context.go('/transfers'),
         ),
         if (ids.isEmpty)
@@ -521,7 +518,7 @@ class _ActiveSection extends ConsumerWidget {
         else
           GroupCard(
             children: [
-              for (final id in ids.take(3))
+              for (final id in ids.take(limit))
                 _DashboardRow(id: id, showServer: servers > 1),
             ],
           ),
@@ -637,7 +634,9 @@ class _ServersSectionState extends ConsumerState<_ServersSection> {
 }
 
 class _FinishedSection extends ConsumerWidget {
-  const new();
+  const new({this.dense = false});
+
+  final bool dense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -670,9 +669,10 @@ class _FinishedSection extends ConsumerWidget {
         ),
         GroupCard(
           children: [
-            for (final item in finished.take(5))
+            for (final item in finished.take(dense ? 3 : 5))
               ListTile(
-                leading: const StateGlyph(.finished, size: 32),
+                dense: dense,
+                leading: StateGlyph(.finished, size: dense ? 24 : 32),
                 title: Text(
                   item.name,
                   maxLines: 1,
@@ -711,6 +711,443 @@ class _FinishedSection extends ConsumerWidget {
         ),
         const SizedBox(height: 6),
       ],
+    );
+  }
+}
+
+/// The dashboard as a grid of cards on a desktop, two columns when the window
+/// is compact.
+class _DesktopDashboard extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = PeercatColors.of(context);
+    final wide = AppLayout.of(context) == .wide;
+    final settings = ref.watch(settingsProvider);
+    bool shown(DashboardSection section) =>
+        !settings.hiddenSections.contains(section);
+    final profiles = ref.watch(profilesProvider);
+    Widget card(Widget child) => Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(Radii.group),
+        border: Border.all(color: colors.line),
+      ),
+      child: child,
+    );
+    return Scaffold(
+      body: Column(
+        children: [
+          const _DesktopHeader(),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                Spacing.desktopMargin,
+                0,
+                Spacing.desktopMargin,
+                Spacing.desktopMargin,
+              ),
+              child: Row(
+                crossAxisAlignment: .start,
+                spacing: Spacing.cardGap,
+                children: [
+                  Expanded(
+                    flex: wide ? 2 : 1,
+                    child: Column(
+                      crossAxisAlignment: .stretch,
+                      spacing: Spacing.cardGap,
+                      children: [
+                        const _UnreachableBanners(),
+                        if (shown(.speed)) card(const _DesktopSpeedCard()),
+                        if (shown(.active))
+                          card(
+                            _ActiveSection(limit: wide ? 4 : 3, dense: true),
+                          ),
+                        if (shown(.servers) && profiles.length > 1)
+                          Wrap(
+                            spacing: Spacing.cardGap,
+                            runSpacing: Spacing.cardGap,
+                            children: [
+                              for (final profile in profiles)
+                                SizedBox(
+                                  width: wide ? 280 : 250,
+                                  child: ServerCard(profile, compact: !wide),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: .stretch,
+                      spacing: Spacing.cardGap,
+                      children: [
+                        if (shown(.finished))
+                          card(const _FinishedSection(dense: true)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const DesktopStatusBar(),
+        ],
+      ),
+    );
+  }
+}
+
+class _DesktopHeader extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final sessions = ref.watch(allSessionsProvider);
+    final turtles = [
+      for (final (profile, session) in sessions)
+        if (session.info?.capabilities.contains(Capability.alternativeSpeed) ??
+            false)
+          (profile, session.stats.alternativeSpeed ?? false),
+    ];
+    final allTurtle = turtles.isNotEmpty && turtles.every((t) => t.$2);
+    // A compact window keeps only the search, the slow mode and adding.
+    final wide = AppLayout.of(context) == .wide;
+    Future<void> each(ClientCommand Function(SessionState s) command) async {
+      for (final (profile, session) in sessions) {
+        if (!session.isConnected) continue;
+        try {
+          await ref
+              .read(sessionProvider(profile.id).notifier)
+              .execute(command(session));
+        } on Object {
+          // A server that refuses shows it in its own state.
+        }
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Spacing.desktopMargin,
+        12,
+        Spacing.desktopMargin,
+        12,
+      ),
+      child: Row(
+        spacing: 10,
+        children: [
+          Text(strings.navDashboard, style: text.titleLarge),
+          const Spacer(),
+          if (!wide)
+            IconButton(
+              tooltip: strings.search,
+              onPressed: () => context.go('/transfers'),
+              icon: const Icon(Symbols.search_rounded),
+            )
+          else
+            SizedBox(
+              width: 300,
+              child: TextField(
+                readOnly: true,
+                onTap: () => context.go('/transfers'),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: strings.searchAll,
+                  prefixIcon: const Icon(Symbols.search_rounded, size: 18),
+                  suffixIcon: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: KeyCap('Ctrl+F'),
+                  ),
+                  suffixIconConstraints: const BoxConstraints(),
+                  fillColor: colors.surface,
+                ),
+              ),
+            ),
+          if (wide)
+            OutlinedButton.icon(
+              onPressed: () =>
+                  unawaited(each((_) => const ControlDownloads(.stop))),
+              icon: const Icon(Symbols.pause_rounded),
+              label: Text(strings.pauseAll),
+            ),
+          if (turtles.isNotEmpty)
+            OutlinedButton.icon(
+              onPressed: () => unawaited(
+                each((_) => SetAlternativeSpeed(enabled: !allTurtle)),
+              ),
+              icon: TurtleIcon(
+                size: 18,
+                color: allTurtle ? colors.accent : null,
+              ),
+              label: Row(
+                mainAxisSize: .min,
+                spacing: 8,
+                children: [
+                  if (wide) Text(strings.turtleMode),
+                  const KeyCap('F8'),
+                ],
+              ),
+            ),
+          FilledButton.icon(
+            onPressed: () => context.push('/add'),
+            icon: const Icon(Symbols.add_rounded),
+            label: Row(
+              mainAxisSize: .min,
+              spacing: 8,
+              children: [
+                Text(strings.navAdd),
+                const KeyCap('Ins', inverse: true),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DesktopSpeedCard extends ConsumerStatefulWidget {
+  const new();
+
+  @override
+  ConsumerState<_DesktopSpeedCard> createState() => _DesktopSpeedCardState();
+}
+
+class _DesktopSpeedCardState extends ConsumerState<_DesktopSpeedCard> {
+  Duration _span = const Duration(minutes: 10);
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    final totals = ref.watch(totalsProvider);
+    final sessions = ref.watch(allSessionsProvider);
+    final histories = [
+      for (final (profile, _) in sessions)
+        ref.watch(speedHistoryProvider(profile.id)),
+    ];
+    // A compact window keeps two ranges and leaves the legend out.
+    final wide = AppLayout.of(context) == .wide;
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        Row(
+          spacing: 14,
+          children: [
+            if (wide) ...[
+              Text(strings.sectionSpeed, style: text.titleMedium),
+              // Bounded, the legend wraps instead of pushing the ranges out.
+              const Expanded(child: _Legend()),
+            ] else
+              const Spacer(),
+            SegmentedButton<Duration>(
+              showSelectedIcon: false,
+              segments: [
+                for (final span in [
+                  if (wide) const Duration(minutes: 2),
+                  const Duration(minutes: 10),
+                  const Duration(hours: 1),
+                  if (wide) const Duration(hours: 24),
+                ])
+                  ButtonSegment(
+                    value: span,
+                    label: Text(spanLabel(strings, span)),
+                  ),
+              ],
+              selected: {_span},
+              onSelectionChanged: (value) =>
+                  setState(() => _span = value.single),
+            ),
+          ],
+        ),
+        Row(
+          crossAxisAlignment: .start,
+          children: [
+            Expanded(
+              child: Wrap(
+                spacing: 18,
+                crossAxisAlignment: .end,
+                children: [
+                  SpeedFigure(
+                    rate: totals.downloadRate,
+                    direction: .down,
+                    style: text.displayLarge!,
+                  ),
+                  SpeedFigure(
+                    rate: totals.uploadRate,
+                    direction: .up,
+                    style: text.displayMedium!.copyWith(fontSize: 34),
+                  ),
+                ],
+              ),
+            ),
+            if (wide)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Table(
+                  defaultColumnWidth: const IntrinsicColumnWidth(),
+                  children: [
+                    for (final (profile, session) in sessions)
+                      _speedRow(context, profile, session.stats),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 150,
+          child: SpeedChart(histories: histories, span: _span, scrub: true),
+        ),
+      ],
+    );
+  }
+}
+
+TableRow _speedRow(
+  BuildContext context,
+  ServerProfile profile,
+  ServerStats stats,
+) {
+  final colors = PeercatColors.of(context);
+  final formats = Formats.of(context);
+  final style = Theme.of(context).textTheme.bodySmall!;
+  final muted = style.copyWith(color: colors.ink2);
+  // JDownloader does not upload, so its column stays empty.
+  final up = stats.uploadRate == 0 && stats.downloadsState != null
+      ? '—'
+      : '↑${formats.megabytes(stats.uploadRate)}';
+  return TableRow(
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(right: 6, bottom: 4),
+        child: Monogram(profile),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(right: 12),
+        child: Text(profile.name, style: style),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(right: 10),
+        child: Text('↓${formats.megabytes(stats.downloadRate)}', style: muted),
+      ),
+      Text(up, style: muted),
+    ],
+  );
+}
+
+/// The line at the bottom of a desktop window with the servers' state, the
+/// total speeds with their limits and when the data refreshed.
+class DesktopStatusBar extends ConsumerWidget {
+  /// Creates the bar.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final formats = Formats.of(context);
+    final style = Theme.of(context).textTheme.bodySmall!
+        .copyWith(color: colors.ink2);
+    final totals = ref.watch(totalsProvider);
+    final sessions = ref.watch(allSessionsProvider);
+    final limited = sessions
+        .where((s) => s.$2.stats.downloadLimit != null)
+        .isNotEmpty;
+    final turtles = [
+      for (final (profile, session) in sessions)
+        if (session.stats.alternativeSpeed ?? false) profile.name,
+    ];
+    final updated = sessions
+        .map((s) => s.$2.updatedAt)
+        .nonNulls
+        .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    final now = ref.read(clockProvider)();
+    final all = totals.connected == totals.servers;
+    Widget part(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: child,
+    );
+    return Container(
+      height: 30,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.line)),
+      ),
+      // A narrow window scrolls the facts out of view instead of breaking
+      // the line.
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: .horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              child: Row(
+                children: [
+                  part(
+                    Row(
+                      spacing: 6,
+                      children: [
+                        Icon(
+                          all
+                              ? Symbols.check_circle_rounded
+                              : Symbols.cloud_off_rounded,
+                          size: 15,
+                          fill: 1,
+                          color: all ? colors.good : colors.bad,
+                        ),
+                        Text(
+                          strings.serversConnected(
+                            totals.connected,
+                            totals.servers,
+                          ),
+                          style: style,
+                        ),
+                      ],
+                    ),
+                  ),
+                  part(
+                    Text(
+                      '↓ ${formats.speed(totals.downloadRate)}'
+                      '${limited ? '' : ' (${strings.noLimit})'}',
+                      style: style,
+                    ),
+                  ),
+                  part(
+                    Text('↑ ${formats.speed(totals.uploadRate)}', style: style),
+                  ),
+                  if (turtles.isNotEmpty)
+                    part(
+                      Row(
+                        spacing: 6,
+                        children: [
+                          TurtleIcon(size: 15, color: colors.ink2),
+                          Text(
+                            '${strings.turtleMode}: ${turtles.join(', ')}',
+                            style: style,
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (updated != null)
+            part(
+              Text(
+                strings.refreshedAgo(formats.ago(updated, now)),
+                style: style,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -489,6 +489,24 @@
       }
     }
   },
+  "chartSpanMinutes": "{minutes} min",
+  "@chartSpanMinutes": {
+    "description": "A range of the speed chart, on a narrow button.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "chartSpanHours": "{hours} h",
+  "@chartSpanHours": {
+    "description": "A range of the speed chart, on a narrow button.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "sectionAttention": "Needs attention",
   "sectionActive": "Active",
   "sectionServers": "Servers",
@@ -619,7 +637,6 @@
   "customizeDashboard": "Customise the dashboard",
   "search": "Search",
   "pauseAll": "Pause everything",
-  "resumeAll": "Resume everything",
   "serverUnreachable": "{name} does not answer",
   "@serverUnreachable": {
     "placeholders": {
@@ -660,24 +677,8 @@
     }
   },
   "noLimit": "no limit",
-  "limitValue": "limit {value}",
-  "@limitValue": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  },
   "dropHint": "Drop a .torrent, .dlc or .nzb file or a link; paste",
   "nothingActive": "Nothing moves right now",
-  "dataFrom": "data from {ago}",
-  "@dataFrom": {
-    "placeholders": {
-      "ago": {
-        "type": "String"
-      }
-    }
-  },
   "itemCount": "{count, plural, =1{1 item} other{{count} items}}",
   "@itemCount": {
     "placeholders": {
