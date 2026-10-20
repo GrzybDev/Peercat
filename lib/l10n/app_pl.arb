@@ -563,5 +563,10 @@
   "dropTitle": "Upuść, aby dodać",
   "dropSubtitle": "Pliki .torrent, kontenery linków i listy linków .txt",
   "dropToReview": "od razu do kroku „Sprawdź”",
-  "dropNote": "Upuszczenie poza kafelkami otwiera wybór serwera. Kilka plików naraz: każdy rodzaj dostaje swój krok „Sprawdź”; linki i tekst działają tak samo po wklejeniu."
+  "dropNote": "Upuszczenie poza kafelkami otwiera wybór serwera. Kilka plików naraz: każdy rodzaj dostaje swój krok „Sprawdź”; linki i tekst działają tak samo po wklejeniu.",
+  "allServers": "Wszystkie serwery",
+  "byServer": "Według serwerów",
+  "peak": "szczyt",
+  "directionDownload": "Pobieranie",
+  "directionUpload": "Wysyłanie"
 }

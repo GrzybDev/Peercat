@@ -12,6 +12,7 @@ import 'package:peercat/features/attention/captcha_page.dart';
 import 'package:peercat/features/dashboard/dashboard_page.dart';
 import 'package:peercat/features/servers/server_wizard.dart';
 import 'package:peercat/features/servers/servers_page.dart';
+import 'package:peercat/features/stats/stats_page.dart';
 import 'package:peercat/features/transfers/transfers_page.dart';
 
 /// Creates the app's routes.
@@ -61,6 +62,7 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
             ),
           ),
         ),
+        _top('/stats', (_) => const StatsPage()),
         _top(
           '/servers',
           (_) => const ServersPage(),
