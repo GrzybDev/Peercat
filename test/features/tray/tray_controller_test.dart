@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nativeapi/nativeapi.dart' show Rectangle;
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/capability.dart';
@@ -44,6 +45,7 @@ class _Settings extends SettingsNotifier {
 
 class _FakeTray extends Fake implements TrayService {
   List<TrayEntry> Function()? entries;
+  VoidCallback? click;
   final tooltips = <String>[];
   final icons = <Uint8List>[];
 
@@ -56,6 +58,7 @@ class _FakeTray extends Fake implements TrayService {
     required VoidCallback onDoubleClick,
   }) {
     this.entries = entries;
+    click = onClick;
     icons.add(icon);
     tooltips.add(tooltip);
   }
@@ -73,16 +76,51 @@ class _FakeTray extends Fake implements TrayService {
 
   @override
   void setVisible({required bool visible}) => this.visible = visible;
+
+  @override
+  ({Rectangle icon, Rectangle workArea})? place() => (
+    icon: const Rectangle(x: 1700, y: 1040, width: 24, height: 32),
+    workArea: const Rectangle(x: 0, y: 0, width: 1920, height: 1032),
+  );
 }
 
 class _FakeWindow extends Fake implements WindowService {
   int shown = 0;
+  final calls = <String>[];
 
   @override
   final ValueNotifier<bool> visible = ValueNotifier(true);
 
   @override
-  Future<void> show() async => shown++;
+  final ValueNotifier<WindowMode> mode = ValueNotifier(.full);
+
+  @override
+  bool justHidCompact = false;
+
+  @override
+  Future<void> showCompact({
+    required Rectangle anchor,
+    required Rectangle workArea,
+  }) async {
+    calls.add('compact');
+    mode.value = .compact;
+    visible.value = true;
+  }
+
+  @override
+  void hideToTray() {
+    calls.add('hide');
+    mode.value = .full;
+    visible.value = false;
+  }
+
+  @override
+  Future<void> show() async {
+    shown++;
+    calls.add('full');
+    mode.value = .full;
+    visible.value = true;
+  }
 }
 
 const Set<Capability> _transmission = {
@@ -330,5 +368,29 @@ void main() {
 
     window.visible.value = false;
     expect(tray.visible, isTrue, reason: 'the icon stands in for the window');
+  });
+
+  test('a click opens the compact window from the tray, closes it, and '
+      'brings an open full window to the front', () async {
+    await start([_profile('nas', 'NAS')]);
+    window.visible.value = false;
+
+    tray.click!();
+    tray.click!();
+    await pumpEventQueue();
+    window.justHidCompact = true;
+    tray.click!();
+    await pumpEventQueue();
+    window.justHidCompact = false;
+    await window.show();
+    tray.click!();
+    await pumpEventQueue();
+
+    expect(window.calls, [
+      'compact',
+      'hide',
+      'full',
+      'full',
+    ], reason: 'the click that took the focus from it closes it only once');
   });
 }

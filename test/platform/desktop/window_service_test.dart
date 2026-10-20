@@ -4,6 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 import 'package:peercat/platform/desktop/window_service.dart';
 
+const _fullBounds = Rectangle(x: 100, y: 80, width: 1280, height: 720);
+// A 1920 x 1080 screen with the taskbar at the bottom.
+const _workArea = Rectangle(x: 0, y: 0, width: 1920, height: 1032);
+const _trayIcon = Rectangle(x: 1700, y: 1040, width: 24, height: 32);
+
 void main() {
   test('shows the window only once its first frame is rasterised', () async {
     final window = _FakeWindow();
@@ -29,18 +34,106 @@ void main() {
 
     expect(window.calls, ['visible in taskbar', 'show', 'focus']);
   });
+
+  test('places the compact window above the tray icon, inside the screen', () {
+    expect(
+      WindowService.compactBounds(anchor: _trayIcon, workArea: _workArea),
+      const Rectangle(x: 1522, y: 420, width: 380, height: 600),
+      reason: 'centred on the icon would reach past the right edge',
+    );
+    expect(
+      WindowService.compactBounds(
+        anchor: const Rectangle(x: 900, y: 0, width: 24, height: 32),
+        workArea: const Rectangle(x: 0, y: 48, width: 1920, height: 1032),
+      ),
+      const Rectangle(x: 722, y: 60, width: 380, height: 600),
+      reason: 'a taskbar at the top opens it below',
+    );
+  });
+
+  test('the compact window hides when the user turns elsewhere and gives '
+      'the window back its full size', () async {
+    final window = _FakeWindow();
+    final service = WindowService(
+      window,
+      firstFrameRasterized: Future.value(),
+      shown: false,
+    )..start();
+    final modes = <WindowMode>[];
+    service.mode.addListener(() => modes.add(service.mode.value));
+
+    await service.showCompact(anchor: _trayIcon, workArea: _workArea);
+
+    expect(window.bounds.width, 380);
+    expect(window.onTop, isTrue);
+    expect(window.inTaskbar, isFalse);
+    expect(service.visible.value, isTrue);
+
+    window.emit(const WindowBlurredEvent(windowId: 1));
+
+    expect(service.visible.value, isFalse);
+    expect(window.bounds, _fullBounds);
+    expect(window.onTop, isFalse);
+    expect(service.justHidCompact, isTrue);
+    expect(modes, [WindowMode.compact, WindowMode.full]);
+
+    await service.showCompact(anchor: _trayIcon, workArea: _workArea);
+    await service.show();
+
+    expect(window.bounds, _fullBounds, reason: 'the full window again');
+    expect(window.inTaskbar, isTrue);
+    expect(service.mode.value, WindowMode.full);
+  });
 }
 
 class _FakeWindow extends Fake implements Window {
   final calls = <String>[];
+  final _listeners = <FutureOr<void> Function(WindowEvent)>[];
+  Rectangle _bounds = _fullBounds;
+  bool onTop = false;
+  bool inTaskbar = true;
+
+  void emit(WindowEvent event) {
+    for (final listener in _listeners) {
+      unawaited(Future.sync(() => listener(event)));
+    }
+  }
+
+  @override
+  ListenerId addListener(FutureOr<void> Function(WindowEvent) callback) {
+    _listeners.add(callback);
+    return _listeners.length;
+  }
+
+  @override
+  set titleBarStyle(TitleBarStyle value) {}
+
+  @override
+  bool get isMaximized => false;
+
+  @override
+  Rectangle get bounds => _bounds;
+
+  @override
+  set bounds(Rectangle value) => _bounds = value;
+
+  @override
+  set contentBounds(Rectangle value) => _bounds = value;
+
+  @override
+  set isAlwaysOnTop(bool value) => onTop = value;
 
   @override
   set isVisibleInTaskbar(bool value) {
+    inTaskbar = value;
     if (value) calls.add('visible in taskbar');
   }
 
   @override
   void show() => calls.add('show');
+
+  @override
+  void hide() => calls.add('hide');
 
   @override
   void focus() => calls.add('focus');

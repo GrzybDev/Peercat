@@ -74,6 +74,24 @@ class TrayService {
     _icon?.setTooltip(tooltip);
   }
 
+  /// Where the icon is and the free part of its screen, in logical pixels,
+  /// or null when the tray does not tell.
+  ({Rectangle icon, Rectangle workArea})? place() {
+    final icon = _icon?.getBounds();
+    if (icon == null || icon.width <= 0) return null;
+    final centre = (x: icon.x + icon.width / 2, y: icon.y + icon.height / 2);
+    for (final display in DisplayManager.instance.getAll()) {
+      final (position, size) = (display.position, display.size);
+      if (centre.x >= position.x &&
+          centre.x < position.x + size.width &&
+          centre.y >= position.y &&
+          centre.y < position.y + size.height) {
+        return (icon: icon, workArea: display.workArea);
+      }
+    }
+    return null;
+  }
+
   /// Shows or hides the icon, which keeps its menu and tooltip.
   ///
   /// [visible] whether the icon is in the tray.

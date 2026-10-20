@@ -115,7 +115,7 @@ class _PhoneDashboardState extends ConsumerState<_PhoneDashboard> {
                     : const Align(
                         key: ValueKey('state'),
                         alignment: AlignmentDirectional.centerStart,
-                        child: _ConnectedPill(),
+                        child: ConnectedPill(),
                       ),
               ),
             ),
@@ -176,8 +176,9 @@ class _PhoneDashboardState extends ConsumerState<_PhoneDashboard> {
 }
 
 /// "3 of 3 connected" with a green check, or a cloud when one is missing.
-class _ConnectedPill extends ConsumerWidget {
-  const new();
+class ConnectedPill extends ConsumerWidget {
+  /// Creates the pill.
+  const new({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

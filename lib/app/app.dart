@@ -93,7 +93,12 @@ class PeercatApp extends ConsumerWidget {
           ),
           child: Column(
             children: [
-              WindowTitleBar(window: desktop.window),
+              ValueListenableBuilder(
+                valueListenable: desktop.window.mode,
+                builder: (context, mode, bar) =>
+                    mode == .compact ? const SizedBox.shrink() : bar!,
+                child: WindowTitleBar(window: desktop.window),
+              ),
               Expanded(
                 child: DesktopBridge(desktop: desktop, child: child),
               ),

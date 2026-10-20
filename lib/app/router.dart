@@ -15,6 +15,7 @@ import 'package:peercat/features/servers/servers_page.dart';
 import 'package:peercat/features/settings/settings_page.dart';
 import 'package:peercat/features/stats/stats_page.dart';
 import 'package:peercat/features/transfers/transfers_page.dart';
+import 'package:peercat/features/tray/compact_page.dart';
 
 /// Creates the app's routes.
 ///
@@ -31,6 +32,7 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
       routes: [
         _top('/', (_) => const DashboardPage()),
         _top('/transfers', (_) => const TransfersPage()),
+        _top('/tray', (_) => const CompactTrayPage()),
         GoRoute(
           path: '/add',
           // A task of its own: it rises over the screen it was opened from.
@@ -108,7 +110,7 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
 );
 
 // Pages that cover the bottom bar on a phone, as a task of their own.
-const _fullScreen = ['/servers/', '/add', '/captcha/'];
+const _fullScreen = ['/servers/', '/add', '/captcha/', '/tray'];
 
 /// A top destination; switching between them fades through.
 GoRoute _top(

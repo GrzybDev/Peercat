@@ -44,6 +44,7 @@ class TrayController {
   /// [_darkTaskbar] whether the taskbar is dark.
   /// [_quit] ends the app.
   /// [draw] draws the icon; the cat with its badge by default.
+  /// [_compact] whether a click opens the compact window.
   new(
     this._container, {
     required this._tray,
@@ -51,6 +52,7 @@ class TrayController {
     required this._darkTaskbar,
     required this._quit,
     TrayIconDrawer? draw,
+    this._compact = true,
   }) : _draw = draw ?? _drawIcon;
 
   final ProviderContainer _container;
@@ -59,6 +61,7 @@ class TrayController {
   final ValueListenable<bool> _darkTaskbar;
   final VoidCallback _quit;
   final TrayIconDrawer _draw;
+  final bool _compact;
 
   static const _limits = [1, 2, 5, 10, 20, 50];
   static const _megabyte = 1000000;
@@ -78,7 +81,7 @@ class TrayController {
       icon: await _draw(attention: attention, dark: dark),
       tooltip: tooltip(),
       entries: menu,
-      onClick: _window.show,
+      onClick: _click,
       onDoubleClick: _window.show,
     );
     _container
@@ -95,6 +98,21 @@ class TrayController {
       );
     _darkTaskbar.addListener(_changed);
     _window.visible.addListener(_showIcon);
+  }
+
+  // Linux trays tell no place for the compact window to open at.
+  void _click() {
+    final place = _compact ? _tray.place() : null;
+    if (place == null ||
+        (_window.visible.value && _window.mode.value == .full)) {
+      unawaited(_window.show());
+    } else if (_window.visible.value) {
+      _window.hideToTray();
+    } else if (!_window.justHidCompact) {
+      unawaited(
+        _window.showCompact(anchor: place.icon, workArea: place.workArea),
+      );
+    }
   }
 
   void _showIcon() => _tray.setVisible(

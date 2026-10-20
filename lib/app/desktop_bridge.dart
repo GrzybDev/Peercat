@@ -14,8 +14,9 @@ import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
 
 /// Ties the app to its desktop window: closing goes the way the settings
-/// say, asking on the first close (F13.8), and the taskbar button shows how
-/// far the downloads are and how much needs attention.
+/// say, asking on the first close, the compact tray window shows its own
+/// page, and the taskbar button shows how far the downloads are and how much
+/// needs attention.
 class DesktopBridge extends ConsumerStatefulWidget {
   /// Creates the bridge.
   ///
@@ -35,11 +36,14 @@ class DesktopBridge extends ConsumerStatefulWidget {
 
 class _DesktopBridgeState extends ConsumerState<DesktopBridge> {
   int? _shownProgress;
+  String? _beforeCompact;
 
   @override
   void initState() {
     super.initState();
-    widget.desktop.window.onCloseRequested = _close;
+    widget.desktop.window
+      ..onCloseRequested = _close
+      ..mode.addListener(_modeChanged);
     ref
       ..listenManual(
         allSessionsProvider,
@@ -55,8 +59,23 @@ class _DesktopBridgeState extends ConsumerState<DesktopBridge> {
 
   @override
   void dispose() {
-    widget.desktop.window.onCloseRequested = null;
+    widget.desktop.window
+      ..onCloseRequested = null
+      ..mode.removeListener(_modeChanged);
     super.dispose();
+  }
+
+  // The compact window is a page of its own; the full window comes back to
+  // where it was.
+  void _modeChanged() {
+    final router = ref.read(routerProvider);
+    final location = router.routerDelegate.currentConfiguration.uri;
+    if (widget.desktop.window.mode.value == .compact) {
+      if (location.path != '/tray') _beforeCompact = location.toString();
+      router.go('/tray');
+    } else if (location.path == '/tray') {
+      router.go(_beforeCompact ?? '/');
+    }
   }
 
   void _close() => switch (ref.read(settingsProvider).closeAction) {

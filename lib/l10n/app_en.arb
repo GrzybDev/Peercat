@@ -749,6 +749,7 @@
     }
   },
   "turtleMode": "Slow mode",
+  "turtleModeShort": "Slow mode",
   "turtleOn": "on",
   "turtleOff": "off",
   "pasteLinks": "Paste",

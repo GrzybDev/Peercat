@@ -257,6 +257,7 @@
   "free": "Wolne",
   "freeSpace": "{size} wolne",
   "turtleMode": "Tryb ograniczony",
+  "turtleModeShort": "Tryb ogr.",
   "turtleOn": "wł.",
   "turtleOff": "wył.",
   "pasteLinks": "Wklej",

@@ -73,6 +73,8 @@ class DesktopController {
       window: _desktop.window,
       darkTaskbar: _desktop.system.darkTaskbar,
       quit: _desktop.quit,
+      // Linux trays tell nothing of where their icons are (L5).
+      compact: Platform.isWindows,
     ).start();
   }
 
