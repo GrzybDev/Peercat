@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -242,40 +243,93 @@ class _TransfersFrame extends ConsumerWidget {
   }
 }
 
-/// The table with the filters beside it.
-class _TableMode extends StatelessWidget {
+/// The table with the filters beside it and the details beside or below
+/// it; F11 and F12 show and hide the two.
+class _TableMode extends ConsumerStatefulWidget {
   const new({required this.scope, required this.header});
 
   final String? scope;
   final List<Widget> header;
 
   @override
+  ConsumerState<_TableMode> createState() => _TableModeState();
+}
+
+class _TableModeState extends ConsumerState<_TableMode> {
+  var _details = true;
+
+  @override
   Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
-    return Row(
-      crossAxisAlignment: .stretch,
-      children: [
-        Material(
-          color: colors.surface,
-          child: const SizedBox(width: 232, child: FilterSidebar()),
-        ),
-        VerticalDivider(width: 1, thickness: 1, color: colors.line),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: .stretch,
-            children: [
-              for (final part in header)
-                if (part is! QuickFilters) part,
-              const Padding(
-                padding: EdgeInsets.fromLTRB(10, 0, 12, 6),
-                child: Row(spacing: 2, children: [Spacer(), ColumnsButton()]),
-              ),
-              Divider(height: 1, thickness: 1, color: colors.line),
-              Expanded(child: TransferTable(scope: scope)),
-            ],
+    final focused = ref.watch(focusedItemProvider);
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.f12): () =>
+            setState(() => _details = !_details),
+      },
+      child: Row(
+        crossAxisAlignment: .stretch,
+        children: [
+          Material(
+            color: colors.surface,
+            child: const SizedBox(width: 232, child: FilterSidebar()),
           ),
-        ),
-      ],
+          VerticalDivider(width: 1, thickness: 1, color: colors.line),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: .stretch,
+              children: [
+                for (final part in widget.header)
+                  if (part is! QuickFilters) part,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 0, 12, 6),
+                  child: Row(
+                    spacing: 2,
+                    children: [
+                      const Spacer(),
+                      IconButton(
+                        tooltip: '${strings.detailsPanel} (F12)',
+                        isSelected: _details,
+                        onPressed: () => setState(() => _details = !_details),
+                        icon: const Icon(Symbols.bottom_panel_open_rounded),
+                      ),
+                      const SizedBox(width: 6),
+                      const ColumnsButton(),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, thickness: 1, color: colors.line),
+                Expanded(child: TransferTable(scope: widget.scope)),
+                MotionSize(
+                  duration: Motion.toggle * 2,
+                  alignment: Alignment.topCenter,
+                  child: _details && focused != null
+                      ? Column(
+                          children: [
+                            Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: colors.line,
+                            ),
+                            SizedBox(
+                              height: 320,
+                              child: DetailsPage(
+                                key: ValueKey(focused),
+                                id: focused,
+                                embedded: true,
+                                dense: true,
+                              ),
+                            ),
+                          ],
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -700,6 +700,7 @@
   "columnFolder": "Folder",
   "columnTracker": "Tracker lub hosting",
   "columns": "Kolumny",
+  "detailsPanel": "Panel informacji",
   "filterAll": "Wszystkie",
   "noMatches": "Nic nie pasuje do filtrów",
   "viewList": "Lista",

@@ -1596,6 +1596,7 @@
   "columnFolder": "Folder",
   "columnTracker": "Tracker or host",
   "columns": "Columns",
+  "detailsPanel": "Details panel",
   "filterAll": "All",
   "noMatches": "Nothing matches the filters",
   "viewList": "List",

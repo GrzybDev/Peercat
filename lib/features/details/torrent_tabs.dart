@@ -28,13 +28,24 @@ class TorrentOverview extends ConsumerWidget {
   ///
   /// [item] the torrent.
   /// [details] its details, once fetched.
-  const new({required this.item, required this.details, super.key});
+  /// [dense] whether the facts stand side by side where there is room, under
+  /// a thin bar, as in the panel under the desktop table.
+  const new({
+    required this.item,
+    required this.details,
+    this.dense = false,
+    super.key,
+  });
 
   /// The torrent.
   final DownloadItem item;
 
   /// Its details, once fetched.
   final ItemDetails? details;
+
+  /// Whether the facts stand side by side where there is room, under a thin
+  /// bar.
+  final bool dense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -60,154 +71,10 @@ class TorrentOverview extends ConsumerWidget {
       relativeDates: ref.watch(settingsProvider.select((s) => s.relativeDates)),
     );
     final options = details?.options;
-    return ListView(
-      padding: detailsTabPadding,
-      children: [
-        ProgressHero(
-          fraction: item.progress ?? 0,
-          percentText: formats.percent,
-          detail: size == 0 ? '' : formats.bytesOf(done, size),
-          trailingLabel: item.eta == null ? null : strings.factLeft,
-          trailing: item.eta == null
-              ? null
-              : Text(formats.duration(item.eta!), style: text.titleMedium),
-        ),
-        const SizedBox(height: 10),
-        ProgressLine(
-          value: item.progress ?? 0,
-          color: look.styleOf(colors).bar,
-          track: colors.sunk,
-          striped: item.state == .verifying,
-          height: 10,
-        ),
-        if (details != null && details.availableBytes >= 0 && size > 0) ...[
-          const SizedBox(height: 4),
-          ProgressLine(
-            value: ((done + details.availableBytes) / size).clamp(0, 1),
-            color: colors.good,
-          ),
-        ],
-        const SizedBox(height: 14),
-        GroupCard(
-          children: [
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: .stretch,
-                children: [
-                  for (final (index, (label, value, color)) in [
-                    (strings.factDownloadSpeed, item.downloadRate, colors.down),
-                    (strings.factUploadSpeed, item.uploadRate, colors.up),
-                  ].indexed) ...[
-                    if (index > 0)
-                      VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        color: colors.line,
-                      ),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: .start,
-                          spacing: 2,
-                          children: [
-                            Text(
-                              label,
-                              style: text.bodySmall!.copyWith(
-                                color: colors.muted,
-                              ),
-                            ),
-                            LiveNumber(
-                              value: value.toDouble(),
-                              format: (v) => formats.speed(v.round()),
-                              style: text.titleMedium!.copyWith(color: color),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                  VerticalDivider(width: 1, thickness: 1, color: colors.line),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: .start,
-                        spacing: 2,
-                        children: [
-                          Text(
-                            strings.factSeeders,
-                            style: text.bodySmall!.copyWith(
-                              color: colors.muted,
-                            ),
-                          ),
-                          Text.rich(
-                            TextSpan(
-                              text: '${extras.peersSendingToUs}',
-                              children: [
-                                if (details?.swarmSeeders case final swarm?)
-                                  TextSpan(
-                                    text: ' ${strings.ofTotal('$swarm')}',
-                                    style: text.bodySmall!.copyWith(
-                                      color: colors.muted,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            style: text.titleMedium,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Row(
-          mainAxisAlignment: .spaceAround,
-          children: [
-            CircleAction(
-              icon: running
-                  ? Symbols.pause_rounded
-                  : Symbols.play_arrow_rounded,
-              label: running ? strings.actionPause : strings.actionResume,
-              onTap: () => unawaited(
-                running
-                    ? ItemActions(ref, context).pause([item.id])
-                    : ItemActions(ref, context).start([item.id]),
-              ),
-            ),
-            CircleAction(
-              icon: Symbols.campaign_rounded,
-              label: strings.announce,
-              onTap: () => unawaited(
-                ItemActions(ref, context).run([item.id], ReannounceItems.new),
-              ),
-            ),
-            CircleAction(
-              icon: Symbols.fact_check_rounded,
-              label: strings.verify,
-              onTap: () => unawaited(
-                ItemActions(ref, context).run([item.id], VerifyItems.new),
-              ),
-            ),
-            CircleAction(
-              icon: Symbols.drive_file_move_rounded,
-              label: strings.move,
-              onTap: () => unawaited(actions.move(item)),
-            ),
-            CircleAction(
-              icon: Symbols.more_horiz_rounded,
-              label: strings.actionMore,
-              onTap: () => actions.more(item, details),
-            ),
-          ],
-        ),
-        Overline(strings.sectionTransfer),
-        FactGrid([
+    final sections = [
+      (
+        strings.sectionTransfer,
+        [
           Fact(label: strings.factState, value: look.label),
           Fact(
             label: strings.factLeft,
@@ -280,9 +147,11 @@ class TorrentOverview extends ConsumerWidget {
                   : strings.noLimit,
             ),
           ],
-        ]),
-        Overline(strings.sectionTorrent),
-        FactGrid([
+        ],
+      ),
+      (
+        strings.sectionTorrent,
+        [
           Fact(
             label: strings.factHash,
             value: extras.infoHash,
@@ -362,7 +231,206 @@ class TorrentOverview extends ConsumerWidget {
                     ],
                   ),
           ),
-        ]),
+        ],
+      ),
+    ];
+    return ListView(
+      padding: detailsTabPadding,
+      children: [
+        if (dense)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: ProgressLine(
+                    value: item.progress ?? 0,
+                    color: look.styleOf(colors).bar,
+                    track: colors.sunk,
+                    striped: item.state == .verifying,
+                    height: 8,
+                  ),
+                ),
+                Text(
+                  [
+                    formats.percent(item.progress ?? 0),
+                    if (size > 0) formats.bytesOf(done, size),
+                    if (item.eta case final eta?) formats.duration(eta),
+                  ].join(' · '),
+                  style: text.bodySmall!.copyWith(color: colors.ink2),
+                ),
+              ],
+            ),
+          )
+        else ...[
+          ProgressHero(
+            fraction: item.progress ?? 0,
+            percentText: formats.percent,
+            detail: size == 0 ? '' : formats.bytesOf(done, size),
+            trailingLabel: item.eta == null ? null : strings.factLeft,
+            trailing: item.eta == null
+                ? null
+                : Text(formats.duration(item.eta!), style: text.titleMedium),
+          ),
+          const SizedBox(height: 10),
+          ProgressLine(
+            value: item.progress ?? 0,
+            color: look.styleOf(colors).bar,
+            track: colors.sunk,
+            striped: item.state == .verifying,
+            height: 10,
+          ),
+          if (details != null && details.availableBytes >= 0 && size > 0) ...[
+            const SizedBox(height: 4),
+            ProgressLine(
+              value: ((done + details.availableBytes) / size).clamp(0, 1),
+              color: colors.good,
+            ),
+          ],
+          const SizedBox(height: 14),
+          GroupCard(
+            children: [
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: .stretch,
+                  children: [
+                    for (final (index, (label, value, color)) in [
+                      (
+                        strings.factDownloadSpeed,
+                        item.downloadRate,
+                        colors.down,
+                      ),
+                      (strings.factUploadSpeed, item.uploadRate, colors.up),
+                    ].indexed) ...[
+                      if (index > 0)
+                        VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: colors.line,
+                        ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: .start,
+                            spacing: 2,
+                            children: [
+                              Text(
+                                label,
+                                style: text.bodySmall!.copyWith(
+                                  color: colors.muted,
+                                ),
+                              ),
+                              LiveNumber(
+                                value: value.toDouble(),
+                                format: (v) => formats.speed(v.round()),
+                                style: text.titleMedium!.copyWith(color: color),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    VerticalDivider(width: 1, thickness: 1, color: colors.line),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: .start,
+                          spacing: 2,
+                          children: [
+                            Text(
+                              strings.factSeeders,
+                              style: text.bodySmall!.copyWith(
+                                color: colors.muted,
+                              ),
+                            ),
+                            Text.rich(
+                              TextSpan(
+                                text: '${extras.peersSendingToUs}',
+                                children: [
+                                  if (details?.swarmSeeders case final swarm?)
+                                    TextSpan(
+                                      text: ' ${strings.ofTotal('$swarm')}',
+                                      style: text.bodySmall!.copyWith(
+                                        color: colors.muted,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              style: text.titleMedium,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: .spaceAround,
+            children: [
+              CircleAction(
+                icon: running
+                    ? Symbols.pause_rounded
+                    : Symbols.play_arrow_rounded,
+                label: running ? strings.actionPause : strings.actionResume,
+                onTap: () => unawaited(
+                  running
+                      ? ItemActions(ref, context).pause([item.id])
+                      : ItemActions(ref, context).start([item.id]),
+                ),
+              ),
+              CircleAction(
+                icon: Symbols.campaign_rounded,
+                label: strings.announce,
+                onTap: () => unawaited(
+                  ItemActions(ref, context).run([item.id], ReannounceItems.new),
+                ),
+              ),
+              CircleAction(
+                icon: Symbols.fact_check_rounded,
+                label: strings.verify,
+                onTap: () => unawaited(
+                  ItemActions(ref, context).run([item.id], VerifyItems.new),
+                ),
+              ),
+              CircleAction(
+                icon: Symbols.drive_file_move_rounded,
+                label: strings.move,
+                onTap: () => unawaited(actions.move(item)),
+              ),
+              CircleAction(
+                icon: Symbols.more_horiz_rounded,
+                label: strings.actionMore,
+                onTap: () => actions.more(item, details),
+              ),
+            ],
+          ),
+        ],
+        if (dense)
+          Row(
+            crossAxisAlignment: .start,
+            spacing: 16,
+            children: [
+              for (final (title, facts) in sections)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: .stretch,
+                    children: [Overline(title), FactGrid(facts)],
+                  ),
+                ),
+            ],
+          )
+        else
+          for (final (title, facts) in sections) ...[
+            Overline(title),
+            FactGrid(facts),
+          ],
         Overline(strings.sectionMessages),
         if (item.errorText case final error?)
           _Message(

@@ -59,13 +59,23 @@ class DetailsPage extends ConsumerStatefulWidget {
   ///
   /// [id] the item.
   /// [embedded] whether they sit in a desktop panel rather than on a page.
-  const new({required this.id, this.embedded = false, super.key});
+  /// [dense] whether the overview's facts stand side by side, for a wide
+  /// and low panel.
+  const new({
+    required this.id,
+    this.embedded = false,
+    this.dense = false,
+    super.key,
+  });
 
   /// The item.
   final ItemId id;
 
   /// Whether they sit in a desktop panel rather than on a page.
   final bool embedded;
+
+  /// Whether the overview's facts stand side by side.
+  final bool dense;
 
   @override
   ConsumerState<DetailsPage> createState() => _DetailsPageState();
@@ -133,6 +143,7 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
           .overview when torrent => TorrentOverview(
             item: item,
             details: details,
+            dense: widget.dense,
           ),
           .overview => PackageOverview(item: item, details: details),
           .files => TorrentFiles(item: item, details: details),
