@@ -207,6 +207,104 @@
   "cancel": "Cancel",
   "back": "Back",
   "more": "More",
+  "probeDns": "DNS",
+  "probeConnection": "Connection",
+  "probeTls": "TLS",
+  "probeLogin": "Login",
+  "probeVersion": "Version",
+  "probeDnsDone": "{host} → {address} · {ms} ms",
+  "@probeDnsDone": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "address": {
+        "type": "String"
+      },
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "probeConnectionDone": "TCP {port} · {ms} ms",
+  "@probeConnectionDone": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      },
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "probeTlsTrusted": "Trusted certificate · {ms} ms",
+  "@probeTlsTrusted": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "probeTlsPlain": "Plain HTTP, without encryption",
+  "probeTlsUntrustedTitle": "TLS: self-signed certificate",
+  "probeTlsUntrustedIssuer": "The issuer is not on the list of trusted ones.",
+  "probeTlsUntrustedBody": "The connection is encrypted, but it cannot be confirmed that this is the right server. Compare the fingerprint with the server's settings.",
+  "validUntil": "valid until {date}",
+  "@validUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "trustCertificate": "Trust this certificate",
+  "probeWaitingForTrust": "waiting for the decision on the certificate",
+  "probeLoginDone": "Accepted",
+  "probeVersionDone": "{program} {version} · {route}",
+  "@probeVersionDone": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      },
+      "route": {
+        "type": "String"
+      }
+    }
+  },
+  "probePending": "Not checked yet",
+  "failureDns": "The name {host} was not found",
+  "@failureDns": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "failureConnection": "No answer on port {port}",
+  "@failureConnection": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "failureTls": "The encrypted connection failed",
+  "failureUnauthorized": "The server refused the user name or password",
+  "failureTimeout": "The server did not answer in time",
+  "failureProtocol": "The address does not lead to the program's API",
+  "failureServer": "The server answered: {message}",
+  "@failureServer": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "failureUnreachable": "The server cannot be reached",
+  "failureRateLimited": "The server asks to slow down",
   "programTransmission": "Transmission",
   "programJdownloader": "JDownloader 2",
   "stateDownloading": "Downloading",
