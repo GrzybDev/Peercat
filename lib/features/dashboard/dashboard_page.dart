@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/tokens.dart';
+import 'package:peercat/app/widgets/cat_logo.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/features/dashboard/first_run.dart';
 import 'package:peercat/features/dashboard/server_card.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
@@ -17,14 +19,23 @@ class DashboardPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: Spacing.phoneMargin,
-        title: Text(strings.navDashboard),
+        title: Row(
+          spacing: 10,
+          children: [
+            const CatLogo(size: 30),
+            Text(profiles.isEmpty ? strings.appTitle : strings.navDashboard),
+          ],
+        ),
       ),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(Spacing.phoneMargin),
-        itemCount: profiles.length,
-        separatorBuilder: (_, _) => const SizedBox(height: Spacing.cardGap),
-        itemBuilder: (context, index) => ServerCard(profiles[index]),
-      ),
+      body: profiles.isEmpty
+          ? const FirstRun()
+          : ListView.separated(
+              padding: const EdgeInsets.all(Spacing.phoneMargin),
+              itemCount: profiles.length,
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: Spacing.cardGap),
+              itemBuilder: (context, index) => ServerCard(profiles[index]),
+            ),
     );
   }
 }

@@ -28,4 +28,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(colors().bg, PeercatColors.pureBlack.bg);
   });
+
+  testWidgets('a first run offers to add a server', (tester) async {
+    await pumpPeercat(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add the first server'), findsOneWidget);
+    expect(find.text('Add server'), findsOneWidget);
+  });
 }

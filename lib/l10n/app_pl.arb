@@ -42,6 +42,8 @@
   "navStats": "Statystyki",
   "navServers": "Serwery",
   "navSettings": "Ustawienia",
+  "firstRunTitle": "Dodaj pierwszy serwer",
+  "firstRunBody": "Peercat obserwuje pobieranie i steruje programami, które pobierają na innych komputerach: Transmission i JDownloader 2.",
   "addServer": "Dodaj serwer",
   "serverCount": "{count, plural, =1{1 serwer} few{{count} serwery} many{{count} serwerów} other{{count} serwera}}",
   "connectedOf": "{connected} z {total} połączone",

@@ -152,6 +152,8 @@
   "navStats": "Statistics",
   "navServers": "Servers",
   "navSettings": "Settings",
+  "firstRunTitle": "Add the first server",
+  "firstRunBody": "Peercat watches downloads and controls the programs that download on other computers: Transmission and JDownloader 2.",
   "addServer": "Add server",
   "serverCount": "{count, plural, =1{1 server} other{{count} servers}}",
   "@serverCount": {
