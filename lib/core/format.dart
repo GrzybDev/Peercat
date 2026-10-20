@@ -20,8 +20,7 @@ final class Formats {
     : _one = NumberFormat('0.0', locale),
       _whole = NumberFormat('#,##0', locale),
       _two = NumberFormat('0.00', locale),
-      _time = DateFormat.Hm(locale),
-      _date = DateFormat.yMd(locale);
+      _locale = locale;
 
   /// The formats of the language around [context].
   ///
@@ -44,8 +43,11 @@ final class Formats {
   final NumberFormat _one;
   final NumberFormat _whole;
   final NumberFormat _two;
-  final DateFormat _time;
-  final DateFormat _date;
+  final String _locale;
+  // Date formats need the localisations' data, which the tray and
+  // notifications may not have loaded when they format a speed.
+  late final DateFormat _time = DateFormat.Hm(_locale);
+  late final DateFormat _date = DateFormat.yMd(_locale);
 
   /// A size such as "5.9 GB".
   ///

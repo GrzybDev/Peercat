@@ -3,6 +3,7 @@ import 'package:meta/meta.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/l10n/app_localizations.dart';
 
 /// Something that stops a download until a person acts, on one server.
 @immutable
@@ -107,6 +108,25 @@ Problem? problemOf(DownloadItem item) {
     _ => .other,
   };
 }
+
+/// The one-line title of an entry, as lists, the tray and notifications show
+/// it.
+///
+/// [entry] the entry.
+/// [strings] the texts of the user's language.
+String attentionTitle(AttentionEntry entry, AppLocalizations strings) =>
+    switch (entry) {
+      CaptchaEntry(:final captcha, :final item) => strings.attentionCaptcha(
+        item?.name ?? captcha.host,
+      ),
+      DialogEntry(:final dialog) => dialog.title ?? strings.jdDialog,
+      ProblemEntry(:final item, :final problem) => switch (problem) {
+        .diskFull => strings.attentionDiskFull,
+        .offline => strings.attentionOffline(item.name),
+        .tracker => strings.attentionTracker(item.name),
+        .other => strings.attentionError(item.name),
+      },
+    };
 
 /// Everything on every server that waits for a person: captchas and
 /// dialogs first, then problems.

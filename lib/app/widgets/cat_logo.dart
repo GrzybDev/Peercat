@@ -25,6 +25,31 @@ class CatLogo extends StatefulWidget {
   /// How long the greeting takes.
   static const greeting = Duration(milliseconds: 1500);
 
+  /// Paints the mark standing still, for images made outside the widget
+  /// tree such as the tray icon.
+  ///
+  /// [canvas] the canvas to paint on.
+  /// [size] the square the mark fills.
+  /// [head] the colour of the head.
+  /// [eye] the colour of the `>`.
+  /// [cursor] the colour of the `_`.
+  /// [stroke] the width of the `>` and the `_` in the mark's 32-unit grid;
+  /// small icons read better with bolder ones.
+  static void paintStill(
+    Canvas canvas,
+    Size size, {
+    required Color head,
+    required Color eye,
+    required Color cursor,
+    double stroke = 2.5,
+  }) => _CatPainter(
+    const AlwaysStoppedAnimation(1),
+    head: head,
+    eye: eye,
+    cursor: cursor,
+    strokeWidth: stroke,
+  ).paint(canvas, size);
+
   @override
   State<CatLogo> createState() => _CatLogoState();
 }
@@ -74,12 +99,14 @@ class _CatPainter extends CustomPainter {
     required this.head,
     required this.eye,
     required this.cursor,
+    this.strokeWidth = 2.5,
   }) : super(repaint: progress);
 
   final Animation<double> progress;
   final Color head;
   final Color eye;
   final Color cursor;
+  final double strokeWidth;
 
   // The mark's paths in its 32 x 32 design grid.
   static final Path _head = Path()
@@ -148,7 +175,7 @@ class _CatPainter extends CustomPainter {
 
     final stroke = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
+      ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final drawn = Curves.easeOutCubic.transform(phase(300, 320));
@@ -172,5 +199,6 @@ class _CatPainter extends CustomPainter {
   bool shouldRepaint(_CatPainter oldDelegate) =>
       oldDelegate.head != head ||
       oldDelegate.eye != eye ||
-      oldDelegate.cursor != cursor;
+      oldDelegate.cursor != cursor ||
+      oldDelegate.strokeWidth != strokeWidth;
 }

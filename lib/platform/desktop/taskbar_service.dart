@@ -1,16 +1,17 @@
-import 'package:windows_taskbar/windows_taskbar.dart';
+import 'package:nativeapi/nativeapi.dart';
 
-/// Shows overall progress on Peercat's taskbar button.
+/// Shows overall progress and what needs attention on Peercat's taskbar
+/// button, or on its launcher entry on Linux.
 class TaskbarService {
   /// Shows progress, or clears it when there is nothing to show.
   ///
   /// [fraction] progress from 0 to 1, or null to clear it.
-  Future<void> setProgress(double? fraction) async {
-    if (fraction == null) {
-      await WindowsTaskbar.setProgressMode(TaskbarProgressMode.noProgress);
-      return;
-    }
-    await WindowsTaskbar.setProgressMode(TaskbarProgressMode.normal);
-    await WindowsTaskbar.setProgress((fraction * 1000).round(), 1000);
-  }
+  void setProgress(double? fraction) =>
+      Application.instance.setProgressBar(fraction ?? -1);
+
+  /// Shows a number on the button, or clears it.
+  ///
+  /// [count] the number, or zero to clear it.
+  void setBadge(int count) =>
+      Application.instance.setBadgeLabel(count == 0 ? '' : '$count');
 }

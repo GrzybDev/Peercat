@@ -6,10 +6,9 @@ version: 1.0.0+1
 environment:
   sdk: ^3.13.5
 
-# Desktop plugins (nativeapi_flutter with its nativeapi and cnativeapi core,
-# tray_manager, windows_taskbar) are pinned: upgrade them deliberately and
-# retest the tray, window and taskbar on Windows. The Windows runner copies
-# cnativeapi's frame rule for a hidden title bar.
+# nativeapi_flutter, nativeapi and cnativeapi are pinned together: upgrade them
+# deliberately and retest the tray, window and taskbar; the Windows runner
+# copies cnativeapi's frame rule for a hidden title bar.
 dependencies:
   animations: ^3.0.0
   cnativeapi: 0.5.2
@@ -37,10 +36,8 @@ dependencies:
   path: ^1.9.1
   pointycastle: ^4.0.0
   shared_preferences: ^2.5.6
-  tray_manager: 0.8.0
   win32: ^6.4.0
   win32_registry: ^3.0.3
-  windows_taskbar: 1.1.2
 
 dev_dependencies:
   fake_async: ^1.3.3

@@ -39,6 +39,7 @@ class AttentionTile extends ConsumerWidget {
     final colors = PeercatColors.of(context);
     final text = Theme.of(context).textTheme;
     final look = _Look.of(entry, strings, colors);
+    final title = attentionTitle(entry, strings);
     final (primary, secondary) = _actions(context, ref, strings);
     final subtitle = Row(
       spacing: 5,
@@ -90,7 +91,7 @@ class AttentionTile extends ConsumerWidget {
                 spacing: 2,
                 children: [
                   Text(
-                    look.title,
+                    title,
                     maxLines: 1,
                     overflow: .ellipsis,
                     style: text.titleSmall,
@@ -136,7 +137,7 @@ class AttentionTile extends ConsumerWidget {
                             crossAxisAlignment: .start,
                             spacing: 3,
                             children: [
-                              Text(look.title, style: text.titleSmall),
+                              Text(title, style: text.titleSmall),
                               subtitle,
                             ],
                           ),
@@ -242,7 +243,6 @@ final class _Look {
     required this.icon,
     required this.iconBackground,
     required this.iconColor,
-    required this.title,
     required this.facts,
     required this.urgent,
     this.expires,
@@ -253,11 +253,10 @@ final class _Look {
     AppLocalizations strings,
     PeercatColors colors,
   ) => switch (entry) {
-    CaptchaEntry(:final captcha, :final item) => _Look(
+    CaptchaEntry(:final captcha) => _Look(
       icon: Symbols.pin_rounded,
       iconBackground: colors.attnFill,
       iconColor: colors.onAttn,
-      title: strings.attentionCaptcha(item?.name ?? captcha.host),
       facts: [captcha.host],
       urgent: true,
       expires: captcha.expiresAt,
@@ -266,7 +265,6 @@ final class _Look {
       icon: Symbols.help_rounded,
       iconBackground: colors.attnFill,
       iconColor: colors.onAttn,
-      title: dialog.title ?? strings.jdDialog,
       facts: [strings.jdDialog],
       urgent: true,
       expires: dialog.expiresAt,
@@ -276,7 +274,6 @@ final class _Look {
         icon: Symbols.hard_drive_rounded,
         iconBackground: colors.badSoft,
         iconColor: colors.badText,
-        title: strings.attentionDiskFull,
         facts: [item.name],
         urgent: false,
       ),
@@ -284,7 +281,6 @@ final class _Look {
         icon: Symbols.link_off_rounded,
         iconBackground: colors.badSoft,
         iconColor: colors.badText,
-        title: strings.attentionOffline(item.name),
         facts: [
           ...{
             for (final link in (item.extras as PackageExtras).links)
@@ -297,7 +293,6 @@ final class _Look {
         icon: Symbols.campaign_rounded,
         iconBackground: colors.badSoft,
         iconColor: colors.badText,
-        title: strings.attentionTracker(item.name),
         facts: [?item.errorText],
         urgent: false,
       ),
@@ -305,7 +300,6 @@ final class _Look {
         icon: Symbols.priority_high_rounded,
         iconBackground: colors.bad,
         iconColor: colors.onBad,
-        title: strings.attentionError(item.name),
         facts: [?item.errorText],
         urgent: false,
       ),
@@ -315,7 +309,6 @@ final class _Look {
   final IconData icon;
   final Color iconBackground;
   final Color iconColor;
-  final String title;
   final List<String> facts;
   final bool urgent;
   final DateTime? expires;

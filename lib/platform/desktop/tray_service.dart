@@ -1,59 +1,151 @@
-import 'package:flutter/foundation.dart';
-import 'package:tray_manager/tray_manager.dart';
+import 'dart:convert';
 
-/// The tray icon and its menu.
+import 'package:flutter/foundation.dart';
+import 'package:nativeapi/nativeapi.dart';
+import 'package:peercat/platform/desktop/tray_menu.dart';
+
+/// The tray icon with its tooltip and menu.
+///
+/// On Windows the menu is built when it opens, so state changes in between
+/// cost nothing; on Linux the tray host reads the menu over D-Bus whenever
+/// it likes, so the menu is rebuilt when its entries change.
 class TrayService {
   // The icon disappears when its wrapper is garbage-collected, so keep it.
   TrayIcon? _icon;
+  List<TrayEntry> Function()? _entries;
+  List<TrayEntry>? _shownEntries;
+  String? _tooltip;
+
+  static bool get _menuOnOpen => defaultTargetPlatform == .windows;
 
   /// Shows the tray icon.
   ///
+  /// [icon] a PNG image of the icon.
   /// [tooltip] the text shown when hovering over the icon.
-  /// [openLabel] the label of the menu item that opens the window.
-  /// [quitLabel] the label of the menu item that ends the app.
-  /// [onOpen] called on a click on the icon or on the open item.
-  /// [onQuit] called on the quit item.
+  /// [entries] builds the menu from the current state.
+  /// [onClick] called on a click on the icon.
+  /// [onDoubleClick] called on a double click on the icon.
   void start({
+    required Uint8List icon,
     required String tooltip,
-    required String openLabel,
-    required String quitLabel,
-    required VoidCallback onOpen,
-    required VoidCallback onQuit,
+    required List<TrayEntry> Function() entries,
+    required VoidCallback onClick,
+    required VoidCallback onDoubleClick,
   }) {
-    final icon = TrayIcon.create();
-    if (icon == null) return;
-    icon
-      ..icon = ImageAsset.fromAsset('branding/logo.ico')
-      ..setTooltip(tooltip)
-      ..setContextMenu(
-        Menu.create()!
-          ..addItem(_item(openLabel, onOpen))
-          ..addSeparator()
-          ..addItem(_item(quitLabel, onQuit)),
+    final tray = TrayIcon.create();
+    if (tray == null) return;
+    _icon = tray;
+    _entries = entries;
+    setIcon(icon);
+    setTooltip(tooltip);
+    tray
+      ..setContextMenuTrigger(
+        _menuOnOpen ? ContextMenuTrigger.none : ContextMenuTrigger.rightClicked,
       )
-      ..setContextMenuTrigger(ContextMenuTrigger.rightClicked)
       ..addListener((event) {
-        if (event is TrayIconClickedEvent) onOpen();
+        switch (event) {
+          case TrayIconClickedEvent():
+            onClick();
+          case TrayIconDoubleClickedEvent():
+            onDoubleClick();
+          case TrayIconRightClickedEvent() when _menuOnOpen:
+            _open();
+          case TrayIconRightClickedEvent():
+        }
       })
       ..setVisible(true);
-    _icon = icon;
+    if (!_menuOnOpen) menuChanged();
+  }
+
+  /// Replaces the icon.
+  ///
+  /// [png] a PNG image of the icon.
+  void setIcon(Uint8List png) {
+    final image = Image.fromBase64(base64Encode(png));
+    if (image != null) _icon?.icon = image;
   }
 
   /// Updates the text shown when hovering over the icon.
   ///
   /// [tooltip] the new text.
-  void setTooltip(String tooltip) => _icon?.setTooltip(tooltip);
+  void setTooltip(String tooltip) {
+    if (tooltip == _tooltip) return;
+    _tooltip = tooltip;
+    _icon?.setTooltip(tooltip);
+  }
+
+  /// Tells the tray that the menu's entries may have changed.
+  void menuChanged() {
+    final icon = _icon;
+    final entries = _entries?.call();
+    if (_menuOnOpen ||
+        icon == null ||
+        entries == null ||
+        listEquals(entries, _shownEntries)) {
+      return;
+    }
+    _shownEntries = entries;
+    icon.setContextMenu(_menu(entries));
+  }
 
   /// Removes the icon from the tray.
   void dispose() {
     _icon?.dispose();
     _icon = null;
+    _shownEntries = null;
   }
 
-  static MenuItem _item(String label, VoidCallback onClick) {
-    return MenuItem.createWithLabelAndType(label, MenuItemType.normal)!
-      ..addListener((event) {
-        if (event is MenuItemClickedEvent) onClick();
-      });
+  void _open() {
+    final icon = _icon;
+    final entries = _entries?.call();
+    if (icon == null || entries == null) return;
+    icon
+      ..setContextMenu(_menu(entries))
+      ..openContextMenu();
   }
+
+  static Menu _menu(List<TrayEntry> entries) {
+    final menu = Menu.create()!;
+    for (final entry in entries) {
+      switch (entry) {
+        case TraySeparator():
+          menu.addSeparator();
+        case TraySubmenu(:final label, entries: final children):
+          menu.addItem(
+            MenuItem.createWithLabelAndType(_label(label), .submenu)!
+              ..submenu = _menu(children),
+          );
+        case TrayItem(
+          :final label,
+          :final onSelected,
+          :final enabled,
+          :final check,
+        ):
+          menu.addItem(
+            MenuItem.createWithLabelAndType(
+                _label(label),
+                check == .none ? .normal : .checkbox,
+              )!
+              ..isEnabled = enabled
+              ..state = switch (check) {
+                .none => .unchecked,
+                .checked => .checked,
+                .mixed => .mixed,
+              }
+              ..addListener((event) {
+                if (event is MenuItemClickedEvent) onSelected();
+              }),
+          );
+      }
+    }
+    return menu;
+  }
+
+  // Windows menus underline the letter after "&" and D-Bus menus the one
+  // after "_"; a server's name must show as typed.
+  static String _label(String label) => switch (defaultTargetPlatform) {
+    .windows => label.replaceAll('&', '&&'),
+    .linux => label.replaceAll('_', '__'),
+    _ => label,
+  };
 }

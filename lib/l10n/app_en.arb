@@ -3,7 +3,29 @@
   "appTitle": "Peercat",
   "appDescription": "Watches downloads and manages the programs that do them.",
   "trayOpen": "Open Peercat",
-  "trayQuit": "Quit",
+  "trayQuit": "Quit Peercat",
+  "trayAddClipboard": "Add from the clipboard",
+  "trayAddFile": "Add a file…",
+  "trayAttention": "Needs attention ({count})",
+  "@trayAttention": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trayResumeAll": "Resume all",
+  "trayPauseAll": "Pause all",
+  "trayDownloadLimit": "Download limit",
+  "trayUploadLimit": "Upload limit",
+  "attentionWaiting": "{count, plural, =1{1 needs attention} other{{count} need attention}}",
+  "@attentionWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "autostartTitle": "Start with Windows",
   "autostartSubtitle": "Peercat starts minimised to the tray.",
   "associationsSetDefault": "Set as default",

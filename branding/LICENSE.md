@@ -5,8 +5,8 @@ version; see [LICENSE.md](../LICENSE.md).
 
 The branding of Peercat is its name "Peercat" and its logo in every form: the image files in this folder, the app
 icons (such as `windows/runner/resources/app_icon.ico` and the launcher and notification icons in
-`android/app/src/main/res`) and the mark that `lib/app/widgets/cat_logo.dart` draws. The interface icons from
-Material Symbols are not part of it; see [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
+`android/app/src/main/res`) and the mark that `lib/app/widgets/cat_logo.dart` draws, also in the tray icon. The
+interface icons from Material Symbols are not part of it; see [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
 
 This file sets out how you may use the branding. It adds one term to the licence of the code, under section 7(c) of the
 GNU GPL v3: a modified version that you distribute must be marked as different from Peercat (see "Modified versions").

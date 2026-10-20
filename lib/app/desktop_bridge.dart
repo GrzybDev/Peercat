@@ -7,6 +7,7 @@ import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/attention/attention.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/settings/settings_sections.dart';
 import 'package:peercat/l10n/app_localizations.dart';
@@ -14,7 +15,7 @@ import 'package:peercat/platform/desktop/desktop_services.dart';
 
 /// Ties the app to its desktop window: closing goes the way the settings
 /// say, asking on the first close (F13.8), and the taskbar button shows how
-/// far the downloads are.
+/// far the downloads are and how much needs attention.
 class DesktopBridge extends ConsumerStatefulWidget {
   /// Creates the bridge.
   ///
@@ -39,11 +40,17 @@ class _DesktopBridgeState extends ConsumerState<DesktopBridge> {
   void initState() {
     super.initState();
     widget.desktop.window.onCloseRequested = _close;
-    ref.listenManual(
-      allSessionsProvider,
-      (_, sessions) => _showProgress(sessions),
-      fireImmediately: true,
-    );
+    ref
+      ..listenManual(
+        allSessionsProvider,
+        (_, sessions) => _showProgress(sessions),
+        fireImmediately: true,
+      )
+      ..listenManual(
+        attentionProvider.select((entries) => entries.length),
+        (_, count) => widget.desktop.taskbar.setBadge(count),
+        fireImmediately: true,
+      );
   }
 
   @override
@@ -96,11 +103,7 @@ class _DesktopBridgeState extends ConsumerState<DesktopBridge> {
     final percent = size == 0 ? null : done * 100 ~/ size;
     if (percent == _shownProgress) return;
     _shownProgress = percent;
-    unawaited(
-      widget.desktop.taskbar.setProgress(
-        percent == null ? null : percent / 100,
-      ),
-    );
+    widget.desktop.taskbar.setProgress(percent == null ? null : percent / 100);
   }
 
   @override

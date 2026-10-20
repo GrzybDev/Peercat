@@ -10,6 +10,7 @@ import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/features/intake/intake_provider.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/tray/tray_controller.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/app_visibility.dart';
 import 'package:peercat/platform/desktop/autostart_service.dart';
@@ -70,7 +71,14 @@ Future<void> main(List<String> arguments) async {
           unawaited(desktop.window.show());
         }),
       ),
-    Future.sync(() => desktop?.startTray(strings: strings)),
+    if (desktop != null)
+      TrayController(
+        container,
+        tray: desktop.tray,
+        window: desktop.window,
+        darkTaskbar: desktop.system.darkTaskbar,
+        quit: desktop.quit,
+      ).start(),
     Future.sync(
       () => notifications.start(
         openLabel: strings.trayOpen,
