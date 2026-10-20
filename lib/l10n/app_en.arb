@@ -1207,5 +1207,71 @@
   "trackerLast": "Last",
   "trackerWarning": "Tracker warning",
   "trackerWorking": "Works",
-  "verify": "Verify"
+  "verify": "Verify",
+  "addHint": "Magnet link, hash or a whole message",
+  "recognised": "Recognised",
+  "reviewGroups": "{count, plural, =1{Next: review} other{Next: review {count} groups}}",
+  "@reviewGroups": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "magnetCount": "{count, plural, =1{1 magnet link} other{{count} magnet links}}",
+  "@magnetCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewTitle": "Review and add",
+  "groupOf": "Group {index} of {count}",
+  "@groupOf": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupTorrent": "Torrent",
+  "whatMagnet": "magnet links",
+  "@whatMagnet": {
+    "description": "Follows a negation: no server takes magnet links."
+  },
+  "addAndNext": "Add, next: {next}",
+  "@addAndNext": {
+    "placeholders": {
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "targetFolder": "Destination folder",
+  "serverDefaultFolder": "The server's default folder",
+  "startRightAway": "Start right away",
+  "startRightAwayHint": "Off adds it without starting; the choice is remembered",
+  "noServerTitle": "No server takes {what}",
+  "@noServerTitle": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "noServerTorrents": "Torrents, that is magnet links and .torrent files, are downloaded by Transmission.",
+  "addedServers": "Added servers: {names}.",
+  "@addedServers": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "noServersYet": "No server has been added yet.",
+  "nothingSent": "Nothing was sent anywhere."
 }

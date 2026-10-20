@@ -1,0 +1,82 @@
+import 'package:collection/collection.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderFamily;
+import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/add_request.dart';
+import 'package:peercat/domain/capability.dart';
+import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/add/add_input.dart';
+import 'package:peercat/features/sessions/session.dart';
+
+/// What a server needs to take a group.
+///
+/// [group] the group to add.
+Capability neededFor(AddGroup group) => switch (group) {
+  MagnetGroup() => .addMagnet,
+};
+
+/// What a server can add: what it reported, or before it answers, what its
+/// program can.
+///
+/// [profile] the server.
+/// [info] what the server reported, once connected.
+Set<Capability> addCapabilitiesOf(ServerProfile profile, ServerInfo? info) =>
+    info?.capabilities ??
+    switch (profile.connection.kind) {
+      .transmission => const {.addMagnet, .addTorrentFile},
+      .jdownloader => const {.addLinks, .addContainers},
+    };
+
+/// The servers that take what a group needs, in the user's order.
+final ProviderFamily<List<ServerProfile>, Capability> addTargetsProvider =
+    Provider.family((ref, needed) {
+      final profiles = ref.watch(profilesProvider);
+      return [
+        for (final profile in profiles)
+          if (addCapabilitiesOf(
+            profile,
+            ref.watch(sessionProvider(profile.id).select((s) => s.info)),
+          ).contains(needed))
+            profile,
+      ];
+    });
+
+/// The server a group goes to: the one chosen for its kind, else the only
+/// one or the first that takes it.
+///
+/// [targets] the servers that take the group.
+/// [settings] the settings with the chosen servers.
+/// [group] the group.
+ServerProfile? defaultTarget(
+  List<ServerProfile> targets,
+  AppSettings settings,
+  AddGroup group,
+) {
+  final chosen = settings.defaultServers[group.kind];
+  return targets.firstWhereOrNull((profile) => profile.id == chosen) ??
+      targets.firstOrNull;
+}
+
+/// The choices of the review step for one group.
+final class const AddChoices({
+  /// The folder to download to, or null for the server's default.
+  final String? destination,
+
+  /// Whether the item starts at once.
+  final bool start = true,
+}) {
+  /// Creates the choices.
+  this;
+
+  /// The request that adds [group] with these choices.
+  ///
+  /// [group] the group.
+  AddRequest requestFor(AddGroup group) => switch (group) {
+    MagnetGroup(:final link) => AddMagnet(
+      link,
+      destination: destination,
+      startPaused: !start,
+    ),
+  };
+}

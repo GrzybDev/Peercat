@@ -6,6 +6,7 @@ import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/domain/item.dart';
+import 'package:peercat/features/add/add_page.dart';
 import 'package:peercat/features/attention/attention_page.dart';
 import 'package:peercat/features/attention/captcha_page.dart';
 import 'package:peercat/features/dashboard/dashboard_page.dart';
@@ -28,6 +29,24 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
       routes: [
         _top('/', (_) => const DashboardPage()),
         _top('/transfers', (_) => const TransfersPage()),
+        GoRoute(
+          path: '/add',
+          // A task of its own: it rises over the screen it was opened from.
+          pageBuilder: (context, state) => CustomTransitionPage(
+            key: state.pageKey,
+            child: const AddPage(),
+            transitionDuration: motion(context, Motion.sheetIn),
+            reverseTransitionDuration: motion(context, Motion.sheetOut),
+            transitionsBuilder: (context, animation, secondary, child) =>
+                SharedAxisTransition(
+                  animation: animation,
+                  secondaryAnimation: secondary,
+                  transitionType: .vertical,
+                  fillColor: PeercatColors.of(context).bg,
+                  child: child,
+                ),
+          ),
+        ),
         _drill(
           '/server/:id',
           (state) => ServerPage(id: state.pathParameters['id']!),

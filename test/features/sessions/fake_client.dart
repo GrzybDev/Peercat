@@ -12,13 +12,28 @@ import 'package:peercat/features/sessions/client_factory.dart';
 /// A server whose answers the test decides: each poll returns the next
 /// queued result, or the last snapshot again.
 final class FakeClient implements DownloadClient {
-  new({this.serverId = 'nas', this.kind = ClientKind.transmission});
+  new({
+    this.serverId = 'nas',
+    this.kind = ClientKind.transmission,
+    this.capabilities = const {
+      Capability.startStop,
+      Capability.remove,
+      Capability.addMagnet,
+      Capability.addTorrentFile,
+    },
+  });
 
   /// The id of the server's profile.
   final String serverId;
 
   /// The program connecting reports.
   final ClientKind kind;
+
+  /// What connecting reports the server can do.
+  final Set<Capability> capabilities;
+
+  /// The add requests so far.
+  final added = <AddRequest>[];
 
   /// The calls so far, by name.
   final calls = <String>[];
@@ -47,7 +62,7 @@ final class FakeClient implements DownloadClient {
     return ServerInfo(
       kind: kind,
       version: '4.1.3',
-      capabilities: const {Capability.startStop, Capability.remove},
+      capabilities: capabilities,
       route: 'http://192.168.1.20:9091/transmission/rpc',
     );
   }
@@ -79,6 +94,7 @@ final class FakeClient implements DownloadClient {
   @override
   Future<AddResult> add(AddRequest request) async {
     calls.add('add');
+    added.add(request);
     return const AddResult();
   }
 
