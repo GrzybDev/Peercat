@@ -36,6 +36,10 @@ class _Profiles extends ProfilesNotifier {
 class _Settings extends SettingsNotifier {
   @override
   AppSettings build() => const AppSettings(language: 'en');
+
+  @override
+  void update(AppSettings Function(AppSettings settings) change) =>
+      state = change(state);
 }
 
 class _FakeTray extends Fake implements TrayService {
@@ -64,10 +68,18 @@ class _FakeTray extends Fake implements TrayService {
 
   @override
   void menuChanged() {}
+
+  bool visible = true;
+
+  @override
+  void setVisible({required bool visible}) => this.visible = visible;
 }
 
 class _FakeWindow extends Fake implements WindowService {
   int shown = 0;
+
+  @override
+  final ValueNotifier<bool> visible = ValueNotifier(true);
 
   @override
   Future<void> show() async => shown++;
@@ -301,5 +313,22 @@ void main() {
 
     expect(drawn.sublist(before), [(0, true)]);
     expect(tray.tooltips.last, contains('↓ 900 kB/s'));
+  });
+
+  test('leaves the speeds out of the tooltip and the icon out of the tray '
+      'with the window open, when the settings say so', () async {
+    await start([_profile('nas', 'NAS')]);
+    expect(tray.visible, isTrue);
+
+    container
+        .read(settingsProvider.notifier)
+        .update((s) => s.copyWith(tooltipSpeeds: false, trayAlways: false));
+    await pumpEventQueue();
+
+    expect(tray.tooltips.last, isNot(contains('MB/s')));
+    expect(tray.visible, isFalse, reason: 'the window is open');
+
+    window.visible.value = false;
+    expect(tray.visible, isTrue, reason: 'the icon stands in for the window');
   });
 }

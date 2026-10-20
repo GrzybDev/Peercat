@@ -353,6 +353,19 @@ final class const AppSettings({
 
   /// Whether several events of a kind at once make one notification.
   final bool groupSeries = true,
+
+  /// Whether starting with the system keeps the window in the tray.
+  final bool startHidden = true,
+
+  /// Whether the tray icon shows also while the window is open.
+  final bool trayAlways = true,
+
+  /// Whether the tray icon's tooltip tells the speeds.
+  final bool tooltipSpeeds = true,
+
+  /// The key combination that shows or hides the window from anywhere, such
+  /// as `Ctrl+Alt+P`, or empty for none.
+  final String showShortcut = 'Ctrl+Alt+P',
 }) {
   /// Creates the settings.
   this;
@@ -457,6 +470,13 @@ final class const AppSettings({
       },
       summaryAfterReturn: json['summaryAfterReturn'] != false,
       groupSeries: json['groupSeries'] != false,
+      startHidden: json['startHidden'] != false,
+      trayAlways: json['trayAlways'] != false,
+      tooltipSpeeds: json['tooltipSpeeds'] != false,
+      showShortcut: switch (json['showShortcut']) {
+        final String shortcut => shortcut,
+        _ => defaults.showShortcut,
+      },
     );
   }
 
@@ -515,6 +535,10 @@ final class const AppSettings({
     'quietTo': quietTo,
     'summaryAfterReturn': summaryAfterReturn,
     'groupSeries': groupSeries,
+    'startHidden': startHidden,
+    'trayAlways': trayAlways,
+    'tooltipSpeeds': tooltipSpeeds,
+    'showShortcut': showShortcut,
   };
 
   /// Returns the settings with the given values replaced.
@@ -550,6 +574,10 @@ final class const AppSettings({
   /// [quietTo] when the quiet hours end, in minutes after midnight.
   /// [summaryAfterReturn] whether changes found later are told at once.
   /// [groupSeries] whether events of a kind at once make one notification.
+  /// [startHidden] whether starting with the system keeps to the tray.
+  /// [trayAlways] whether the tray icon shows also with the window open.
+  /// [tooltipSpeeds] whether the tray icon's tooltip tells the speeds.
+  /// [showShortcut] the key combination that shows or hides the window.
   AppSettings copyWith({
     ThemeChoice? theme,
     bool? pureBlack,
@@ -582,6 +610,10 @@ final class const AppSettings({
     int? quietTo,
     bool? summaryAfterReturn,
     bool? groupSeries,
+    bool? startHidden,
+    bool? trayAlways,
+    bool? tooltipSpeeds,
+    String? showShortcut,
   }) => AppSettings(
     theme: theme ?? this.theme,
     pureBlack: pureBlack ?? this.pureBlack,
@@ -613,5 +645,9 @@ final class const AppSettings({
     quietTo: quietTo ?? this.quietTo,
     summaryAfterReturn: summaryAfterReturn ?? this.summaryAfterReturn,
     groupSeries: groupSeries ?? this.groupSeries,
+    startHidden: startHidden ?? this.startHidden,
+    trayAlways: trayAlways ?? this.trayAlways,
+    tooltipSpeeds: tooltipSpeeds ?? this.tooltipSpeeds,
+    showShortcut: showShortcut ?? this.showShortcut,
   );
 }

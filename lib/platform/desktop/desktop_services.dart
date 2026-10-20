@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
-import 'package:peercat/platform/desktop/autostart_service.dart';
+import 'package:peercat/platform/desktop/global_shortcut.dart';
 import 'package:peercat/platform/desktop/taskbar_service.dart';
 import 'package:peercat/platform/desktop/tray_service.dart';
 import 'package:peercat/platform/desktop/window_service.dart';
@@ -56,9 +56,8 @@ class DesktopServices {
   /// The system settings the engine does not report.
   final SystemChannel system;
 
-  /// Starting with the system, or null where the system offers none; set up
-  /// on first use.
-  late final AutostartService? autostart = AutostartService.create();
+  /// The key combination that shows or hides the window from anywhere.
+  final GlobalShortcut shortcut = GlobalShortcut();
 
   /// Removes the tray icon and ends the app.
   void quit() {

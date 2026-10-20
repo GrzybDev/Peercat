@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:peercat/app/app.dart';
 import 'package:peercat/app/providers.dart';
 import 'package:peercat/core/format.dart';
+import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/intake_item.dart';
@@ -82,9 +83,24 @@ class TrayController {
     );
     _container
       ..listen(allSessionsProvider, (_, _) => _changed())
-      ..listen(stringsProvider, (_, _) => _changed());
+      ..listen(stringsProvider, (_, _) => _changed())
+      ..listen(
+        settingsProvider.select((s) => s.tooltipSpeeds),
+        (_, _) => _changed(),
+      )
+      ..listen(
+        settingsProvider.select((s) => s.trayAlways),
+        (_, _) => _showIcon(),
+        fireImmediately: true,
+      );
     _darkTaskbar.addListener(_changed);
+    _window.visible.addListener(_showIcon);
   }
+
+  void _showIcon() => _tray.setVisible(
+    visible:
+        _container.read(settingsProvider).trayAlways || !_window.visible.value,
+  );
 
   void _changed() {
     if (_pending) return;
@@ -114,7 +130,7 @@ class TrayController {
     final up = formats.speed(totals.uploadRate);
     return [
       strings.appTitle,
-      '↓ $down · ↑ $up',
+      if (_container.read(settingsProvider).tooltipSpeeds) '↓ $down · ↑ $up',
       [
         strings.activeCount(totals.active),
         if (attention > 0) strings.attentionWaiting(attention),

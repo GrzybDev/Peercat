@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 
@@ -56,6 +58,16 @@ class WindowService {
       ..show()
       ..focus();
     visible.value = true;
+  }
+
+  /// Hides the window to the tray when the user has it in front, otherwise
+  /// brings it there.
+  void toggle() {
+    if (visible.value && _window.isFocused && !_window.isMinimized) {
+      hideToTray();
+    } else {
+      unawaited(show());
+    }
   }
 
   /// Hides the window and its taskbar button; the tray icon stays.

@@ -140,6 +140,8 @@ void main() {
             quietHours: true,
             quietTo: 6 * 60 + 30,
             groupSeries: false,
+            startHidden: false,
+            showShortcut: '',
           ),
         );
     await pumpEventQueue();
@@ -188,6 +190,9 @@ void main() {
     expect(settings.isQuiet(DateTime(2026, 10, 21, 6, 30)), isFalse);
     expect(settings.groupSeries, isFalse);
     expect(settings.summaryAfterReturn, isTrue);
+    expect(settings.startHidden, isFalse);
+    expect(settings.showShortcut, isEmpty, reason: 'turned off');
+    expect(const AppSettings().showShortcut, 'Ctrl+Alt+P');
   });
 
   test('unreadable settings start from the defaults', () async {

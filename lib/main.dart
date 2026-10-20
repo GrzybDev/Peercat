@@ -4,13 +4,13 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:peercat/app/app.dart';
+import 'package:peercat/app/desktop_controller.dart';
 import 'package:peercat/app/providers.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/features/intake/intake_provider.dart';
 import 'package:peercat/features/notifications/notice_controller.dart';
 import 'package:peercat/features/sessions/session.dart';
-import 'package:peercat/features/tray/tray_controller.dart';
 import 'package:peercat/platform/app_visibility.dart';
 import 'package:peercat/platform/desktop/autostart_service.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
@@ -73,14 +73,7 @@ Future<void> main(List<String> arguments) async {
           unawaited(desktop.window.show());
         }),
       ),
-    if (desktop != null)
-      TrayController(
-        container,
-        tray: desktop.tray,
-        window: desktop.window,
-        darkTaskbar: desktop.system.darkTaskbar,
-        quit: desktop.quit,
-      ).start(),
+    if (desktop != null) DesktopController(container, desktop).start(),
     Future.sync(() async {
       await notifications.start(
         openLabel: strings.trayOpen,

@@ -74,6 +74,11 @@ class TrayService {
     _icon?.setTooltip(tooltip);
   }
 
+  /// Shows or hides the icon, which keeps its menu and tooltip.
+  ///
+  /// [visible] whether the icon is in the tray.
+  void setVisible({required bool visible}) => _icon?.setVisible(visible);
+
   /// Tells the tray that the menu's entries may have changed.
   void menuChanged() {
     final icon = _icon;
