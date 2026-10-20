@@ -152,6 +152,7 @@
   "navStats": "Statistics",
   "navServers": "Servers",
   "navSettings": "Settings",
+  "addServer": "Add server",
   "serverCount": "{count, plural, =1{1 server} other{{count} servers}}",
   "@serverCount": {
     "placeholders": {
@@ -194,6 +195,7 @@
     }
   },
   "serverTest": "Test connection",
+  "serverEdit": "Edit",
   "serverRemove": "Remove",
   "removeServerTitle": "Remove {name}?",
   "@removeServerTitle": {
@@ -205,8 +207,55 @@
   },
   "removeServerBody": "Peercat forgets the server and its passwords. The downloads on the server stay as they are.",
   "cancel": "Cancel",
+  "close": "Close",
   "back": "Back",
   "more": "More",
+  "newServer": "New server",
+  "stepOf": "Step {step} of {total}",
+  "@stepOf": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "whichProgram": "Which program runs on the server?",
+  "programTransmissionHint": "torrents · RPC",
+  "next": "Next",
+  "fieldName": "Name",
+  "fieldAddresses": "Addresses, in the order they are tried",
+  "addBackupAddress": "Add a backup address (LAN, VPN)",
+  "removeAddress": "Remove the address",
+  "webInterfaceDetected": "Web interface recognised; RPC: {path}",
+  "@webInterfaceDetected": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "rpcAddress": "RPC: {address}",
+  "@rpcAddress": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "addressInvalid": "This is not an address",
+  "fieldUser": "User",
+  "fieldPassword": "Password",
+  "passwordKept": "Kept; type to change",
+  "showPassword": "Show the password",
+  "hidePassword": "Hide the password",
+  "askPassword": "Ask for the password when connecting",
+  "askPasswordHint": "The password is not stored",
+  "colorAndLetter": "Colour and letter",
+  "testConnection": "Test the connection",
+  "connectionTest": "Connection test",
   "probeDns": "DNS",
   "probeConnection": "Connection",
   "probeTls": "TLS",
@@ -305,6 +354,8 @@
   },
   "failureUnreachable": "The server cannot be reached",
   "failureRateLimited": "The server asks to slow down",
+  "saveServer": "Save the server",
+  "tryAgain": "Try again",
   "programTransmission": "Transmission",
   "programJdownloader": "JDownloader 2",
   "stateDownloading": "Downloading",

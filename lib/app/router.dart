@@ -6,6 +6,7 @@ import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/features/dashboard/dashboard_page.dart';
+import 'package:peercat/features/servers/server_wizard.dart';
 import 'package:peercat/features/servers/servers_page.dart';
 
 /// Creates the app's routes.
@@ -22,7 +23,17 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
       ),
       routes: [
         _top('/', (_) => const DashboardPage()),
-        _top('/servers', (_) => const ServersPage()),
+        _top(
+          '/servers',
+          (_) => const ServersPage(),
+          routes: [
+            _drill('new', (_) => const ServerWizard()),
+            _drill(
+              ':id/edit',
+              (state) => ServerWizard(editing: state.pathParameters['id']),
+            ),
+          ],
+        ),
       ],
     ),
   ],
@@ -32,8 +43,13 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
 const _fullScreen = ['/servers/', '/add'];
 
 /// A top destination; switching between them fades through.
-GoRoute _top(String path, Widget Function(GoRouterState state) page) => GoRoute(
+GoRoute _top(
+  String path,
+  Widget Function(GoRouterState state) page, {
+  List<RouteBase> routes = const [],
+}) => GoRoute(
   path: path,
+  routes: routes,
   pageBuilder: (context, state) => CustomTransitionPage(
     key: state.pageKey,
     child: page(state),
@@ -48,3 +64,23 @@ GoRoute _top(String path, Widget Function(GoRouterState state) page) => GoRoute(
         ),
   ),
 );
+
+/// A page deeper in a destination; it slides along the shared axis.
+GoRoute _drill(String path, Widget Function(GoRouterState state) page) =>
+    GoRoute(
+      path: path,
+      pageBuilder: (context, state) => CustomTransitionPage(
+        key: state.pageKey,
+        child: page(state),
+        transitionDuration: motion(context, Motion.sheetIn),
+        reverseTransitionDuration: motion(context, Motion.sheetOut),
+        transitionsBuilder: (context, animation, secondary, child) =>
+            SharedAxisTransition(
+              animation: animation,
+              secondaryAnimation: secondary,
+              transitionType: .horizontal,
+              fillColor: PeercatColors.of(context).bg,
+              child: child,
+            ),
+      ),
+    );

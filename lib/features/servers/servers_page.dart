@@ -72,6 +72,21 @@ class ServersPage extends ConsumerWidget {
           ),
         ),
       ),
+      bottomNavigationBar: SafeArea(
+        child: _Centered(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => context.go('/servers/new'),
+                icon: const Icon(Symbols.add_rounded),
+                label: Text(strings.addServer),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -381,7 +396,7 @@ class SessionPill extends StatelessWidget {
   }
 }
 
-enum _Action { test, remove }
+enum _Action { test, edit, remove }
 
 class _Menu extends ConsumerWidget {
   const new(this.profile);
@@ -396,10 +411,13 @@ class _Menu extends ConsumerWidget {
       icon: const Icon(Symbols.more_vert_rounded),
       onSelected: (action) => switch (action) {
         .test => ref.read(sessionProvider(profile.id).notifier).retryNow(),
+        .edit => context.go('/servers/${profile.id}/edit'),
         .remove => unawaited(_remove(context, ref)),
       },
       itemBuilder: (context) => [
         PopupMenuItem(value: .test, child: Text(strings.serverTest)),
+        if (profile.connection is TransmissionConnection)
+          PopupMenuItem(value: .edit, child: Text(strings.serverEdit)),
         PopupMenuItem(value: .remove, child: Text(strings.serverRemove)),
       ],
     );
