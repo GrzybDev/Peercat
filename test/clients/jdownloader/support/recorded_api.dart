@@ -6,6 +6,8 @@ import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 
+import '../../http/connection_failures.dart';
+
 /// One call to JDownloader's local API with the answer it got.
 final class Exchange {
   /// Creates the exchange.
@@ -100,6 +102,10 @@ final class ReplayAdapter implements HttpClientAdapter {
   /// The calls without a recording.
   final Calls unexpected = [];
 
+  /// How many of the next calls find their connection closed by the
+  /// server, which never sees them.
+  int closedConnections = 0;
+
   /// The recorded exchanges no call has used yet.
   Iterable<Exchange> get unused => _exchanges.whereNot(_used.contains);
 
@@ -109,6 +115,10 @@ final class ReplayAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    if (closedConnections > 0) {
+      closedConnections--;
+      throw closedConnection(options);
+    }
     final call = _callOf(options);
     calls.add(call);
     final exchange = _exchanges.firstWhereOrNull(

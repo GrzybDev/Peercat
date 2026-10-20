@@ -32,6 +32,26 @@ void main() {
     },
   );
 
+  test('repeats a read once when JDownloader closed the connection under '
+      'it', () async {
+    jd.closedConnections = 1;
+
+    expect(await api.call('/jd/version', const []), isNotNull);
+    expect(jd.closedConnections, 0);
+    expect(jd.calls, hasLength(1));
+  });
+
+  test('never repeats a change, which JDownloader may have carried out '
+      'before the connection closed', () async {
+    jd.closedConnections = 1;
+
+    await expectLater(
+      api.call('/downloadcontroller/start', const []),
+      throwsA(isA<Unreachable>()),
+    );
+    expect(jd.calls, isEmpty);
+  });
+
   test('reports an error by the type JDownloader gives it', () async {
     await expectLater(
       api.call('/events/listen', [1]),

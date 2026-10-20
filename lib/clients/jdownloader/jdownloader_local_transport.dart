@@ -34,8 +34,9 @@ final class JdLocalTransport implements JdTransport {
     try {
       // The parameters stay native JSON values here: the local API encodes
       // each of them again, unlike My.JDownloader.
-      response = await _http.dio.post<String>(
+      response = await _http.post(
         path,
+        readOnly: readsOnly(path),
         data: jsonEncode({'url': path, 'params': params, 'apiVer': 1}),
         cancelToken: cancelToken,
         options: Options(

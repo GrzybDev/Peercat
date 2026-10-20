@@ -8,12 +8,14 @@ import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_client.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_mapping.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_transport.dart';
+import 'package:peercat/clients/jdownloader/my_jdownloader_secrets.dart';
 import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 
+import '../http/connection_failures.dart';
 import 'support/recorded_api.dart';
 import 'support/scenarios.dart';
 
@@ -526,6 +528,52 @@ void main() {
     expect((subscribe.params.first! as List).first, r'^downloads\.');
     expect(jd.unexpected, isEmpty);
   });
+
+  for (final (name, create) in [
+    (
+      'the local API',
+      () => JDownloaderClient.local(
+        serverId: 'desk',
+        connection: JDownloaderLocalConnection(
+          address: Uri.parse('http://127.0.0.1:3128'),
+        ),
+      ),
+    ),
+    (
+      'My.JDownloader',
+      () => JDownloaderClient.myJDownloader(
+        serverId: 'desk',
+        connection: const MyJDownloaderConnection(
+          email: 'cat@example.org',
+          deviceId: 'nas',
+          deviceName: 'NAS',
+        ),
+        secrets: MyJDownloaderSecrets(
+          email: 'cat@example.org',
+          loginSecret: null,
+          deviceSecret: Uint8List(32),
+          sessionToken: 'a1b2c3d4',
+          regainToken: 'e5f6a7b8',
+          serverToken: Uint8List(32),
+        ),
+      ),
+    ),
+  ]) {
+    test('keeps an unused connection to $name open for 70 s, above the minute '
+        'between polls in the tray', () async {
+      final client = create();
+      addTearDown(client.close);
+
+      final clients = await runOffline(
+        () => expectLater(client.connect(), throwsA(isA<Unreachable>())),
+      );
+
+      expect(
+        {for (final http in clients) http.idleTimeout},
+        {const Duration(seconds: 70)},
+      );
+    });
+  }
 
   group('with a fake transport', () {
     test('stays silent through the relay', () async {

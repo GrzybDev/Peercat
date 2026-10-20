@@ -46,6 +46,11 @@ final class TransmissionClient implements DownloadClient {
   static const _fullSweep = Duration(seconds: 60);
   static const _sessionRefresh = Duration(seconds: 30);
 
+  // Above the 30 s between polls in the tray, so that polls share one
+  // connection, and below the 50 s after which the daemon's libevent closes
+  // it, so that the daemon never closes one as a request sets out on it.
+  static const _idleTimeout = Duration(seconds: 40);
+
   static const _sessionFields = [
     'download_dir',
     'speed_limit_down',
@@ -92,6 +97,7 @@ final class TransmissionClient implements DownloadClient {
     for (final address in _connection.addresses) {
       final http = ServerHttp(
         baseUri: address,
+        idleTimeout: _idleTimeout,
         username: _connection.username,
         password: _password,
         pinnedCertificate: _connection.pinnedCertificate,

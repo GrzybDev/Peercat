@@ -54,10 +54,16 @@ final class Unreachable extends ClientFailure {
   /// Creates the failure.
   ///
   /// [cause] the underlying error, for logs.
-  const new(this.cause);
+  /// [notConnected] whether no connection to the server could be opened, so
+  /// that the failed request never reached it.
+  const new(this.cause, {this.notConnected = false});
 
   /// The underlying error, for logs.
   final Object cause;
+
+  /// Whether no connection to the server could be opened, so that the failed
+  /// request never reached it.
+  final bool notConnected;
 }
 
 /// The server did not answer in time.

@@ -5,6 +5,8 @@ import 'package:dio/dio.dart';
 import 'package:peercat/clients/http/server_http.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_crypto.dart';
 
+import '../../http/connection_failures.dart';
+
 /// An error the fake device answers a call with.
 final class FakeDeviceError implements Exception {
   /// Creates the error.
@@ -76,6 +78,10 @@ final class FakeMyJDownloader implements HttpClientAdapter {
   /// Answers every call with this server error type and status.
   (int, String)? serverError;
 
+  /// How many of the next calls find their connection closed by the
+  /// server, which never sees them.
+  int closedConnections = 0;
+
   /// Creates a connection to this fake.
   ///
   /// [base] the address the connection believes it reaches.
@@ -88,6 +94,10 @@ final class FakeMyJDownloader implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    if (closedConnections > 0) {
+      closedConnections--;
+      throw closedConnection(options);
+    }
     final uri = options.uri;
     calls.add(uri.path);
     origins.add(uri.origin);

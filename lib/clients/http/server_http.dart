@@ -13,6 +13,8 @@ final class ServerHttp {
   ///
   /// [baseUri] the address requests are relative to.
   /// [timeout] how long to wait for a connection and for each answer.
+  /// [_idleTimeout] how long an unused connection stays open for the next
+  /// request.
   /// [username] the user name for HTTP authentication, if any.
   /// [password] the password for HTTP authentication, if any.
   /// [pinnedCertificate] the SHA-256 fingerprint of a trusted self-signed
@@ -20,6 +22,7 @@ final class ServerHttp {
   new({
     required Uri baseUri,
     Duration timeout = const Duration(seconds: 15),
+    this._idleTimeout = const Duration(seconds: 15),
     String? username,
     String? password,
     String? pinnedCertificate,
@@ -43,8 +46,40 @@ final class ServerHttp {
   /// The client requests go through.
   late final Dio dio;
 
+  final Duration _idleTimeout;
   final String? _pinnedCertificate;
   X509Certificate? _rejectedCertificate;
+
+  /// Posts a request and returns the answer; a request that only reads is
+  /// sent once more when its connection broke under it, as a connection does
+  /// when the server has just closed it after an earlier request.
+  ///
+  /// [path] the path, relative to the server's address.
+  /// [readOnly] whether the request changes nothing on the server, which
+  /// may then get it twice.
+  /// [data] the request's body.
+  /// [options] the request's options.
+  /// [cancelToken] cancels the request.
+  Future<Response<String>> post(
+    String path, {
+    required bool readOnly,
+    Object? data,
+    Options? options,
+    CancelToken? cancelToken,
+  }) async {
+    Future<Response<String>> send() => dio.post<String>(
+      path,
+      data: data,
+      options: options,
+      cancelToken: cancelToken,
+    );
+    try {
+      return await send();
+    } on DioException catch (error) {
+      if (!readOnly || !_brokeUnderRequest(error)) rethrow;
+    }
+    return await send();
+  }
 
   /// Translates a failed request into the reason shown to the user.
   ///
@@ -65,7 +100,10 @@ final class ServerHttp {
         429 => RateLimited(retryAfter: retryAfterOf(error.response)),
         _ => ServerError(error.response?.statusMessage ?? '${error.response}'),
       },
-      _ => Unreachable(error.error ?? error),
+      _ => Unreachable(
+        error.error ?? error,
+        notConnected: _notConnected(error),
+      ),
     };
   }
 
@@ -85,13 +123,30 @@ final class ServerHttp {
     return seconds == null ? null : Duration(seconds: seconds);
   }
 
-  HttpClient _createClient() =>
-      HttpClient()
-        ..badCertificateCallback = (certificate, host, port) {
-          if (_pinnedCertificate == fingerprintOf(certificate)) return true;
-          _rejectedCertificate = certificate;
-          return false;
-        };
+  // dio reports a connection that could not open as a connection error with
+  // a SocketException, and one that broke under the request as a connection
+  // error with an HttpException or an unknown error with a SocketException.
+  // A fresh connection the server dropped unanswered looks the same, so a
+  // read may go out twice. A reply that is not HTTP is an unknown error with
+  // an HttpException, which a second try would not get past.
+  static bool _brokeUnderRequest(DioException error) => switch (error) {
+    DioException(type: .connectionError, error: HttpException()) => true,
+    DioException(type: .unknown, error: SocketException()) => true,
+    _ => false,
+  };
+
+  static bool _notConnected(DioException error) => switch (error) {
+    DioException(type: .connectionError, error: SocketException()) => true,
+    _ => false,
+  };
+
+  HttpClient _createClient() => HttpClient()
+    ..idleTimeout = _idleTimeout
+    ..badCertificateCallback = (certificate, host, port) {
+      if (_pinnedCertificate == fingerprintOf(certificate)) return true;
+      _rejectedCertificate = certificate;
+      return false;
+    };
 
   static String _basicAuth(String username, String? password) =>
       'Basic ${base64Encode(utf8.encode('$username:${password ?? ''}'))}';

@@ -30,6 +30,12 @@ final class TransmissionRpc {
 
   static const _sessionHeader = 'X-Transmission-Session-Id';
   static const _versionHeader = 'X-Transmission-Rpc-Version';
+  static const _reads = {
+    'session_get',
+    'session_stats',
+    'torrent_get',
+    'free_space',
+  };
 
   final ServerHttp _http;
   _Dialect? _dialect;
@@ -55,7 +61,10 @@ final class TransmissionRpc {
       },
     );
     final probeTag = ++_lastTag;
-    var response = await _post(() => _envelope(call, probeTag));
+    var response = await _post(
+      () => _envelope(call, probeTag),
+      readOnly: _readOnly([call]),
+    );
     if (_dialect == null) {
       // No 409 came, as behind a proxy that keeps its own session id; only
       // a JSON-RPC server answers the probe in kind.
@@ -63,7 +72,10 @@ final class TransmissionRpc {
       _dialect = isJsonRpc ? .jsonRpc : .legacy;
       if (!isJsonRpc) {
         final tag = ++_lastTag;
-        response = await _post(() => _envelope(call, tag));
+        response = await _post(
+          () => _envelope(call, tag),
+          readOnly: _readOnly([call]),
+        );
       }
     }
     final session = _result(response, call.$1);
@@ -90,13 +102,20 @@ final class TransmissionRpc {
     if (_active == .legacy || calls.length == 1) {
       return [
         for (final (index, call) in calls.indexed)
-          _result(await _post(() => _envelope(call, tags[index])), call.$1),
+          _result(
+            await _post(
+              () => _envelope(call, tags[index]),
+              readOnly: _readOnly([call]),
+            ),
+            call.$1,
+          ),
       ];
     }
     final response = await _post(
       () => [
         for (final (index, call) in calls.indexed) _envelope(call, tags[index]),
       ],
+      readOnly: _readOnly(calls),
     );
     if (response is! List) throw const ProtocolError('Batch without a list');
     final byTag = {
@@ -167,11 +186,15 @@ final class TransmissionRpc {
     return arguments;
   }
 
-  Future<Object?> _post(Object Function() body) async {
+  Future<Object?> _post(
+    Object Function() body, {
+    required bool readOnly,
+  }) async {
     for (var attempt = 0; ; attempt++) {
       try {
-        final response = await _http.dio.post<String>(
+        final response = await _http.post(
           '',
+          readOnly: readOnly,
           data: jsonEncode(body()),
           options: Options(
             responseType: .plain,
@@ -249,6 +272,9 @@ final class TransmissionRpc {
 
   static int _majorOf(Object? version) =>
       int.tryParse('$version'.split('.').first) ?? 0;
+
+  static bool _readOnly(List<RpcCall> calls) =>
+      calls.every((call) => _reads.contains(call.$1));
 
   static String _plainText(Object? body) => '${body ?? ''}'
       .replaceAll(RegExp('<[^>]*>'), ' ')

@@ -68,12 +68,21 @@ final class JDownloaderClient implements DownloadClient {
     JdLocalTransport(
       ServerHttp(
         baseUri: connection.address,
+        idleTimeout: jdIdleTimeout,
         username: connection.username,
         password: password,
         pinnedCertificate: connection.pinnedCertificate,
       ),
     ),
   );
+
+  /// Checks the device's direct connection, for a server reached through
+  /// My.JDownloader; null for other connections.
+  Future<DirectConnectionReport?> checkDirectConnection() async =>
+      switch (_transport) {
+        final MyJDownloaderTransport transport => await transport.checkDirect(),
+        _ => null,
+      };
 
   static const _downloads = '/downloadsV2';
   static const _grabber = '/linkgrabberv2';

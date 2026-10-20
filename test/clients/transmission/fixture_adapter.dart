@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../http/connection_failures.dart';
+
 /// Replays HTTP exchanges recorded from a real Transmission daemon and fails
 /// the test unless the client sends exactly the recorded requests.
 ///
@@ -32,6 +34,11 @@ final class FixtureAdapter implements HttpClientAdapter {
   /// Ports where connecting fails as if nothing listened there.
   final deadPorts = <int>{};
 
+  /// Failures that the next requests meet instead of the recording, which
+  /// keeps its place for the requests after them.
+  final failures = <DioException Function(RequestOptions options)>[];
+
+  /// Whether every recorded request was sent.
   bool get finished => requests.length == exchanges.length;
 
   @override
@@ -40,13 +47,8 @@ final class FixtureAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
-    if (deadPorts.contains(options.uri.port)) {
-      throw DioException.connectionError(
-        requestOptions: options,
-        reason: 'Connection refused',
-        error: const SocketException('Connection refused'),
-      );
-    }
+    if (deadPorts.contains(options.uri.port)) throw refusedConnection(options);
+    if (failures.isNotEmpty) throw failures.removeAt(0)(options);
     final builder = BytesBuilder(copy: false);
     await requestStream?.forEach(builder.add);
     final body = jsonDecode(utf8.decode(builder.takeBytes()));

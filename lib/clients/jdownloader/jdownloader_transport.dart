@@ -4,6 +4,21 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:peercat/clients/download_client.dart';
 
+/// How long an unused connection to JDownloader or My.JDownloader stays
+/// open: above the minute between polls in the tray, so that polls share
+/// their connections.
+const jdIdleTimeout = Duration(seconds: 70);
+
+/// Whether a method of JDownloader's API only reads, so that JDownloader may
+/// get a call to it twice; besides `version` and `ping`, the API names its
+/// reading methods get, query, list or is, alone or followed by a
+/// capitalised word, as in `listEnum`.
+///
+/// [path] the namespace and method, such as `/downloadsV2/queryLinks`.
+bool readsOnly(String path) => _reader.hasMatch(path);
+
+final _reader = RegExp(r'/((get|query|list|is)([A-Z]\w*)?|version|ping)$');
+
 /// One way of calling JDownloader's API: through My.JDownloader, directly in
 /// the network or through the local API.
 abstract interface class JdTransport {

@@ -34,12 +34,11 @@ void main() {
     );
   }
 
-  Future<Object?> ping(MyJDownloaderSession session) => session.callDevice(
-    session.relay,
-    server.deviceId,
-    '/device/ping',
-    const [],
-  );
+  Future<Object?> call(MyJDownloaderSession session, String path) =>
+      session.callDevice(session.relay, server.deviceId, path, const []);
+
+  Future<Object?> ping(MyJDownloaderSession session) =>
+      call(session, '/device/ping');
 
   group('signIn', () {
     test('keeps derived secrets and the session, never the password', () async {
@@ -256,6 +255,40 @@ void main() {
         ping(session),
         throwsA(isA<JdError>().having((e) => e.type, 'type', 'FILE_NOT_FOUND')),
       );
+    });
+
+    test('repeats a read once when the relay closed the connection under '
+        'it', () async {
+      final session = await signedIn();
+      server.closedConnections = 1;
+
+      expect(await call(session, '/downloadsV2/queryLinks'), isTrue);
+      expect(server.closedConnections, 0);
+      expect(server.deviceRequests, hasLength(1));
+    });
+
+    test('never repeats a change, which the device may have carried out '
+        'before the connection closed', () async {
+      final session = await signedIn();
+      server.closedConnections = 1;
+
+      await expectLater(
+        call(session, '/downloadsV2/forceDownload'),
+        throwsA(isA<Unreachable>()),
+      );
+      expect(server.deviceRequests, isEmpty);
+    });
+
+    test('reports Unreachable when the repeated read finds its connection '
+        'closed too', () async {
+      final session = await signedIn();
+      server.closedConnections = 2;
+
+      await expectLater(
+        call(session, '/downloadsV2/queryLinks'),
+        throwsA(isA<Unreachable>()),
+      );
+      expect(server.closedConnections, 0);
     });
   });
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/torrent_file/torrent_metainfo.dart';
@@ -13,6 +14,7 @@ import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 
+import '../http/connection_failures.dart';
 import 'fixture_adapter.dart';
 
 // The fixtures were recorded from linuxserver/transmission 3.00, 4.0.6 and
@@ -1002,6 +1004,83 @@ void main() {
         await replay.finish();
       });
     }
+  });
+
+  group('kept connections', () {
+    Future<_Replay> connected() async {
+      final replay = _Replay(_v413, 'poll');
+      await replay.client.connect();
+      return replay;
+    }
+
+    for (final daemon in _daemons) {
+      test('on ${daemon.version} repeat a poll once when the daemon closed '
+          'the connection under it', () async {
+        final replay = _Replay(daemon, 'poll');
+        await replay.client.connect();
+        replay.adapter.failures.add(closedConnection);
+
+        final snapshot = await replay.client.poll();
+
+        expect(snapshot.items, hasLength(9));
+        expect(replay.adapter.failures, isEmpty);
+      });
+    }
+
+    test('never repeat a command, which the daemon may have carried out '
+        'before the connection closed', () async {
+      final replay = await connected();
+      await replay.client.poll();
+      final sent = replay.adapter.requests.length;
+      replay.adapter.failures.add(closedConnection);
+
+      await expectLater(
+        replay.client.execute(StopItems([_id(_album)])),
+        throwsA(isA<Unreachable>()),
+      );
+      expect(replay.adapter.requests, hasLength(sent));
+    });
+
+    test('report Unreachable when the repeated poll finds its connection '
+        'closed too', () async {
+      final replay = await connected();
+      replay.adapter.failures.addAll([closedConnection, closedConnection]);
+
+      await expectLater(replay.client.poll(), throwsA(isA<Unreachable>()));
+      expect(replay.adapter.failures, isEmpty);
+      expect(replay.adapter.requests, hasLength(2), reason: 'connect only');
+    });
+
+    test('stay open for 40 s, above the 30 s between polls in the tray and '
+        'below the 50 s after which the daemon closes them', () async {
+      final client = TransmissionClient(
+        serverId: 'server-1',
+        connection: TransmissionConnection(addresses: [_v413.address]),
+      );
+      addTearDown(client.close);
+
+      final clients = await runOffline(
+        () => expectLater(client.connect(), throwsA(isA<Unreachable>())),
+      );
+
+      expect(
+        [for (final http in clients) http.idleTimeout],
+        [const Duration(seconds: 40)],
+      );
+    });
+
+    test('do not repeat a poll the daemon did not answer in time', () async {
+      final replay = await connected();
+      replay.adapter.failures.add(
+        (options) => DioException.receiveTimeout(
+          timeout: options.receiveTimeout!,
+          requestOptions: options,
+        ),
+      );
+
+      await expectLater(replay.client.poll(), throwsA(isA<TimedOut>()));
+      expect(replay.adapter.requests, hasLength(2), reason: 'connect only');
+    });
   });
 
   test('every recorded change names its torrents explicitly', () {

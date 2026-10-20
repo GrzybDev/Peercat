@@ -8,6 +8,37 @@ import 'package:peercat/clients/http/server_http.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_transport.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
 
+/// What a device offered for a direct connection and what trying it gave.
+final class const DirectConnectionReport({
+  /// The device's direct connection mode as JDownloader names it: `NONE`,
+  /// `LAN`, `LAN_WAN_MANUAL` or `LAN_WAN_UPNP`.
+  required final String mode,
+
+  /// The addresses the device offered, each with what trying it gave.
+  required final List<DirectAddressCheck> addresses,
+}) {
+  /// Creates the report.
+  this;
+}
+
+/// One address a device offered for a direct connection.
+final class const DirectAddressCheck({
+  /// The host, an IP address as the device reports it.
+  required final String host,
+
+  /// The port.
+  required final int port,
+
+  /// The address that answered, with its scheme, or null when none did.
+  final Uri? reached,
+
+  /// Why the last try failed, when the address did not answer.
+  final Exception? failure,
+}) {
+  /// Creates the check.
+  this;
+}
+
 /// Calls a device of a My.JDownloader account directly in the network when
 /// the device can be reached that way, otherwise through the relay.
 final class MyJDownloaderTransport implements JdTransport {
@@ -67,10 +98,13 @@ final class MyJDownloaderTransport implements JdTransport {
           timeout: timeout ?? _callTimeout,
           cancelToken: cancelToken,
         );
-      } on Unreachable {
+      } on Unreachable catch (failure) {
         _dropDirect();
         if (cancelToken?.isCancelled ?? false) rethrow;
-        // Nothing reached the device, so the relay may safely try again.
+        // A change whose connection broke under it may have been carried
+        // out, so the relay repeats only reads and changes that never
+        // reached the device.
+        if (!failure.notConnected && !readsOnly(path)) rethrow;
       } on Unauthorized {
         // The device caches a failed check of the session for a minute, so
         // only the relay can tell whether the session really ended.
@@ -110,19 +144,9 @@ final class MyJDownloaderTransport implements JdTransport {
   Future<void> _findDirect() async {
     _nextProbe = DateTime.now().add(_probeInterval);
     try {
-      final infos = await _session.callDevice(
-        _session.relay,
-        _deviceId,
-        '/device/getDirectConnectionInfos',
-        const [],
-        timeout: _probeTimeout,
+      final direct = await _firstReachable(
+        _addressesOf(await _directConnectionInfos()),
       );
-      final direct = await _firstReachable([
-        if (infos case {'infos': final List<Object?> addresses})
-          for (final address in addresses)
-            if (address case {'ip': final String ip, 'port': final int port})
-              (ip.replaceAll(RegExp(r'[\[\]]'), ''), port),
-      ]);
       // A device found after close() would keep its connection open.
       if (_closed) {
         direct?.dio.close(force: true);
@@ -134,13 +158,29 @@ final class MyJDownloaderTransport implements JdTransport {
     }
   }
 
+  Future<Object?> _directConnectionInfos() => _session.callDevice(
+    _session.relay,
+    _deviceId,
+    '/device/getDirectConnectionInfos',
+    const [],
+    timeout: _probeTimeout,
+  );
+
+  static List<(String, int)> _addressesOf(Object? infos) => [
+    if (infos case {'infos': final List<Object?> addresses})
+      for (final address in addresses)
+        if (address case {'ip': final String ip, 'port': final int port})
+          (ip.replaceAll(RegExp(r'[\[\]]'), ''), port),
+  ];
+
   Future<ServerHttp?> _firstReachable(List<(String, int)> addresses) {
     final found = Completer<ServerHttp?>();
     var pending = addresses.length;
     if (pending == 0) return Future.value();
     for (final (host, port) in addresses) {
       unawaited(
-        _reach(host, port).then((http) {
+        _reach(host, port).then((result) {
+          final http = result.http;
           pending--;
           if (http != null && !found.isCompleted) {
             found.complete(http);
@@ -156,7 +196,11 @@ final class MyJDownloaderTransport implements JdTransport {
 
   // Plain HTTP first: the device's TLS certificate is self-signed and the
   // payload is encrypted end to end either way.
-  Future<ServerHttp?> _reach(String host, int port) async {
+  Future<({ServerHttp? http, Exception? failure})> _reach(
+    String host,
+    int port,
+  ) async {
+    Exception? failure;
     for (final scheme in const ['http', 'https']) {
       final http = _directHttp(Uri(scheme: scheme, host: host, port: port));
       try {
@@ -167,13 +211,38 @@ final class MyJDownloaderTransport implements JdTransport {
           const [],
           timeout: _probeTimeout,
         );
-        if (pong == true) return http;
-      } on Exception {
-        // Not reachable this way.
+        if (pong == true) return (http: http, failure: null);
+        failure = ProtocolError('Ping answered $pong');
+      } on Exception catch (error) {
+        failure = error;
       }
       http.dio.close(force: true);
     }
-    return null;
+    return (http: null, failure: failure);
+  }
+
+  /// Tries every address the device offers for a direct connection and
+  /// reports what each gave, without changing where calls go.
+  Future<DirectConnectionReport> checkDirect() async {
+    final infos = await _directConnectionInfos();
+    final checks = await Future.wait([
+      for (final (host, port) in _addressesOf(infos))
+        _reach(host, port).then((result) {
+          result.http?.dio.close(force: true);
+          return DirectAddressCheck(
+            host: host,
+            port: port,
+            reached: result.http == null
+                ? null
+                : Uri.parse(result.http!.dio.options.baseUrl),
+            failure: result.failure,
+          );
+        }),
+    ]);
+    return DirectConnectionReport(
+      mode: infos is Map ? '${infos['mode']}' : '',
+      addresses: checks,
+    );
   }
 
   void _dropDirect() {
@@ -186,6 +255,7 @@ final class MyJDownloaderTransport implements JdTransport {
       ServerHttp(baseUri: address, timeout: _probeTimeout)
         ..dio.httpClientAdapter = IOHttpClientAdapter(
           createHttpClient: () => HttpClient()
+            ..idleTimeout = jdIdleTimeout
             // JDownloader generates its own certificate, which cannot be
             // pinned before the first call; accepting it exposes nothing
             // because every payload is AES-encrypted with the device key.

@@ -136,6 +136,7 @@ final class MyJDownloaderSession {
     final response = await _post(
       http,
       '/t_${secrets.sessionToken}_$deviceId$path',
+      readOnly: readsOnly(path),
       data: encryptPayload(key, request),
       contentType: 'application/aesjson-jd; charset=utf-8',
       timeout: timeout,
@@ -302,14 +303,16 @@ final class MyJDownloaderSession {
   static Future<Response<String>> _post(
     ServerHttp http,
     String path, {
+    bool readOnly = false,
     String? data,
     String? contentType,
     Duration? timeout,
     CancelToken? cancelToken,
   }) async {
     try {
-      return await http.dio.post<String>(
+      return await http.post(
         path,
+        readOnly: readOnly,
         data: data,
         cancelToken: cancelToken,
         options: Options(
@@ -367,6 +370,7 @@ final class MyJDownloaderSession {
   static ServerHttp _relayHttp() => ServerHttp(
     baseUri: myJDownloaderServer,
     timeout: const Duration(seconds: 20),
+    idleTimeout: jdIdleTimeout,
   );
 }
 
