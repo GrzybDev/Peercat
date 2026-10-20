@@ -22,5 +22,11 @@
   "intakeMagnet": "Link magnet",
   "intakeTorrent": "Plik .torrent",
   "fileTypeContainer": "Kontener z linkami",
-  "intakeContainer": "Kontener z linkami ({type})"
+  "intakeContainer": "Kontener z linkami ({type})",
+  "navDashboard": "Pulpit",
+  "navTransfers": "Transfery",
+  "navAdd": "Dodaj",
+  "navStats": "Statystyki",
+  "navServers": "Serwery",
+  "navSettings": "Ustawienia"
 }

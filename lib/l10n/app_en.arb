@@ -36,5 +36,11 @@
         "type": "String"
       }
     }
-  }
+  },
+  "navDashboard": "Dashboard",
+  "navTransfers": "Transfers",
+  "navAdd": "Add",
+  "navStats": "Statistics",
+  "navServers": "Servers",
+  "navSettings": "Settings"
 }

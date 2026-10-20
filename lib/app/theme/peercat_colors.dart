@@ -282,11 +282,71 @@ final class const PeercatColors({
     ],
   );
 
+  /// The dark tokens with black surfaces, for OLED screens, where unlit
+  /// pixels save power; cards stay apart by their outlines.
+  static final PeercatColors pureBlack = dark._withSurfaces(
+    bg: const Color(0xFF000000),
+    surface: const Color(0xFF080B12),
+    raise: const Color(0xFF0E131E),
+    sunk: const Color(0xFF05070C),
+  );
+
   /// The tokens of the theme around [context].
   ///
   /// [context] a context under the app's theme.
   static PeercatColors of(BuildContext context) =>
       Theme.of(context).extension<PeercatColors>()!;
+
+  PeercatColors _withSurfaces({
+    required Color bg,
+    required Color surface,
+    required Color raise,
+    required Color sunk,
+  }) => PeercatColors(
+    bg: bg,
+    surface: surface,
+    raise: raise,
+    sunk: sunk,
+    sunk2: sunk2,
+    scrim: scrim,
+    ink: ink,
+    ink2: ink2,
+    muted: muted,
+    faint: faint,
+    line: line,
+    line2: line2,
+    accent: accent,
+    onAccent: onAccent,
+    accentSoft: accentSoft,
+    accentText: accentText,
+    down: down,
+    downSoft: downSoft,
+    up: up,
+    upSoft: upSoft,
+    upText: upText,
+    onDirection: onDirection,
+    good: good,
+    goodSoft: goodSoft,
+    goodText: goodText,
+    attn: attn,
+    attnFill: attnFill,
+    attnSoft: attnSoft,
+    attnText: attnText,
+    onAttn: onAttn,
+    bad: bad,
+    badSoft: badSoft,
+    badText: badText,
+    onBad: onBad,
+    srvTeal: srvTeal,
+    srvViolet: srvViolet,
+    srvRaspberry: srvRaspberry,
+    srvSlate: srvSlate,
+    srvCocoa: srvCocoa,
+    onServer: onServer,
+    chartGrid: chartGrid,
+    cardShadow: cardShadow,
+    overlayShadow: overlayShadow,
+  );
 
   @override
   PeercatColors copyWith() => this;

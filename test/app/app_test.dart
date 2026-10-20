@@ -1,34 +1,31 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:peercat/app/app.dart';
-import 'package:peercat/app/providers.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
-import 'package:peercat/platform/notifications/notification_service.dart';
+import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/data/preferences.dart';
+
+import '../support/app_harness.dart';
 
 void main() {
-  testWidgets('follows the system between the light and dark themes', (
-    tester,
-  ) async {
+  testWidgets('follows the system between the light and dark themes, and '
+      'the theme chosen in the settings over it', (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = .dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          notificationServiceProvider.overrideWithValue(NotificationService()),
-        ],
-        child: const PeercatApp(),
-      ),
-    );
+    final container = await pumpPeercat(tester);
     PeercatColors colors() =>
-        PeercatColors.of(tester.element(find.byType(Scaffold)));
+        PeercatColors.of(tester.element(find.byType(Scaffold).first));
 
     expect(colors().bg, PeercatColors.dark.bg);
 
     tester.platformDispatcher.platformBrightnessTestValue = .light;
     await tester.pumpAndSettle();
-
     expect(colors().bg, PeercatColors.light.bg);
+
+    container
+        .read(settingsProvider.notifier)
+        .update((s) => s.copyWith(theme: ThemeChoice.dark, pureBlack: true));
+    await tester.pumpAndSettle();
+    expect(colors().bg, PeercatColors.pureBlack.bg);
   });
 }

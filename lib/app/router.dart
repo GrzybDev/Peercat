@@ -1,0 +1,46 @@
+import 'package:animations/animations.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/shell.dart';
+import 'package:peercat/app/theme/peercat_colors.dart';
+import 'package:peercat/app/theme/tokens.dart';
+import 'package:peercat/app/widgets/motion.dart';
+import 'package:peercat/features/integration/integration_page.dart';
+
+/// Creates the app's routes.
+///
+/// [initial] the path the app opens on.
+GoRouter createRouter({String initial = '/'}) => GoRouter(
+  initialLocation: initial,
+  routes: [
+    ShellRoute(
+      builder: (context, state, child) => AppShell(
+        location: state.uri.path,
+        fullScreen: _fullScreen.any(state.uri.path.startsWith),
+        child: child,
+      ),
+      routes: [_top('/', (_) => const IntegrationPage())],
+    ),
+  ],
+);
+
+// Pages that cover the bottom bar on a phone, as a task of their own.
+const _fullScreen = ['/servers/', '/add'];
+
+/// A top destination; switching between them fades through.
+GoRoute _top(String path, Widget Function(GoRouterState state) page) => GoRoute(
+  path: path,
+  pageBuilder: (context, state) => CustomTransitionPage(
+    key: state.pageKey,
+    child: page(state),
+    transitionDuration: motion(context, Motion.sheetIn),
+    reverseTransitionDuration: motion(context, Motion.sheetOut),
+    transitionsBuilder: (context, animation, secondary, child) =>
+        FadeThroughTransition(
+          animation: animation,
+          secondaryAnimation: secondary,
+          fillColor: PeercatColors.of(context).bg,
+          child: child,
+        ),
+  ),
+);

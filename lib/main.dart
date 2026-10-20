@@ -6,9 +6,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:peercat/app/app.dart';
 import 'package:peercat/app/providers.dart';
+import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/features/intake/intake_provider.dart';
+import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat/platform/app_visibility.dart';
 import 'package:peercat/platform/desktop/autostart_service.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
 import 'package:peercat/platform/desktop/single_instance.dart';
@@ -23,19 +26,27 @@ Future<void> main(List<String> arguments) async {
     ),
   );
   final minimized = arguments.contains(AutostartService.minimizedFlag);
+  // The first frame needs the theme, the language and the servers.
+  final preferences = loadPreferences();
   final desktop = Platform.isWindows
       ? DesktopServices.start(minimized: minimized)
       : null;
   final notifications = NotificationService();
-  final container = createAppContainer(
-    overrides: [
-      notificationServiceProvider.overrideWithValue(notifications),
-      desktopServicesProvider.overrideWithValue(desktop),
-    ],
-  );
-  container
-      .read(intakeProvider.notifier)
-      .addAll(IntakeItem.parseAll(arguments));
+  final container =
+      createAppContainer(
+          overrides: [
+            notificationServiceProvider.overrideWithValue(notifications),
+            desktopServicesProvider.overrideWithValue(desktop),
+            preferencesProvider.overrideWithValue(await preferences),
+            appVisibilityProvider.overrideWithValue(
+              AppVisibility(window: desktop?.window.visible),
+            ),
+          ],
+        )
+        // Keeps every server's session running while no screen shows it, for
+        // the tray and notifications.
+        ..listen(allSessionsProvider, (_, _) {})
+        ..read(intakeProvider.notifier).addAll(IntakeItem.parseAll(arguments));
   runApp(
     UncontrolledProviderScope(container: container, child: const PeercatApp()),
   );

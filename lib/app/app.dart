@@ -1,10 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/router.dart';
 import 'package:peercat/app/theme/peercat_theme.dart';
 import 'package:peercat/app/window_title_bar.dart';
-import 'package:peercat/features/integration/integration_page.dart';
+import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/data/preferences.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat/platform/app_visibility.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
+
+/// The app's navigation, opened on the start screen chosen in the settings.
+final routerProvider = Provider<GoRouter>((ref) {
+  final start = ref.read(settingsProvider).startScreen;
+  final router = createRouter(
+    initial: start == .transfers ? '/transfers' : '/',
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
 
 /// The root widget of Peercat.
 class PeercatApp extends ConsumerWidget {
@@ -15,12 +29,19 @@ class PeercatApp extends ConsumerWidget {
   // theme animates the whole app.
   static final ThemeData _theme = PeercatTheme.light();
   static final ThemeData _darkTheme = PeercatTheme.dark();
+  static final ThemeData _blackTheme = PeercatTheme.dark(pureBlack: true);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final desktop = ref.watch(desktopServicesProvider);
+    final (theme, pureBlack, language) = ref.watch(
+      settingsProvider.select((s) => (s.theme, s.pureBlack, s.language)),
+    );
+    final visibility = ref.watch(appVisibilityProvider);
 
-    return MaterialApp(
+    return MaterialApp.router(
+      routerConfig: ref.watch(routerProvider),
+      debugShowCheckedModeBanner: false,
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       // The generated list brings the SDK's Material localisations, which the
       // material_ui widgets do not read.
@@ -29,17 +50,29 @@ class PeercatApp extends ConsumerWidget {
         ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
+      locale: language == null ? null : Locale(language),
       theme: _theme,
-      darkTheme: _darkTheme,
-      builder: desktop == null
-          ? null
-          : (context, child) => Column(
-              children: [
-                WindowTitleBar(window: desktop.window),
-                Expanded(child: child!),
-              ],
-            ),
-      home: const IntegrationPage(),
+      darkTheme: pureBlack ? _blackTheme : _darkTheme,
+      themeMode: switch (theme) {
+        ThemeChoice.system => ThemeMode.system,
+        ThemeChoice.light => ThemeMode.light,
+        ThemeChoice.dark => ThemeMode.dark,
+      },
+      // While Peercat is hidden nothing animates, and providers that only
+      // widgets listen to pause.
+      builder: (context, child) => ValueListenableBuilder(
+        valueListenable: visibility,
+        builder: (context, visible, child) =>
+            TickerMode(enabled: visible, child: child!),
+        child: desktop == null
+            ? child
+            : Column(
+                children: [
+                  WindowTitleBar(window: desktop.window),
+                  Expanded(child: child!),
+                ],
+              ),
+      ),
     );
   }
 }

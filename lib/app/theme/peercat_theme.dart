@@ -13,7 +13,10 @@ abstract final class PeercatTheme {
   static ThemeData light() => _build(PeercatColors.light, .light);
 
   /// The dark theme.
-  static ThemeData dark() => _build(PeercatColors.dark, .dark);
+  ///
+  /// [pureBlack] whether surfaces are black, for OLED screens.
+  static ThemeData dark({bool pureBlack = false}) =>
+      _build(pureBlack ? PeercatColors.pureBlack : PeercatColors.dark, .dark);
 
   static ThemeData _build(PeercatColors c, Brightness brightness) {
     final scheme = _scheme(c, brightness);
