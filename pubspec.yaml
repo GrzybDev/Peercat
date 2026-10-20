@@ -27,10 +27,10 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   # Pinned: the main package also allows the 4.0 betas.
   flutter_secure_storage_linux: 3.0.3
-  go_router: ^18.1.0
+  go_router: ^18.1.1
   intl: ^0.20.2
   material_symbols_icons: ^4.2960.0
-  material_ui: ^1.7.0
+  material_ui: ^1.8.0
   meta: ^1.19.0
   nativeapi: 0.5.2
   nativeapi_flutter: 0.5.2
