@@ -12,6 +12,7 @@ import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/turtle_icon.dart';
 import 'package:peercat/core/format.dart';
+import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
@@ -24,6 +25,7 @@ import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/filter_sheet.dart';
 import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/features/transfers/transfer_list.dart';
+import 'package:peercat/features/transfers/transfer_table.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
@@ -66,6 +68,7 @@ class TransfersPage extends ConsumerWidget {
           ],
         ),
         actions: [
+          if (AppLayout.of(context).isDesktop) const _ViewToggle(),
           IconButton(
             tooltip: strings.sortAndView,
             onPressed: () => unawaited(showSortSheet(context)),
@@ -146,6 +149,7 @@ class ServerPage extends ConsumerWidget {
           ],
         ),
         actions: [
+          if (AppLayout.of(context).isDesktop) const _ViewToggle(),
           IconButton(
             tooltip: strings.sortAndView,
             onPressed: () => unawaited(showSortSheet(context)),
@@ -191,7 +195,12 @@ class _TransfersFrame extends ConsumerWidget {
         Expanded(child: TransferList(scope: scope)),
       ],
     );
-    final body = layout.isDesktop
+    final table =
+        layout.isDesktop &&
+        ref.watch(settingsProvider.select((s) => s.transfersView)) == .table;
+    final body = table
+        ? _TableMode(scope: scope, header: header)
+        : layout.isDesktop
         ? Row(
             crossAxisAlignment: .stretch,
             children: [
@@ -228,6 +237,77 @@ class _TransfersFrame extends ConsumerWidget {
               ? const SizedBox(width: double.infinity)
               : _SelectionActions(selection: selection),
         ),
+      ),
+    );
+  }
+}
+
+/// The table with the filters beside it.
+class _TableMode extends StatelessWidget {
+  const new({required this.scope, required this.header});
+
+  final String? scope;
+  final List<Widget> header;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = PeercatColors.of(context);
+    return Row(
+      crossAxisAlignment: .stretch,
+      children: [
+        Material(
+          color: colors.surface,
+          child: const SizedBox(width: 232, child: FilterSidebar()),
+        ),
+        VerticalDivider(width: 1, thickness: 1, color: colors.line),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: .stretch,
+            children: [
+              for (final part in header)
+                if (part is! QuickFilters) part,
+              const Padding(
+                padding: EdgeInsets.fromLTRB(10, 0, 12, 6),
+                child: Row(spacing: 2, children: [Spacer(), ColumnsButton()]),
+              ),
+              Divider(height: 1, thickness: 1, color: colors.line),
+              Expanded(child: TransferTable(scope: scope)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Switches the desktop transfer screen between the list and the table.
+class _ViewToggle extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final view = ref.watch(settingsProvider.select((s) => s.transfersView));
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: SegmentedButton<TransfersView>(
+        showSelectedIcon: false,
+        segments: [
+          ButtonSegment(
+            value: .list,
+            icon: const Icon(Symbols.view_agenda_rounded),
+            label: Text(strings.viewList),
+          ),
+          ButtonSegment(
+            value: .table,
+            icon: const Icon(Symbols.table_rows_rounded),
+            label: Text(strings.viewTable),
+          ),
+        ],
+        selected: {view},
+        onSelectionChanged: (value) => ref
+            .read(settingsProvider.notifier)
+            .update((s) => s.copyWith(transfersView: value.single)),
       ),
     );
   }

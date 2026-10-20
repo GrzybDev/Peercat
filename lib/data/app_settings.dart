@@ -108,6 +108,57 @@ enum TransfersView {
   table,
 }
 
+/// A column of the desktop transfer table.
+enum TableColumn {
+  /// The item's name; always shown.
+  name,
+
+  /// The server.
+  server,
+
+  /// The size.
+  size,
+
+  /// How much is done, as a bar.
+  progress,
+
+  /// What the item is doing.
+  state,
+
+  /// The peers sending to the server.
+  seeds,
+
+  /// The peers receiving from the server.
+  peers,
+
+  /// The download speed.
+  downloadSpeed,
+
+  /// The upload speed.
+  uploadSpeed,
+
+  /// The time left.
+  eta,
+
+  /// The share ratio.
+  ratio,
+
+  /// When the item was added.
+  added,
+
+  /// The place in the queue.
+  queue,
+
+  /// The labels.
+  labels,
+
+  /// The folder on the server.
+  folder,
+
+  /// The tracker or the file hosts.
+  tracker,
+}
+
 /// How often the data refreshes while the window is hidden.
 enum HiddenRefresh {
   /// Every 20 seconds.
@@ -229,6 +280,21 @@ final class const AppSettings({
   /// right.
   final bool detailsBelow = true,
 
+  /// The columns of the desktop table, in order.
+  final List<TableColumn> tableColumns = const [
+    .name,
+    .server,
+    .size,
+    .progress,
+    .state,
+    .seeds,
+    .peers,
+    .downloadSpeed,
+    .uploadSpeed,
+    .eta,
+    .ratio,
+  ],
+
   /// What closing the window does on a desktop.
   final CloseAction closeAction = .ask,
 }) {
@@ -304,6 +370,17 @@ final class const AppSettings({
       grouping: pick(Grouping.values, 'grouping', .none),
       transfersView: pick(TransfersView.values, 'transfersView', .list),
       detailsBelow: json['detailsBelow'] != false,
+      tableColumns: switch (json['tableColumns']) {
+        // The name column cannot be hidden, so it is always first.
+        final List<Object?> names => [
+          TableColumn.name,
+          for (final name in names)
+            if (TableColumn.values.asNameMap()[name] case final column?
+                when column != .name)
+              column,
+        ],
+        _ => defaults.tableColumns,
+      },
       closeAction: pick(CloseAction.values, 'closeAction', .ask),
     );
   }
@@ -335,6 +412,7 @@ final class const AppSettings({
     'grouping': grouping.name,
     'transfersView': transfersView.name,
     'detailsBelow': detailsBelow,
+    'tableColumns': [for (final column in tableColumns) column.name],
     'closeAction': closeAction.name,
   };
 
@@ -363,6 +441,7 @@ final class const AppSettings({
   /// [grouping] how lists are grouped.
   /// [transfersView] what the desktop transfer screen shows.
   /// [detailsBelow] whether the table's details panel is below it.
+  /// [tableColumns] the columns of the desktop table, in order.
   /// [closeAction] what closing the window does.
   AppSettings copyWith({
     ThemeChoice? theme,
@@ -388,6 +467,7 @@ final class const AppSettings({
     Grouping? grouping,
     TransfersView? transfersView,
     bool? detailsBelow,
+    List<TableColumn>? tableColumns,
     CloseAction? closeAction,
   }) => AppSettings(
     theme: theme ?? this.theme,
@@ -412,6 +492,7 @@ final class const AppSettings({
     grouping: grouping ?? this.grouping,
     transfersView: transfersView ?? this.transfersView,
     detailsBelow: detailsBelow ?? this.detailsBelow,
+    tableColumns: tableColumns ?? this.tableColumns,
     closeAction: closeAction ?? this.closeAction,
   );
 }

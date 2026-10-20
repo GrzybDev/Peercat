@@ -1,0 +1,651 @@
+import 'dart:math';
+
+import 'package:collection/collection.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/theme/peercat_colors.dart';
+import 'package:peercat/app/theme/tokens.dart';
+import 'package:peercat/app/widgets/monogram.dart';
+import 'package:peercat/app/widgets/sections.dart';
+import 'package:peercat/app/widgets/state_glyph.dart';
+import 'package:peercat/core/format.dart';
+import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/item.dart';
+import 'package:peercat/features/attention/attention.dart';
+import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/transfers/item_presentation.dart';
+import 'package:peercat/features/transfers/transfer_list.dart';
+import 'package:peercat/features/transfers/transfers_model.dart';
+import 'package:peercat/l10n/app_localizations.dart';
+
+/// The width of a column; the name column takes what the others leave.
+double _widthOf(TableColumn column) => switch (column) {
+  .name => 280,
+  .server => 120,
+  .size => 84,
+  .progress => 130,
+  .state => 180,
+  .seeds || .peers || .ratio || .queue => 68,
+  .downloadSpeed || .uploadSpeed => 100,
+  .eta => 92,
+  .added => 136,
+  .labels => 140,
+  .folder => 220,
+  .tracker => 170,
+};
+
+SortKey? _sortOf(TableColumn column) => switch (column) {
+  .name => .name,
+  .size => .size,
+  .progress => .progress,
+  .state => .attention,
+  .downloadSpeed => .downloadSpeed,
+  .uploadSpeed => .uploadSpeed,
+  .eta => .eta,
+  .ratio => .ratio,
+  .added => .added,
+  .queue => .queue,
+  _ => null,
+};
+
+/// The title of a column.
+///
+/// [strings] the texts of the user's language.
+/// [column] the column.
+String columnTitle(AppLocalizations strings, TableColumn column) =>
+    switch (column) {
+      .name => strings.columnName,
+      .server => strings.columnServer,
+      .size => strings.columnSize,
+      .progress => strings.columnDone,
+      .state => strings.columnState,
+      .seeds => strings.columnSeeds,
+      .peers => strings.columnPeers,
+      .downloadSpeed => strings.columnDownload,
+      .uploadSpeed => strings.columnUpload,
+      .eta => strings.columnLeft,
+      .ratio => strings.columnRatio,
+      .added => strings.columnAdded,
+      .queue => strings.columnQueue,
+      .labels => strings.factLabels,
+      .folder => strings.columnFolder,
+      .tracker => strings.columnTracker,
+    };
+
+/// The items the table marks as chosen: the selection, or the focused item
+/// alone.
+final tableTargetsProvider = Provider<List<ItemId>>((ref) {
+  final selection = ref.watch(selectionProvider);
+  final focused = ref.watch(focusedItemProvider);
+  return selection.isNotEmpty ? [...selection] : [?focused];
+});
+
+/// The transfers as a dense table with columns to choose and sort by.
+class TransferTable extends ConsumerStatefulWidget {
+  /// Creates the table.
+  ///
+  /// [scope] the server whose items are shown, or null for all.
+  const new({this.scope, super.key});
+
+  /// The server whose items are shown, or null for all.
+  final String? scope;
+
+  @override
+  ConsumerState<TransferTable> createState() => _TransferTableState();
+}
+
+class _TransferTableState extends ConsumerState<TransferTable> {
+  final _horizontal = ScrollController();
+  final _vertical = ScrollController();
+
+  @override
+  void dispose() {
+    _horizontal.dispose();
+    _vertical.dispose();
+    super.dispose();
+  }
+
+  void _click(ItemId id) {
+    ref.read(selectionProvider.notifier).clear();
+    ref.read(focusedItemProvider.notifier).focused = id;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final listing = ref.watch(listingProvider(widget.scope));
+    final (columns, sort, descending) = ref.watch(
+      settingsProvider.select((s) => (s.tableColumns, s.sort, s.descending)),
+    );
+    final ids = listing.ids.toList();
+    final targets = ref.watch(tableTargetsProvider).toSet();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fixed = columns
+            .where((c) => c != .name)
+            .fold<double>(0, (sum, c) => sum + _widthOf(c));
+        final nameWidth = max(
+          _widthOf(.name),
+          constraints.maxWidth - fixed - 16,
+        );
+        double widthOf(TableColumn c) => c == .name ? nameWidth : _widthOf(c);
+        final total = fixed + nameWidth + 16;
+        return Scrollbar(
+          controller: _horizontal,
+          child: SingleChildScrollView(
+            controller: _horizontal,
+            scrollDirection: .horizontal,
+            child: SizedBox(
+              width: total,
+              child: Column(
+                children: [
+                  _Header(
+                    columns: columns,
+                    widthOf: widthOf,
+                    sort: sort,
+                    descending: descending,
+                  ),
+                  Divider(height: 1, thickness: 1, color: colors.line),
+                  Expanded(
+                    child: ids.isEmpty
+                        ? Center(
+                            child: Text(
+                              listing.total == 0
+                                  ? strings.emptyListBody
+                                  : strings.noMatches,
+                              style: TextStyle(color: colors.muted),
+                            ),
+                          )
+                        : Scrollbar(
+                            controller: _vertical,
+                            child: ListView.builder(
+                              controller: _vertical,
+                              itemExtent: Sizes.tableRow,
+                              itemCount: ids.length,
+                              itemBuilder: (context, index) => _Row(
+                                id: ids[index],
+                                columns: columns,
+                                widthOf: widthOf,
+                                selected: targets.contains(ids[index]),
+                                onTap: () => _click(ids[index]),
+                              ),
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Header extends ConsumerWidget {
+  const new({
+    required this.columns,
+    required this.widthOf,
+    required this.sort,
+    required this.descending,
+  });
+
+  final List<TableColumn> columns;
+  final double Function(TableColumn column) widthOf;
+  final SortKey sort;
+  final bool descending;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final style = Theme.of(context).textTheme.labelMedium!
+        .copyWith(color: colors.ink2);
+    return Material(
+      color: colors.surface,
+      child: SizedBox(
+        height: 30,
+        child: Row(
+          children: [
+            const SizedBox(width: 8),
+            for (final column in columns)
+              SizedBox(
+                width: widthOf(column),
+                child: InkWell(
+                  onTap: switch (_sortOf(column)) {
+                    final key? =>
+                      () => ref
+                          .read(settingsProvider.notifier)
+                          .update(
+                            (s) => s.copyWith(
+                              sort: key,
+                              descending: s.sort == key
+                                  ? !s.descending
+                                  : key != .name,
+                            ),
+                          ),
+                    null => null,
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(
+                      spacing: 2,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            columnTitle(strings, column),
+                            maxLines: 1,
+                            overflow: .ellipsis,
+                            style: style,
+                          ),
+                        ),
+                        if (_sortOf(column) == sort)
+                          Icon(
+                            descending
+                                ? Symbols.arrow_drop_down_rounded
+                                : Symbols.arrow_drop_up_rounded,
+                            size: 18,
+                            color: colors.accent,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Row extends ConsumerWidget {
+  const new({
+    required this.id,
+    required this.columns,
+    required this.widthOf,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ItemId id;
+  final List<TableColumn> columns;
+  final double Function(TableColumn column) widthOf;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final item = ref.watch(
+      sessionProvider(id.serverId).select((s) => s.items[id.nativeId]),
+    );
+    if (item == null) return const SizedBox.shrink();
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final formats = Formats.of(context);
+    final now = ref.watch(clockProvider)();
+    final relative = ref.watch(settingsProvider.select((s) => s.relativeDates));
+    final profile = ref.watch(
+      profilesProvider.select(
+        (p) => p.firstWhereOrNull((p) => p.id == id.serverId),
+      ),
+    );
+    final removing = ref.watch(
+      pendingRemovalsProvider.select((r) => r.containsKey(id)),
+    );
+    final look = ItemPresentation.of(
+      item,
+      strings: strings,
+      formats: formats,
+      colors: colors,
+      now: now,
+      relativeDates: relative,
+    );
+    final text = Theme.of(context).textTheme.bodySmall!.copyWith(
+      color: colors.ink,
+      fontSize: 12.5,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final muted = text.copyWith(color: colors.ink2);
+    final torrent = switch (item.extras) {
+      final TorrentExtras extras => extras,
+      _ => null,
+    };
+    Widget cell(TableColumn column) => switch (column) {
+      .name => Row(
+        spacing: 8,
+        children: [
+          StateGlyph(look.glyphState, size: 18, style: look.styleOf(colors)),
+          Expanded(
+            child: Text(
+              item.name,
+              maxLines: 1,
+              overflow: .ellipsis,
+              style: text.copyWith(fontWeight: .w500),
+            ),
+          ),
+        ],
+      ),
+      .server => Row(
+        spacing: 6,
+        children: [
+          if (profile != null) ...[
+            Monogram(profile, size: 15),
+            Expanded(
+              child: Text(
+                profile.name,
+                maxLines: 1,
+                overflow: .ellipsis,
+                style: text,
+              ),
+            ),
+          ],
+        ],
+      ),
+      .size => _right(
+        item.sizeBytes == null ? '' : formats.bytes(item.sizeBytes!),
+        text,
+      ),
+      .progress => Row(
+        spacing: 8,
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(Radii.progress),
+              child: LinearProgressIndicator(
+                value: item.progress ?? 0,
+                minHeight: 5,
+                color: look.styleOf(colors).bar,
+                backgroundColor: colors.sunk,
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 40,
+            child: _right(
+              item.progress == null ? '' : formats.percent(item.progress!),
+              text,
+            ),
+          ),
+        ],
+      ),
+      .state => Text(
+        look.details.isEmpty ? look.label : '${look.label} · ${look.details}',
+        maxLines: 1,
+        overflow: .ellipsis,
+        style: text.copyWith(color: look.labelColor),
+      ),
+      .seeds => _right(
+        torrent == null ? '' : '${torrent.peersSendingToUs}',
+        muted,
+      ),
+      .peers => _right(
+        torrent == null ? '' : '${torrent.peersGettingFromUs}',
+        muted,
+      ),
+      .downloadSpeed => _right(
+        item.downloadRate == 0 ? '' : formats.speed(item.downloadRate),
+        text,
+      ),
+      .uploadSpeed => _right(
+        item.uploadRate == 0 ? '' : formats.speed(item.uploadRate),
+        text,
+      ),
+      .eta => _right(
+        item.eta == null ? '' : formats.duration(item.eta!),
+        muted,
+      ),
+      .ratio => _right(
+        torrent?.ratio == null ? '' : formats.ratio(torrent!.ratio!),
+        muted,
+      ),
+      .added => Text(
+        item.addedAt == null
+            ? ''
+            : formats.moment(item.addedAt!, now, relative: relative),
+        maxLines: 1,
+        style: muted,
+      ),
+      .queue => _right(
+        torrent == null ? '' : '${torrent.queuePosition + 1}',
+        muted,
+      ),
+      .labels => Text(
+        item.labels.join(', '),
+        maxLines: 1,
+        overflow: .ellipsis,
+        style: muted,
+      ),
+      .folder => Text(
+        item.savePath ?? '',
+        maxLines: 1,
+        overflow: .ellipsis,
+        style: muted,
+      ),
+      .tracker => Text(
+        hostsOf(item).join(', '),
+        maxLines: 1,
+        overflow: .ellipsis,
+        style: muted,
+      ),
+    };
+    return Opacity(
+      opacity: removing ? 0.45 : 1,
+      child: Material(
+        color: selected ? colors.accentSoft : Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Row(
+            children: [
+              const SizedBox(width: 8),
+              for (final column in columns)
+                SizedBox(
+                  width: widthOf(column),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: cell(column),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Widget _right(String value, TextStyle style) =>
+      Text(value, textAlign: .end, maxLines: 1, overflow: .clip, style: style);
+}
+
+/// The filters as a list beside the table, each value with how many items
+/// it has.
+class FilterSidebar extends ConsumerWidget {
+  /// Creates the list.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final filter = ref.watch(transferFilterProvider);
+    final notifier = ref.read(transferFilterProvider.notifier);
+    final sessions = ref.watch(allSessionsProvider);
+    final items = [for (final (_, s) in sessions) ...s.items.values];
+    int count(bool Function(DownloadItem item) test) =>
+        items.where(test).length;
+    final labels = {for (final item in items) ...item.labels}.toList()..sort();
+    final hosts = {for (final item in items) ...hostsOf(item)}.toList()..sort();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
+      children: [
+        Overline(strings.filterState),
+        _Entry(
+          label: strings.filterAll,
+          count: items.length,
+          selected: filter.states.isEmpty,
+          onTap: () => {...filter.states}.forEach(notifier.toggleState),
+        ),
+        for (final state in StateFilter.values)
+          _Entry(
+            label: stateFilterName(strings, state),
+            count: count(state.matches),
+            selected: filter.states.contains(state),
+            onTap: () => notifier.toggleState(state),
+          ),
+        if (sessions.length > 1) ...[
+          Overline(strings.filterServer),
+          for (final (profile, session) in sessions)
+            _Entry(
+              leading: Monogram(profile),
+              label: profile.name,
+              count: session.items.length,
+              selected: filter.servers.contains(profile.id),
+              onTap: () => notifier.toggleServer(profile.id),
+            ),
+        ],
+        if (labels.isNotEmpty) ...[
+          Overline(strings.filterLabels),
+          for (final label in labels)
+            _Entry(
+              leading: const Icon(Symbols.sell_rounded, size: 16),
+              label: label,
+              count: count((i) => i.labels.contains(label)),
+              selected: filter.labels.contains(label),
+              onTap: () => notifier.toggleLabel(label),
+            ),
+          _Entry(
+            leading: const Icon(Symbols.label_off_rounded, size: 16),
+            label: strings.noLabel,
+            count: count((i) => i.extras is TorrentExtras && i.labels.isEmpty),
+            selected: filter.labels.contains(''),
+            onTap: () => notifier.toggleLabel(''),
+          ),
+        ],
+        if (hosts.isNotEmpty) ...[
+          Overline(strings.filterTrackers),
+          for (final host in hosts)
+            _Entry(
+              leading: Icon(
+                items.any(
+                      (i) =>
+                          hostsOf(i).contains(host) &&
+                          {
+                            Problem.tracker,
+                            Problem.offline,
+                          }.contains(problemOf(i)),
+                    )
+                    ? Symbols.warning_rounded
+                    : Symbols.dns_rounded,
+                size: 16,
+              ),
+              label: host,
+              count: count((i) => hostsOf(i).contains(host)),
+              selected: filter.hosts.contains(host),
+              onTap: () => notifier.toggleHost(host),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Entry extends StatelessWidget {
+  const new({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+    this.leading,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme.bodySmall!.copyWith(
+      fontSize: 13,
+      color: selected ? colors.accentText : colors.ink,
+    );
+    return Material(
+      color: selected ? colors.accentSoft : Colors.transparent,
+      borderRadius: BorderRadius.circular(Radii.menuItem),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Radii.menuItem),
+        child: SizedBox(
+          height: Sizes.menuItem - 2,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              spacing: 8,
+              children: [
+                ?leading,
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: text,
+                  ),
+                ),
+                Text('$count', style: text.copyWith(color: colors.muted)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Chooses the table's columns; the name always stays.
+class ColumnsButton extends ConsumerWidget {
+  /// Creates the button.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final columns = ref.watch(settingsProvider.select((s) => s.tableColumns));
+    return MenuAnchor(
+      menuChildren: [
+        for (final column in TableColumn.values)
+          if (column != .name)
+            CheckboxMenuButton(
+              value: columns.contains(column),
+              closeOnActivate: false,
+              onChanged: (shown) => ref
+                  .read(settingsProvider.notifier)
+                  .update(
+                    (s) => s.copyWith(
+                      tableColumns: shown!
+                          ? [
+                              for (final c in TableColumn.values)
+                                if (s.tableColumns.contains(c) || c == column)
+                                  c,
+                            ]
+                          : [
+                              for (final c in s.tableColumns)
+                                if (c != column) c,
+                            ],
+                    ),
+                  ),
+              child: Text(columnTitle(strings, column)),
+            ),
+      ],
+      builder: (context, controller, _) => OutlinedButton.icon(
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+        icon: const Icon(Symbols.view_column_rounded),
+        label: Text(strings.columns),
+      ),
+    );
+  }
+}
