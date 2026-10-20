@@ -5,7 +5,7 @@ import 'package:peercat/app/shell.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/motion.dart';
-import 'package:peercat/features/integration/integration_page.dart';
+import 'package:peercat/features/dashboard/dashboard_page.dart';
 import 'package:peercat/features/servers/servers_page.dart';
 
 /// Creates the app's routes.
@@ -21,7 +21,7 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
         child: child,
       ),
       routes: [
-        _top('/', (_) => const IntegrationPage()),
+        _top('/', (_) => const DashboardPage()),
         _top('/servers', (_) => const ServersPage()),
       ],
     ),

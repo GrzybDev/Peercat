@@ -37,6 +37,115 @@
       }
     }
   },
+  "amountOf": "{done} of {total}",
+  "@amountOf": {
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "percent": "{value}%",
+  "@percent": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "durationSeconds": "{seconds} s",
+  "@durationSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutes": "{minutes} min",
+  "@durationMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationHours": "{hours} h",
+  "@durationHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "durationHoursMinutes": "{hours} h {minutes} min",
+  "@durationHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationDays": "{days} d",
+  "@durationDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "durationDaysHours": "{days} d {hours} h",
+  "@durationDaysHours": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "agoNow": "now",
+  "agoMinutes": "{minutes} min ago",
+  "@agoMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "agoToday": "today {time}",
+  "@agoToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "agoYesterday": "yesterday {time}",
+  "@agoYesterday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dateTime": "{date}, {time}",
+  "@dateTime": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "navDashboard": "Dashboard",
   "navTransfers": "Transfers",
   "navAdd": "Add",
@@ -99,5 +208,252 @@
   "back": "Back",
   "more": "More",
   "programTransmission": "Transmission",
-  "programJdownloader": "JDownloader 2"
+  "programJdownloader": "JDownloader 2",
+  "stateDownloading": "Downloading",
+  "stateSeeding": "Seeding",
+  "stateStopped": "Stopped",
+  "stateQueued": "Queued",
+  "stateQueuedToSeed": "Queued to seed",
+  "stateVerifying": "Verifying data",
+  "stateWaitingForHost": "Waiting for the host",
+  "stateCaptcha": "Captcha",
+  "stateDecision": "Needs a decision",
+  "stateExtracting": "Extracting",
+  "stateFinished": "Finished",
+  "stateError": "Error",
+  "stateOffline": "Unavailable",
+  "stateRemoving": "Removing from the list",
+  "shareRatio": "ratio {ratio}",
+  "@shareRatio": {
+    "placeholders": {
+      "ratio": {
+        "type": "String"
+      }
+    }
+  },
+  "queuePosition": "position {position}",
+  "@queuePosition": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      }
+    }
+  },
+  "linkCount": "{count, plural, =1{1 link} other{{count} links}}",
+  "@linkCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linksOffline": "{offline} of {total} links",
+  "@linksOffline": {
+    "placeholders": {
+      "offline": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "waitsFor": "waits {time}",
+  "@waitsFor": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "inSeconds": "in {seconds} s",
+  "@inSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "activeCount": "{count, plural, =1{1 active} other{{count} active}}",
+  "@activeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sectionAttention": "Needs attention",
+  "sectionActive": "Active",
+  "sectionServers": "Servers",
+  "sectionFinished": "Finished since the last visit",
+  "sectionQuickAdd": "Add quickly",
+  "sectionSpeed": "Total speed",
+  "seeAll": "All",
+  "manage": "Manage",
+  "clear": "Clear",
+  "allTransfers": "All transfers",
+  "since": "since {moment}",
+  "@since": {
+    "placeholders": {
+      "moment": {
+        "type": "String"
+      }
+    }
+  },
+  "moreAttention": "{count} more: {kinds}",
+  "@moreAttention": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "kinds": {
+        "type": "String"
+      }
+    }
+  },
+  "kindCaptcha": "captcha",
+  "kindDialog": "dialog",
+  "kindDiskFull": "no space",
+  "kindOffline": "file",
+  "kindTracker": "tracker",
+  "kindError": "error",
+  "attentionCaptcha": "Captcha code · {name}",
+  "@attentionCaptcha": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "attentionDialog": "{title} · {name}",
+  "@attentionDialog": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "attentionDiskFull": "No space in the download folder",
+  "attentionOffline": "File unavailable · {name}",
+  "@attentionOffline": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "attentionTracker": "Tracker error · {name}",
+  "@attentionTracker": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "attentionError": "Error · {name}",
+  "@attentionError": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "jdDialog": "JDownloader dialog",
+  "solve": "Solve",
+  "skip": "Skip",
+  "answer": "Answer",
+  "retry": "Retry",
+  "check": "Check",
+  "announce": "Announce",
+  "removeUnavailable": "Remove unavailable",
+  "route": "Route",
+  "activeOf": "{active} of {total}",
+  "@activeOf": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "free": "Free",
+  "freeSpace": "{size} free",
+  "@freeSpace": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "pasteLinks": "Paste",
+  "pasteHint": "magnet or links",
+  "addFile": "File",
+  "addFileHint": ".torrent, .dlc, .nzb",
+  "customizeDashboard": "Customise the dashboard",
+  "search": "Search",
+  "pauseAll": "Pause everything",
+  "resumeAll": "Resume everything",
+  "serverUnreachable": "{name} does not answer",
+  "@serverUnreachable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "retryingIn": "since {time} · next try in {seconds} s",
+  "@retryingIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "tryNow": "Try now",
+  "refreshedAgo": "Refreshed {ago}",
+  "@refreshedAgo": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "serversConnected": "{connected} of {total} servers connected",
+  "@serversConnected": {
+    "placeholders": {
+      "connected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "noLimit": "no limit",
+  "limitValue": "limit {value}",
+  "@limitValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "dropHint": "Drop a .torrent, .dlc or .nzb file or a link; paste",
+  "nothingActive": "Nothing moves right now",
+  "dataFrom": "data from {ago}",
+  "@dataFrom": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  }
 }

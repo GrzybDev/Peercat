@@ -1,0 +1,180 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/theme/peercat_colors.dart';
+import 'package:peercat/app/theme/tokens.dart';
+import 'package:peercat/app/widgets/monogram.dart';
+import 'package:peercat/clients/http/address.dart';
+import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
+import 'package:peercat/core/format.dart';
+import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/dashboard/speed_figure.dart';
+import 'package:peercat/features/servers/connection_test_view.dart';
+import 'package:peercat/features/servers/servers_page.dart';
+import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/l10n/app_localizations.dart';
+
+/// A server's card: its state, speeds and the facts that matter at a
+/// glance; a tap opens the server's list.
+class ServerCard extends ConsumerWidget {
+  /// Creates the card.
+  ///
+  /// [profile] the server.
+  const new(this.profile, {super.key});
+
+  /// The server.
+  final ServerProfile profile;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final formats = Formats.of(context);
+    final session = ref.watch(sessionProvider(profile.id));
+    final info = session.info;
+    final stats = session.stats;
+    final active = session.items.values.where(isActive).length;
+    final (routeIcon, routeName) = _route(strings, info?.route);
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.serverCard),
+        side: BorderSide(color: colors.line),
+      ),
+      clipBehavior: .antiAlias,
+      child: InkWell(
+        onTap: () => context.go('/server/${profile.id}'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+          child: Column(
+            crossAxisAlignment: .stretch,
+            mainAxisSize: .min,
+            children: [
+              Row(
+                spacing: 12,
+                children: [
+                  Monogram(profile, size: 38),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: .start,
+                      children: [
+                        Text(
+                          profile.name,
+                          maxLines: 1,
+                          overflow: .ellipsis,
+                          style: text.titleMedium,
+                        ),
+                        Text(
+                          info == null
+                              ? programName(strings, profile.connection.kind)
+                              : programVersion(strings, info),
+                          maxLines: 1,
+                          overflow: .ellipsis,
+                          style: text.bodySmall!.copyWith(color: colors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SessionPill(phase: session.phase),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 14,
+                children: [
+                  SpeedFigure(
+                    rate: stats.downloadRate,
+                    direction: .down,
+                    style: text.displaySmall!.copyWith(fontSize: 26),
+                  ),
+                  SpeedFigure(
+                    rate: stats.uploadRate,
+                    direction: .up,
+                    style: text.displaySmall!.copyWith(fontSize: 26),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _Fact(
+                      label: strings.route,
+                      icon: routeIcon,
+                      value: routeName,
+                    ),
+                  ),
+                  Expanded(
+                    child: _Fact(
+                      label: strings.sectionActive,
+                      value: strings.activeOf(active, session.items.length),
+                    ),
+                  ),
+                  Expanded(
+                    child: _Fact(
+                      label: strings.free,
+                      value: stats.freeBytes == null
+                          ? '—'
+                          : formats.bytes(stats.freeBytes!),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static (IconData?, String) _route(AppLocalizations strings, String? route) {
+    if (route == null) return (null, '—');
+    if (route.contains(myJDownloaderServer.host)) {
+      return (Symbols.hub_rounded, 'My.JD');
+    }
+    final uri = Uri.tryParse(route);
+    if (uri == null || uri.host.isEmpty) return (null, '—');
+    return switch (routeOf(uri)) {
+      .lan => (Symbols.lan_rounded, strings.routeLan),
+      .vpn => (Symbols.vpn_lock_rounded, strings.routeVpn),
+      .internet => (Symbols.public_rounded, uri.scheme.toUpperCase()),
+    };
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const new({required this.label, required this.value, this.icon});
+
+  final String label;
+  final String value;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: .start,
+      spacing: 2,
+      children: [
+        Text(label, style: text.bodySmall!.copyWith(color: colors.muted)),
+        Row(
+          spacing: 4,
+          children: [
+            if (icon case final icon?) Icon(icon, size: 16, color: colors.ink2),
+            Flexible(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: .ellipsis,
+                style: text.bodyMedium!.copyWith(fontWeight: .w700),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
