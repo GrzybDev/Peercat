@@ -144,6 +144,24 @@ final class DemoClient implements DownloadClient, CaptchaSource {
           .computer => 286 * _gigabyte,
         },
         downloadsState: _isTorrents ? null : (_paused ? .paused : .running),
+        sessionTotals: _isTorrents
+            ? const TransferTotals(
+                downloadedBytes: 48200 * _megabyte,
+                uploadedBytes: 9700 * _megabyte,
+                filesAdded: 14,
+                active: Duration(days: 2, hours: 4),
+                starts: 1,
+              )
+            : null,
+        allTimeTotals: _isTorrents
+            ? const TransferTotals(
+                downloadedBytes: 3410 * _gigabyte,
+                uploadedBytes: 8020 * _gigabyte,
+                filesAdded: 1862,
+                active: Duration(days: 214),
+                starts: 37,
+              )
+            : null,
       ),
       attention: [
         for (final item in _attention)

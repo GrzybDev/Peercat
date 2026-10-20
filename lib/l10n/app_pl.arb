@@ -568,5 +568,18 @@
   "byServer": "Według serwerów",
   "peak": "szczyt",
   "directionDownload": "Pobieranie",
-  "directionUpload": "Wysyłanie"
+  "directionUpload": "Wysyłanie",
+  "serverStats": "Statystyki serwera",
+  "serverStatsHint": "ta sesja i łącznie",
+  "noTotals": "Ten serwer nie podaje, ile przesłał łącznie.",
+  "rowDownloaded": "Pobrano",
+  "rowUploaded": "Wysłano",
+  "rowRatio": "Udział",
+  "rowFilesAdded": "Dodane torrenty",
+  "rowActive": "Czas działania",
+  "rowStarts": "Uruchomienia",
+  "ratioInAll": "Udział łącznie",
+  "uploadedInAll": "Wysłano łącznie",
+  "thisRun": "Ta sesja",
+  "inAll": "Łącznie"
 }

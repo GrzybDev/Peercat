@@ -315,9 +315,42 @@ final class const ServerStats({
   /// What all downloads do, or null for servers that start and stop only
   /// single items.
   final DownloadsState? downloadsState,
+
+  /// What the server moved since it last started, or null when it does not
+  /// tell.
+  final TransferTotals? sessionTotals,
+
+  /// What the server moved since it was set up, or null when it does not
+  /// tell.
+  final TransferTotals? allTimeTotals,
 }) {
   /// Creates the numbers.
   this;
+}
+
+/// What a server moved over a span of time.
+final class const TransferTotals({
+  /// The bytes downloaded.
+  required final int downloadedBytes,
+
+  /// The bytes uploaded.
+  required final int uploadedBytes,
+
+  /// How many torrents were added.
+  required final int filesAdded,
+
+  /// How long the server ran.
+  required final Duration active,
+
+  /// How many times the server started.
+  required final int starts,
+}) {
+  /// Creates the totals.
+  this;
+
+  /// The bytes uploaded per byte downloaded, or null before any download.
+  double? get ratio =>
+      downloadedBytes == 0 ? null : uploadedBytes / downloadedBytes;
 }
 
 /// The state of a server at one moment.

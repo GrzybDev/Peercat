@@ -478,6 +478,28 @@ void main() {
       expect(alternative.uploadLimit, 20000);
     });
 
+    test('reports what the daemon moved since it started and in all, in '
+        'both dialects', () async {
+      for (final (version, session, allTime) in [
+        (_v300, (30174486, 5710000, 5, 369, 1), (30174486, 5710000, 5, 369, 1)),
+        (_v413, (2850816, 22960020, 0, 368, 1), (2850816, 22960020, 0, 515, 2)),
+      ]) {
+        final replay = _Replay(version, 'poll');
+        await replay.client.connect();
+        final stats = (await replay.client.poll()).stats;
+
+        (int, int, int, int, int) numbers(TransferTotals? totals) => (
+          totals!.downloadedBytes,
+          totals.uploadedBytes,
+          totals.filesAdded,
+          totals.active.inSeconds,
+          totals.starts,
+        );
+        expect(numbers(stats.sessionTotals), session, reason: '$version');
+        expect(numbers(stats.allTimeTotals), allTime, reason: '$version');
+      }
+    });
+
     test('resyncs the full list after the daemon restarts', () async {
       final replay = _Replay(_v413, 'restart');
       await replay.client.connect();

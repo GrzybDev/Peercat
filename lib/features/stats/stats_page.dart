@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/layout.dart';
@@ -32,6 +34,7 @@ class StatsPage extends ConsumerStatefulWidget {
 class _StatsPageState extends ConsumerState<StatsPage> {
   var _span = const Duration(minutes: 10);
   String? _scope;
+  String? _totalsOf;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +52,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
       height: wide ? 300 : 200,
     );
     final breakdown = scoped.length > 1 ? _Breakdown(sessions: scoped) : null;
+    final cards = [_ServerStatsLink(serverId: _scope)];
     return Scaffold(
       appBar: AppBar(
         title: Text(strings.navStats),
@@ -73,7 +77,15 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                       child: Column(
                         crossAxisAlignment: .stretch,
                         spacing: Spacing.cardGap,
-                        children: [_Panel(child: chart)],
+                        children: [
+                          _Panel(child: chart),
+                          _Panel(
+                            child: _ServerStatsBody(
+                              serverId: _totalsOf,
+                              onServer: (id) => setState(() => _totalsOf = id),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     SizedBox(
@@ -97,6 +109,10 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                 if (breakdown != null) ...[
                   Overline(strings.byServer),
                   _Panel(child: breakdown),
+                ],
+                for (final card in cards) ...[
+                  const SizedBox(height: Spacing.cardGap),
+                  card,
                 ],
               ],
             ),
@@ -425,4 +441,286 @@ class _ShareBar extends StatelessWidget {
       ],
     );
   }
+}
+
+class _ServerStatsLink extends StatelessWidget {
+  const new({required this.serverId});
+
+  final String? serverId;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    return GroupCard(
+      children: [
+        ListTile(
+          leading: const Icon(Symbols.query_stats_rounded),
+          title: Text(strings.serverStats),
+          subtitle: Text(strings.serverStatsHint),
+          trailing: const Icon(Symbols.chevron_right_rounded),
+          onTap: () => unawaited(
+            context.push(
+              serverId == null ? '/stats/servers' : '/stats/servers/$serverId',
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// What a server moved in this run and in all.
+class ServerStatsPage extends ConsumerStatefulWidget {
+  /// Creates the page.
+  ///
+  /// [serverId] the server shown first, or null for the first one.
+  const new({this.serverId, super.key});
+
+  /// The server shown first, or null for the first one.
+  final String? serverId;
+
+  @override
+  ConsumerState<ServerStatsPage> createState() => _ServerStatsPageState();
+}
+
+class _ServerStatsPageState extends ConsumerState<ServerStatsPage> {
+  late String? _serverId = widget.serverId;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final sessions = ref.watch(allSessionsProvider);
+    final current =
+        sessions.where((s) => s.$1.id == _serverId).firstOrNull ??
+        sessions.firstOrNull;
+    final info = current?.$2.info;
+    return Scaffold(
+      appBar: AppBar(
+        title: _Title(
+          title: strings.serverStats,
+          subtitle: info == null
+              ? null
+              : '${current!.$1.name} · ${info.version}',
+        ),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            children: [
+              _ServerStatsBody(
+                serverId: _serverId,
+                onServer: (id) => setState(() => _serverId = id),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One server's totals, with chips to pick the server.
+class _ServerStatsBody extends ConsumerWidget {
+  const new({required this.serverId, required this.onServer});
+
+  final String? serverId;
+  final ValueChanged<String> onServer;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sessions = ref.watch(allSessionsProvider);
+    final current =
+        sessions.where((s) => s.$1.id == serverId).firstOrNull ??
+        sessions.firstOrNull;
+    if (current == null) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        if (sessions.length > 1)
+          SingleChildScrollView(
+            scrollDirection: .horizontal,
+            child: Row(
+              spacing: 8,
+              children: [
+                for (final (profile, _) in sessions)
+                  ChoiceChip(
+                    avatar: Monogram(profile),
+                    label: Text(profile.name),
+                    selected: profile.id == current.$1.id,
+                    onSelected: (_) => onServer(profile.id),
+                  ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 12),
+        AnimatedSwitcher(
+          duration: motion(context, Motion.toggle * 2),
+          child: _ServerTotals(
+            key: ValueKey(current.$1.id),
+            stats: current.$2.stats,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Title extends StatelessWidget {
+  const new({required this.title, this.subtitle});
+
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = PeercatColors.of(context);
+    final subtitle = this.subtitle;
+    return Column(
+      crossAxisAlignment: .start,
+      children: [
+        Text(title),
+        if (subtitle != null)
+          Text(
+            subtitle,
+            style: Theme.of(context).textTheme.bodySmall!
+                .copyWith(color: colors.muted),
+          ),
+      ],
+    );
+  }
+}
+
+class _ServerTotals extends StatelessWidget {
+  const new({required this.stats, super.key});
+
+  final ServerStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final formats = Formats.of(context);
+    final (session, all) = (stats.sessionTotals, stats.allTimeTotals);
+    if (session == null || all == null) {
+      return GroupCard(
+        children: [
+          ListTile(
+            leading: const Icon(Symbols.info_rounded),
+            title: Text(strings.noTotals),
+          ),
+        ],
+      );
+    }
+    String ratio(TransferTotals totals) =>
+        totals.ratio == null ? '—' : formats.ratio(totals.ratio!);
+    final rows = [
+      (
+        strings.rowDownloaded,
+        formats.bytes(session.downloadedBytes),
+        formats.bytes(all.downloadedBytes),
+      ),
+      (
+        strings.rowUploaded,
+        formats.bytes(session.uploadedBytes),
+        formats.bytes(all.uploadedBytes),
+      ),
+      (strings.rowRatio, ratio(session), ratio(all)),
+      (
+        strings.rowFilesAdded,
+        formats.count(session.filesAdded),
+        formats.count(all.filesAdded),
+      ),
+      (
+        strings.rowActive,
+        formats.duration(session.active),
+        formats.duration(all.active),
+      ),
+      (strings.rowStarts, '—', formats.count(all.starts)),
+    ];
+    Widget figure(String label, String value) => Expanded(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(Radii.tile),
+          border: Border.all(color: colors.line),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: .start,
+            children: [
+              Text(label, style: text.bodySmall!.copyWith(color: colors.ink2)),
+              Text(value, style: text.headlineMedium),
+            ],
+          ),
+        ),
+      ),
+    );
+    final cell = text.bodyMedium!.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+      fontWeight: .w600,
+    );
+    final head = text.bodySmall!.copyWith(color: colors.muted);
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: Spacing.cardGap,
+      children: [
+        Row(
+          spacing: Spacing.cardGap,
+          children: [
+            figure(strings.ratioInAll, ratio(all)),
+            figure(strings.uploadedInAll, formats.bytes(all.uploadedBytes)),
+          ],
+        ),
+        GroupCard(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+              child: Table(
+                columnWidths: const {
+                  0: FlexColumnWidth(),
+                  1: IntrinsicColumnWidth(),
+                  2: IntrinsicColumnWidth(),
+                },
+                defaultVerticalAlignment: .middle,
+                children: [
+                  TableRow(
+                    children: [
+                      const SizedBox.shrink(),
+                      _cell(Text(strings.thisRun, style: head)),
+                      _cell(Text(strings.inAll, style: head)),
+                    ],
+                  ),
+                  for (final (label, now, ever) in rows)
+                    TableRow(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          child: Text(
+                            label,
+                            style: text.bodyMedium!.copyWith(
+                              color: colors.ink2,
+                            ),
+                          ),
+                        ),
+                        _cell(Text(now, style: cell)),
+                        _cell(Text(ever, style: cell)),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static Widget _cell(Widget child) => Padding(
+    padding: const EdgeInsets.only(left: 24),
+    child: Align(alignment: AlignmentDirectional.centerEnd, child: child),
+  );
 }

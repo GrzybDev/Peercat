@@ -62,7 +62,17 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
             ),
           ),
         ),
-        _top('/stats', (_) => const StatsPage()),
+        _top(
+          '/stats',
+          (_) => const StatsPage(),
+          routes: [
+            _drill('servers', (_) => const ServerStatsPage()),
+            _drill(
+              'servers/:id',
+              (state) => ServerStatsPage(serverId: state.pathParameters['id']),
+            ),
+          ],
+        ),
         _top(
           '/servers',
           (_) => const ServersPage(),

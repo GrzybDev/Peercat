@@ -1437,5 +1437,18 @@
   "byServer": "By server",
   "peak": "peak",
   "directionDownload": "Download",
-  "directionUpload": "Upload"
+  "directionUpload": "Upload",
+  "serverStats": "Server statistics",
+  "serverStatsHint": "this run and in all",
+  "noTotals": "This server does not report what it moved in all.",
+  "rowDownloaded": "Downloaded",
+  "rowUploaded": "Uploaded",
+  "rowRatio": "Ratio",
+  "rowFilesAdded": "Torrents added",
+  "rowActive": "Time running",
+  "rowStarts": "Starts",
+  "ratioInAll": "Ratio in all",
+  "uploadedInAll": "Uploaded in all",
+  "thisRun": "This run",
+  "inAll": "In all"
 }

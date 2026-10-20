@@ -415,6 +415,20 @@ final class TransmissionClient implements DownloadClient {
       uploadLimit: limit('up'),
       alternativeSpeed: alternative,
       freeBytes: _freeBytes,
+      sessionTotals: _totalsOf(stats['current_stats']),
+      allTimeTotals: _totalsOf(stats['cumulative_stats']),
+    );
+  }
+
+  static TransferTotals? _totalsOf(Object? totals) {
+    if (totals is! Map<String, Object?>) return null;
+    int number(String key) => (totals[key] as num?)?.toInt() ?? 0;
+    return TransferTotals(
+      downloadedBytes: number('downloaded_bytes'),
+      uploadedBytes: number('uploaded_bytes'),
+      filesAdded: number('files_added'),
+      active: Duration(seconds: number('seconds_active')),
+      starts: number('session_count'),
     );
   }
 
