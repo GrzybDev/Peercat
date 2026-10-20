@@ -820,5 +820,76 @@
   "stop": "Stop",
   "swipePause": "Pause",
   "swipeResume": "Resume",
-  "swipeRemove": "Remove"
+  "swipeRemove": "Remove",
+  "factAdded": "Added",
+  "factAvailability": "Availability",
+  "factComment": "Comment",
+  "factCreated": "Created",
+  "factDone": "Done",
+  "factDownloadLimit": "Download limit",
+  "factUploadLimit": "Upload limit",
+  "factDownloadSpeed": "Download",
+  "factUploadSpeed": "Upload",
+  "factDownloaded": "Downloaded",
+  "factUploaded": "Uploaded",
+  "factDownloadingTime": "Downloading time",
+  "factFinished": "Finished",
+  "factHash": "Hash",
+  "factLabels": "Labels",
+  "factLastActive": "Last activity",
+  "factLeft": "Left",
+  "factLocation": "Location",
+  "factMagnet": "Magnet link",
+  "factPeerLimit": "Max peers",
+  "factSeeders": "Seeders",
+  "factPeersGetting": "Leechers",
+  "factPriority": "Priority",
+  "factPrivate": "Private",
+  "factQueuePosition": "Queue position",
+  "factRatio": "Ratio",
+  "factSize": "Size",
+  "factState": "State",
+  "factWasted": "Wasted",
+  "seedingFor": "seeded {time}",
+  "@seedingFor": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ofTotal": "of {total}",
+  "@ofTotal": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "yes": "Yes",
+  "no": "No",
+  "hosts": "File hosts",
+  "linkCountLabel": "Links",
+  "saveTo": "Saved to",
+  "leftTime": "{time} left",
+  "@leftTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "priorityDefault": "Default",
+  "priorityHigh": "High",
+  "priorityHigher": "Higher",
+  "priorityHighest": "Highest",
+  "priorityLow": "Low",
+  "priorityLower": "Lower",
+  "priorityLowest": "Lowest",
+  "rawState": "State as the server reports it",
+  "sectionMessages": "Messages",
+  "sectionTorrent": "Torrent",
+  "sectionTransfer": "Transfer",
+  "trackerErrorTitle": "Tracker error",
+  "trackerWarning": "Tracker warning"
 }

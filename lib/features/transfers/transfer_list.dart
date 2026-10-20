@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:animations/animations.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -8,11 +9,13 @@ import 'package:peercat/app/layout.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/monogram.dart';
+import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/turtle_icon.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/item.dart';
+import 'package:peercat/features/details/details_page.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/filter_sheet.dart';
 import 'package:peercat/features/transfers/item_actions.dart';
@@ -364,19 +367,36 @@ class _ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = PeercatColors.of(context);
-    final row = Column(
+    Widget row(VoidCallback? open) => Column(
       children: [
         ItemRow(
           id,
           density: density,
           showServer: showServer,
           removalAt: removalAt,
+          onTap: open,
         ),
         Divider(height: 1, thickness: 1, color: colors.line),
       ],
     );
-    if (desktop || removalAt != null) return row;
-    return _Swipe(id: id, child: row);
+    if (desktop || removalAt != null) return row(null);
+    return _Swipe(
+      id: id,
+      child: OpenContainer<void>(
+        tappable: false,
+        closedElevation: 0,
+        openElevation: 0,
+        closedColor: colors.surface,
+        openColor: colors.bg,
+        middleColor: colors.surface,
+        closedShape: const RoundedRectangleBorder(),
+        transitionDuration: motion(context, Motion.sheetIn),
+        // Above the navigation, as details are a task of their own.
+        useRootNavigator: true,
+        closedBuilder: (context, open) => row(open),
+        openBuilder: (context, _) => DetailsPage(id: id),
+      ),
+    );
   }
 }
 

@@ -37,11 +37,13 @@ class ItemRow extends ConsumerWidget {
   /// [density] how much the row shows.
   /// [showServer] whether the server's monogram marks the row.
   /// [removalAt] when a pending removal from the list is sent, if one is.
+  /// [onTap] called when the row is tapped.
   const new(
     this.id, {
     this.density = .standard,
     this.showServer = true,
     this.removalAt,
+    this.onTap,
     super.key,
   });
 
@@ -56,6 +58,9 @@ class ItemRow extends ConsumerWidget {
 
   /// When a pending removal from the list is sent, if one is.
   final DateTime? removalAt;
+
+  /// Called when the row is tapped.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -152,7 +157,7 @@ class ItemRow extends ConsumerWidget {
                 Text(speed, style: small.copyWith(color: colors.muted)),
             ],
           );
-    return Container(
+    final row = Container(
       height: rowExtent(density),
       padding: const EdgeInsets.symmetric(horizontal: Spacing.phoneMargin),
       child: Row(
@@ -219,6 +224,7 @@ class ItemRow extends ConsumerWidget {
         ],
       ),
     );
+    return InkWell(onTap: onTap, child: row);
   }
 
   int _secondsLeft(DateTime now) =>
