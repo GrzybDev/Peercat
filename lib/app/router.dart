@@ -12,6 +12,7 @@ import 'package:peercat/features/attention/captcha_page.dart';
 import 'package:peercat/features/dashboard/dashboard_page.dart';
 import 'package:peercat/features/servers/server_wizard.dart';
 import 'package:peercat/features/servers/servers_page.dart';
+import 'package:peercat/features/settings/settings_page.dart';
 import 'package:peercat/features/stats/stats_page.dart';
 import 'package:peercat/features/transfers/transfers_page.dart';
 
@@ -70,6 +71,19 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
             _drill(
               'servers/:id',
               (state) => ServerStatsPage(serverId: state.pathParameters['id']),
+            ),
+          ],
+        ),
+        _top(
+          '/settings',
+          (_) => const SettingsPage(),
+          routes: [
+            _drill(
+              ':section',
+              (state) => SettingsPage(
+                section: SettingsSection.values
+                    .asNameMap()[state.pathParameters['section']],
+              ),
             ),
           ],
         ),

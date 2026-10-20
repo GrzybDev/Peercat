@@ -1482,5 +1482,21 @@
   "downloadLimitTitle": "Global download limit",
   "uploadLimitTitle": "Global upload limit",
   "customLimit": "Custom…",
-  "megabytesPerSecond": "MB/s"
+  "megabytesPerSecond": "MB/s",
+  "settingsAppearance": "Appearance",
+  "settingsAbout": "About",
+  "settingsApp": "App",
+  "settingsLook": "Theme",
+  "serversHint": "order, colours and connections",
+  "aboutHint": "licence and components",
+  "themeSystem": "System",
+  "themeSystemHint": "as the device",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "language": "Language",
+  "languageSystem": "As the system",
+  "pureBlack": "Pure black",
+  "pureBlackHint": "in the dark theme, for OLED screens",
+  "licence": "Licence",
+  "componentLicences": "Licences of the components"
 }

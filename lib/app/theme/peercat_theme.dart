@@ -72,6 +72,12 @@ abstract final class PeercatTheme {
     final menuText = text.bodyMedium!.copyWith(fontSize: 13);
 
     return base.copyWith(
+      // Back and close buttons that pages do not draw themselves take the
+      // app's icon font too.
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const Icon(Symbols.arrow_back_rounded),
+        closeButtonIconBuilder: (_) => const Icon(Symbols.close_rounded),
+      ),
       appBarTheme: AppBarThemeData(
         backgroundColor: c.bg,
         foregroundColor: c.ink,

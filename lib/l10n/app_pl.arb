@@ -596,5 +596,21 @@
   "downloadLimitTitle": "Limit globalny pobierania",
   "uploadLimitTitle": "Limit globalny wysyłania",
   "customLimit": "Własny…",
-  "megabytesPerSecond": "MB/s"
+  "megabytesPerSecond": "MB/s",
+  "settingsAppearance": "Wygląd",
+  "settingsAbout": "O aplikacji",
+  "settingsApp": "Aplikacja",
+  "settingsLook": "Motyw",
+  "serversHint": "kolejność, kolory i połączenia",
+  "aboutHint": "licencja i składniki",
+  "themeSystem": "Systemowy",
+  "themeSystemHint": "jak urządzenie",
+  "themeLight": "Jasny",
+  "themeDark": "Ciemny",
+  "language": "Język",
+  "languageSystem": "Jak w systemie",
+  "pureBlack": "Czysta czerń",
+  "pureBlackHint": "w ciemnym motywie, dla ekranów OLED",
+  "licence": "Licencja",
+  "componentLicences": "Licencje składników"
 }
