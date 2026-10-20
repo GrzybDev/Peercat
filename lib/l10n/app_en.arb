@@ -1062,6 +1062,21 @@
       }
     }
   },
+  "mixed": "Mixed",
+  "speedLimits": "Speed limits",
+  "ownLimit": "own limit",
+  "honorsSession": "Follow the server's limits",
+  "honorsSessionHint": "global limits and the slow mode",
+  "ratioLimit": "Ratio limit",
+  "idleLimit": "Stop when idle",
+  "idleTime": "Idle time",
+  "modeGlobal": "Global",
+  "modeGlobalHint": "the server's setting",
+  "modeCustom": "Own",
+  "modeCustomHint": "any value",
+  "modeUnlimited": "No limit",
+  "modeUnlimitedRatioHint": "seed for ever",
+  "modeUnlimitedIdleHint": "never stop",
   "peersEmpty": "No connected peers",
   "peersSummary": "connected · downloading from {from}, uploading to {to}",
   "@peersSummary": {
@@ -1119,6 +1134,7 @@
   "tabFiles": "Files",
   "tabTrackers": "Trackers",
   "tabPeers": "Peers",
+  "tabOptions": "Options",
   "tier": "Tier {number}",
   "@tier": {
     "placeholders": {

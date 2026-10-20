@@ -1240,6 +1240,303 @@ class _TorrentPeersState extends State<TorrentPeers> {
   }
 }
 
+/// The options of a torrent; each change is sent at once.
+class TorrentOptionsTab extends ConsumerWidget {
+  /// Creates the tab.
+  ///
+  /// [item] the torrent.
+  /// [details] its details, once fetched.
+  const new({required this.item, required this.details, super.key});
+
+  /// The torrent.
+  final DownloadItem item;
+
+  /// Its details, once fetched.
+  final ItemDetails? details;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final details = this.details;
+    if (details is! TorrentDetails) return const DetailsLoading();
+    return TorrentOptionsEditor(ids: [item.id], options: [details.options]);
+  }
+}
+
+/// The options of one or several torrents; values that differ show as
+/// mixed, and only changed options are sent.
+class TorrentOptionsEditor extends ConsumerWidget {
+  /// Creates the editor.
+  ///
+  /// [ids] the torrents.
+  /// [options] their options.
+  const new({required this.ids, required this.options, super.key});
+
+  /// The torrents.
+  final List<ItemId> ids;
+
+  /// Their options.
+  final List<TorrentOptions> options;
+
+  T? _same<T>(T Function(TorrentOptions o) value) {
+    final values = options.map(value).toSet();
+    return values.length == 1 ? values.single : null;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final formats = Formats.of(context);
+    void send(SetTorrentOptions Function(List<ItemId> ids) command) =>
+        unawaited(ItemActions(ref, context).run(ids, command));
+    final downLimited = _same((o) => o.downloadLimited);
+    final upLimited = _same((o) => o.uploadLimited);
+    String speed(num value) => formats.speed(value.toInt());
+    Widget limitRow({
+      required IconData icon,
+      required Color color,
+      required String title,
+      required bool? limited,
+      required int? limit,
+      required SetTorrentOptions Function(
+        List<ItemId>, {
+        bool? limited,
+        int? limit,
+      })
+      command,
+    }) => Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: Row(
+        spacing: 12,
+        children: [
+          Icon(icon, color: color, fill: 1),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: .start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleSmall),
+                Text(
+                  limited == null
+                      ? strings.mixed
+                      : limited
+                      ? strings.ownLimit
+                      : strings.noLimit,
+                  style: Theme.of(context).textTheme.bodySmall!
+                      .copyWith(color: colors.muted),
+                ),
+              ],
+            ),
+          ),
+          AnimatedSwitcher(
+            duration: motion(context, Motion.toggle),
+            child: limited ?? false
+                ? NumberStepper(
+                    value: limit,
+                    format: speed,
+                    step: 500000,
+                    min: 100000,
+                    onChanged: (value) =>
+                        send((ids) => command(ids, limit: value.toInt())),
+                  )
+                : Switch(
+                    value: false,
+                    onChanged: (_) =>
+                        send((ids) => command(ids, limited: true)),
+                  ),
+          ),
+          if (limited ?? false)
+            IconButton(
+              tooltip: strings.noLimit,
+              onPressed: () => send((ids) => command(ids, limited: false)),
+              icon: const Icon(Symbols.close_rounded),
+            ),
+        ],
+      ),
+    );
+    final ratioMode = _same((o) => o.ratioMode);
+    final idleMode = _same((o) => o.idleMode);
+    final honors = _same((o) => o.honorsSessionLimits);
+    return ListView(
+      padding: detailsTabPadding,
+      children: [
+        Overline(strings.speedLimits),
+        GroupCard(
+          children: [
+            limitRow(
+              icon: Symbols.arrow_circle_down_rounded,
+              color: colors.down,
+              title: strings.factDownloadSpeed,
+              limited: downLimited,
+              limit: _same((o) => o.downloadLimit),
+              command: (ids, {limited, limit}) => SetTorrentOptions(
+                ids,
+                downloadLimited: limited,
+                downloadLimit: limit,
+              ),
+            ),
+            limitRow(
+              icon: Symbols.arrow_circle_up_rounded,
+              color: colors.up,
+              title: strings.factUploadSpeed,
+              limited: upLimited,
+              limit: _same((o) => o.uploadLimit),
+              command: (ids, {limited, limit}) => SetTorrentOptions(
+                ids,
+                uploadLimited: limited,
+                uploadLimit: limit,
+              ),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Symbols.dns_rounded),
+              title: Text(strings.honorsSession),
+              subtitle: Text(strings.honorsSessionHint),
+              value: honors ?? true,
+              onChanged: (value) => send(
+                (ids) => SetTorrentOptions(ids, honorsSessionLimits: value),
+              ),
+            ),
+          ],
+        ),
+        Overline(
+          strings.ratioLimit,
+          note: ratioMode == null ? strings.mixed : null,
+        ),
+        ChoiceTiles<SeedLimitMode>(
+          selected: ratioMode,
+          onSelected: (mode) =>
+              send((ids) => SetTorrentOptions(ids, ratioMode: mode)),
+          choices: [
+            Choice(
+              value: .global,
+              icon: Symbols.dns_rounded,
+              title: strings.modeGlobal,
+              subtitle: strings.modeGlobalHint,
+            ),
+            Choice(
+              value: .custom,
+              icon: Symbols.tune_rounded,
+              title: strings.modeCustom,
+              subtitle: strings.modeCustomHint,
+            ),
+            Choice(
+              value: .unlimited,
+              icon: Symbols.all_inclusive_rounded,
+              title: strings.modeUnlimited,
+              subtitle: strings.modeUnlimitedRatioHint,
+            ),
+          ],
+        ),
+        if (ratioMode == .custom)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: [
+                Expanded(child: Text(strings.factRatio)),
+                NumberStepper(
+                  value: _same((o) => o.ratioLimit),
+                  format: (value) => formats.ratio(value.toDouble()),
+                  step: 0.25,
+                  onChanged: (value) => send(
+                    (ids) =>
+                        SetTorrentOptions(ids, ratioLimit: value.toDouble()),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        Overline(
+          strings.idleLimit,
+          note: idleMode == null ? strings.mixed : null,
+        ),
+        ChoiceTiles<SeedLimitMode>(
+          selected: idleMode,
+          onSelected: (mode) =>
+              send((ids) => SetTorrentOptions(ids, idleMode: mode)),
+          choices: [
+            Choice(
+              value: .global,
+              icon: Symbols.dns_rounded,
+              title: strings.modeGlobal,
+              subtitle: strings.modeGlobalHint,
+            ),
+            Choice(
+              value: .custom,
+              icon: Symbols.tune_rounded,
+              title: strings.modeCustom,
+              subtitle: strings.modeCustomHint,
+            ),
+            Choice(
+              value: .unlimited,
+              icon: Symbols.all_inclusive_rounded,
+              title: strings.modeUnlimited,
+              subtitle: strings.modeUnlimitedIdleHint,
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        GroupCard(
+          children: [
+            if (idleMode == .custom)
+              _StepperRow(
+                icon: Symbols.timer_off_rounded,
+                title: strings.idleTime,
+                stepper: NumberStepper(
+                  value: _same((o) => o.idleLimit.inMinutes),
+                  format: (value) =>
+                      formats.duration(Duration(minutes: value.toInt())),
+                  step: 5,
+                  min: 1,
+                  onChanged: (value) => send(
+                    (ids) => SetTorrentOptions(
+                      ids,
+                      idleLimit: Duration(minutes: value.toInt()),
+                    ),
+                  ),
+                ),
+              ),
+            _StepperRow(
+              icon: Symbols.groups_rounded,
+              title: strings.factPeerLimit,
+              stepper: NumberStepper(
+                value: _same((o) => o.peerLimit),
+                format: (value) => '$value',
+                step: 5,
+                min: 1,
+                onChanged: (value) => send(
+                  (ids) => SetTorrentOptions(ids, peerLimit: value.toInt()),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _StepperRow extends StatelessWidget {
+  const new({required this.icon, required this.title, required this.stepper});
+
+  final IconData icon;
+  final String title;
+  final Widget stepper;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+    child: Row(
+      spacing: 12,
+      children: [
+        Icon(icon),
+        Expanded(
+          child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+        ),
+        stepper,
+      ],
+    ),
+  );
+}
+
 /// What the details show until the first answer arrives.
 class DetailsLoading extends StatelessWidget {
   /// Creates the placeholder.

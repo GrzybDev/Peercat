@@ -41,6 +41,9 @@ enum DetailsTab {
 
   /// The peers of a torrent.
   peers,
+
+  /// The options of a torrent.
+  options,
 }
 
 /// The details of an item: a page on a phone, a panel beside or under the
@@ -102,6 +105,7 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
             DetailsTab.files,
             DetailsTab.trackers,
             DetailsTab.peers,
+            DetailsTab.options,
           ]
         : const [DetailsTab.overview];
     final tab = tabs.contains(_tab) ? _tab : DetailsTab.overview;
@@ -128,6 +132,7 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
           .files => TorrentFiles(item: item, details: details),
           .trackers => TorrentTrackers(item: item, details: details),
           .peers => TorrentPeers(item: item, details: details),
+          .options => TorrentOptionsTab(item: item, details: details),
         },
       ),
     );
@@ -340,6 +345,7 @@ class _Tabs extends StatelessWidget {
       .files => strings.tabFiles,
       .trackers => strings.tabTrackers,
       .peers => strings.tabPeers,
+      .options => strings.tabOptions,
     };
     return DecoratedBox(
       decoration: BoxDecoration(
