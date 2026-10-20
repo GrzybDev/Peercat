@@ -1,9 +1,14 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/capability.dart';
+import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/transfers/transfers_model.dart';
 
 import '../../support/app_harness.dart';
 import '../sessions/fake_client.dart';
@@ -16,18 +21,25 @@ final _nas = ServerProfile(
   ),
 );
 
-FakeClient _client() => FakeClient()
-  ..results.add(
-    Snapshot(
-      items: [
-        torrent('a', name: 'Alpha', progress: 0.2),
-        torrent('b', name: 'Bravo', progress: 0.9),
-        torrent('c', name: 'Charlie'),
-        torrent('d', name: 'Delta', progress: 0.7),
-      ],
-      stats: const ServerStats(),
-    ),
-  );
+FakeClient _client() =>
+    FakeClient(
+        capabilities: const {
+          Capability.startStop,
+          Capability.remove,
+          Capability.queueMove,
+        },
+      )
+      ..results.add(
+        Snapshot(
+          items: [
+            torrent('a', name: 'Alpha', progress: 0.2),
+            torrent('b', name: 'Bravo', progress: 0.9),
+            torrent('c', name: 'Charlie'),
+            torrent('d', name: 'Delta', progress: 0.7),
+          ],
+          stats: const ServerStats(),
+        ),
+      );
 
 Future<(FakeClient, ProviderContainer)> _open(WidgetTester tester) async {
   tester.view
@@ -71,9 +83,42 @@ void main() {
     expect(_names(tester), ['Alpha', 'Charlie', 'Delta', 'Bravo']);
   });
 
-  testWidgets('a column chosen in the columns menu is kept in the '
-      'settings', (tester) async {
+  testWidgets('Ctrl and Shift widen the selection, and F4 pauses every '
+      'chosen item at once', (tester) async {
+    final (client, _) = await _open(tester);
+
+    await tester.tap(find.text('Alpha'));
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.tap(find.text('Charlie'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.tap(find.text('Bravo'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f4);
+    await tester.pumpAndSettle();
+
+    final pause = client.commands.whereType<StopItems>().single;
+    expect(pause.ids.toSet(), {
+      const ItemId('nas', 'a'),
+      const ItemId('nas', 'c'),
+    });
+  });
+
+  testWidgets('Delete removes the focused item from the list with undo, and '
+      'the columns can be chosen', (tester) async {
     final (_, container) = await _open(tester);
+
+    await tester.tap(find.text('Delta'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pump();
+    expect(container.read(pendingRemovalsProvider).keys, {
+      const ItemId('nas', 'd'),
+    });
 
     await tester.tap(find.text('Columns'));
     await tester.pumpAndSettle();
@@ -83,5 +128,6 @@ void main() {
       container.read(settingsProvider).tableColumns,
       contains(TableColumn.added),
     );
+    await tester.pumpAndSettle(const Duration(seconds: 6));
   });
 }

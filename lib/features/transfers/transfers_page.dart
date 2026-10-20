@@ -263,6 +263,14 @@ class _TableModeState extends ConsumerState<_TableMode> {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final focused = ref.watch(focusedItemProvider);
+    final targets = ref.watch(tableTargetsProvider);
+    final actions = TableActions(ref, context);
+    Widget button(IconData icon, String tooltip, VoidCallback onPressed) =>
+        IconButton(
+          tooltip: tooltip,
+          onPressed: targets.isEmpty ? null : onPressed,
+          icon: Icon(icon),
+        );
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.f12): () =>
@@ -287,6 +295,32 @@ class _TableModeState extends ConsumerState<_TableMode> {
                   child: Row(
                     spacing: 2,
                     children: [
+                      button(
+                        Symbols.play_arrow_rounded,
+                        '${strings.actionResume} (F3)',
+                        actions.start,
+                      ),
+                      button(
+                        Symbols.pause_rounded,
+                        '${strings.actionPause} (F4)',
+                        actions.pause,
+                      ),
+                      button(
+                        Symbols.playlist_remove_rounded,
+                        '${strings.actionRemoveFromList} (Del)',
+                        actions.removeFromList,
+                      ),
+                      const SizedBox(width: 8),
+                      button(
+                        Symbols.arrow_upward_rounded,
+                        '${strings.queueUp} (Ctrl+1)',
+                        () => actions.queue(.up),
+                      ),
+                      button(
+                        Symbols.arrow_downward_rounded,
+                        '${strings.queueDown} (Ctrl+2)',
+                        () => actions.queue(.down),
+                      ),
                       const Spacer(),
                       IconButton(
                         tooltip: '${strings.detailsPanel} (F12)',

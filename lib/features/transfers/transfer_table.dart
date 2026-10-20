@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,9 +14,13 @@ import 'package:peercat/app/widgets/state_glyph.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/capability.dart';
+import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/attention/attention.dart';
+import 'package:peercat/features/details/details_actions.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/features/transfers/item_presentation.dart';
 import 'package:peercat/features/transfers/transfer_list.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
@@ -74,15 +80,15 @@ String columnTitle(AppLocalizations strings, TableColumn column) =>
       .tracker => strings.columnTracker,
     };
 
-/// The items the table marks as chosen: the selection, or the focused item
-/// alone.
+/// The items the table acts on: the selection, or the focused item alone.
 final tableTargetsProvider = Provider<List<ItemId>>((ref) {
   final selection = ref.watch(selectionProvider);
   final focused = ref.watch(focusedItemProvider);
   return selection.isNotEmpty ? [...selection] : [?focused];
 });
 
-/// The transfers as a dense table with columns to choose and sort by.
+/// The transfers as a dense table: columns to choose and sort by,
+/// selection by click, Ctrl and Shift, and keys.
 class TransferTable extends ConsumerStatefulWidget {
   /// Creates the table.
   ///
@@ -99,17 +105,72 @@ class TransferTable extends ConsumerStatefulWidget {
 class _TransferTableState extends ConsumerState<TransferTable> {
   final _horizontal = ScrollController();
   final _vertical = ScrollController();
+  final _focus = FocusNode(debugLabel: 'transfer table');
+  ItemId? _anchor;
 
   @override
   void dispose() {
     _horizontal.dispose();
     _vertical.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
+  List<ItemId> get _ids => ref.read(listingProvider(widget.scope)).ids.toList();
+
   void _click(ItemId id) {
-    ref.read(selectionProvider.notifier).clear();
-    ref.read(focusedItemProvider.notifier).focused = id;
+    final keys = HardwareKeyboard.instance;
+    final selection = ref.read(selectionProvider.notifier);
+    final focused = ref.read(focusedItemProvider.notifier);
+    final current = ref.read(tableTargetsProvider);
+    if (keys.isShiftPressed && _anchor != null) {
+      final ids = _ids;
+      final from = ids.indexOf(_anchor!);
+      final to = ids.indexOf(id);
+      if (from >= 0 && to >= 0) {
+        selection.set(ids.sublist(min(from, to), max(from, to) + 1));
+      }
+    } else if (keys.isControlPressed) {
+      final next = {...current};
+      if (!next.remove(id)) next.add(id);
+      selection.set(next);
+      _anchor = id;
+    } else {
+      selection.clear();
+      _anchor = id;
+    }
+    focused.focused = id;
+    _focus.requestFocus();
+  }
+
+  void _move(int step) {
+    final ids = _ids;
+    if (ids.isEmpty) return;
+    final index = ids.indexOf(ref.read(focusedItemProvider) ?? ids.first);
+    final next = ids[(index + step).clamp(0, ids.length - 1)];
+    if (HardwareKeyboard.instance.isShiftPressed && _anchor != null) {
+      final from = ids.indexOf(_anchor!);
+      final to = ids.indexOf(next);
+      ref
+          .read(selectionProvider.notifier)
+          .set(ids.sublist(min(from, to), max(from, to) + 1));
+    } else {
+      ref.read(selectionProvider.notifier).clear();
+      _anchor = next;
+    }
+    ref.read(focusedItemProvider.notifier).focused = next;
+    final offset = ids.indexOf(next) * Sizes.tableRow;
+    if (_vertical.hasClients &&
+        (offset < _vertical.offset ||
+            offset + Sizes.tableRow >
+                _vertical.offset + _vertical.position.viewportDimension)) {
+      _vertical.jumpTo(
+        (offset - _vertical.position.viewportDimension / 2).clamp(
+          0,
+          _vertical.position.maxScrollExtent,
+        ),
+      );
+    }
   }
 
   @override
@@ -122,65 +183,84 @@ class _TransferTableState extends ConsumerState<TransferTable> {
     );
     final ids = listing.ids.toList();
     final targets = ref.watch(tableTargetsProvider).toSet();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final fixed = columns
-            .where((c) => c != .name)
-            .fold<double>(0, (sum, c) => sum + _widthOf(c));
-        final nameWidth = max(
-          _widthOf(.name),
-          constraints.maxWidth - fixed - 16,
-        );
-        double widthOf(TableColumn c) => c == .name ? nameWidth : _widthOf(c);
-        final total = fixed + nameWidth + 16;
-        return Scrollbar(
-          controller: _horizontal,
-          child: SingleChildScrollView(
-            controller: _horizontal,
-            scrollDirection: .horizontal,
-            child: SizedBox(
-              width: total,
-              child: Column(
-                children: [
-                  _Header(
-                    columns: columns,
-                    widthOf: widthOf,
-                    sort: sort,
-                    descending: descending,
-                  ),
-                  Divider(height: 1, thickness: 1, color: colors.line),
-                  Expanded(
-                    child: ids.isEmpty
-                        ? Center(
-                            child: Text(
-                              listing.total == 0
-                                  ? strings.emptyListBody
-                                  : strings.noMatches,
-                              style: TextStyle(color: colors.muted),
-                            ),
-                          )
-                        : Scrollbar(
-                            controller: _vertical,
-                            child: ListView.builder(
-                              controller: _vertical,
-                              itemExtent: Sizes.tableRow,
-                              itemCount: ids.length,
-                              itemBuilder: (context, index) => _Row(
-                                id: ids[index],
-                                columns: columns,
-                                widthOf: widthOf,
-                                selected: targets.contains(ids[index]),
-                                onTap: () => _click(ids[index]),
-                              ),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
+    final actions = TableActions(ref, context);
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowDown, shift: true): () =>
+            _move(1),
+        const SingleActivator(LogicalKeyboardKey.arrowUp, shift: true): () =>
+            _move(-1),
+        const SingleActivator(LogicalKeyboardKey.keyA, control: true): () =>
+            ref.read(selectionProvider.notifier).set(ids),
+        for (final (activator, action) in actions.shortcuts) activator: action,
       },
+      child: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final fixed = columns
+                .where((c) => c != .name)
+                .fold<double>(0, (sum, c) => sum + _widthOf(c));
+            final nameWidth = max(
+              _widthOf(.name),
+              constraints.maxWidth - fixed - 16,
+            );
+            double widthOf(TableColumn c) =>
+                c == .name ? nameWidth : _widthOf(c);
+            final total = fixed + nameWidth + 16;
+            return Scrollbar(
+              controller: _horizontal,
+              child: SingleChildScrollView(
+                controller: _horizontal,
+                scrollDirection: .horizontal,
+                child: SizedBox(
+                  width: total,
+                  child: Column(
+                    children: [
+                      _Header(
+                        columns: columns,
+                        widthOf: widthOf,
+                        sort: sort,
+                        descending: descending,
+                      ),
+                      Divider(height: 1, thickness: 1, color: colors.line),
+                      Expanded(
+                        child: ids.isEmpty
+                            ? Center(
+                                child: Text(
+                                  listing.total == 0
+                                      ? strings.emptyListBody
+                                      : strings.noMatches,
+                                  style: TextStyle(color: colors.muted),
+                                ),
+                              )
+                            : Scrollbar(
+                                controller: _vertical,
+                                child: ListView.builder(
+                                  controller: _vertical,
+                                  itemExtent: Sizes.tableRow,
+                                  itemCount: ids.length,
+                                  itemBuilder: (context, index) => _Row(
+                                    id: ids[index],
+                                    columns: columns,
+                                    widthOf: widthOf,
+                                    selected: targets.contains(ids[index]),
+                                    onTap: () => _click(ids[index]),
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -458,6 +538,133 @@ class _Row extends ConsumerWidget {
 
   static Widget _right(String value, TextStyle style) =>
       Text(value, textAlign: .end, maxLines: 1, overflow: .clip, style: style);
+}
+
+/// The commands of the table's selection as shortcuts, offered only where
+/// every chosen server can do them.
+final class TableActions {
+  /// Creates the actions.
+  ///
+  /// [ref] reads the selection and the sessions.
+  /// [context] shows messages and dialogs.
+  const new(this.ref, this.context);
+
+  /// Reads the selection and the sessions.
+  final WidgetRef ref;
+
+  /// Shows messages and dialogs.
+  final BuildContext context;
+
+  ItemActions get _items => ItemActions(ref, context);
+
+  List<ItemId> get _targets => ref.read(tableTargetsProvider);
+
+  bool _can(Capability capability) {
+    final targets = _targets;
+    return targets.isNotEmpty && _items.can(targets, capability);
+  }
+
+  /// Starts the chosen items.
+  ///
+  /// [force] whether they skip the queue.
+  void start({bool force = false}) {
+    if (_can(force ? .forceStart : .startStop)) {
+      unawaited(_items.start(_targets, force: force));
+    }
+  }
+
+  /// Pauses the chosen items.
+  void pause() {
+    if (_can(.startStop)) unawaited(_items.pause(_targets));
+  }
+
+  /// Moves the chosen items in their queues.
+  ///
+  /// [move] where to.
+  void queue(QueueMove move) {
+    if (_can(.queueMove)) unawaited(_items.moveInQueue(_targets, move));
+  }
+
+  void _reannounce() {
+    if (_can(.reannounce)) {
+      unawaited(_items.run(_targets, ReannounceItems.new));
+    }
+  }
+
+  void _single(Capability capability, Future<void> Function(DownloadItem) act) {
+    final items = _items.itemsOf(_targets);
+    if (items.length == 1 && _can(capability)) unawaited(act(items.single));
+  }
+
+  void _labels() {
+    final items = _items.itemsOf(_targets);
+    if (items.isNotEmpty && _can(.labels)) {
+      unawaited(DetailsActions(ref, context).labels(items));
+    }
+  }
+
+  /// Removes the chosen items from the list, keeping their data.
+  void removeFromList() {
+    if (_can(.remove)) _items.removeFromList(_targets);
+  }
+
+  void _removeWithData() {
+    if (_can(.removeWithData)) {
+      unawaited(_items.remove(_targets, withData: true));
+    }
+  }
+
+  /// The keys of the commands.
+  List<(ShortcutActivator, VoidCallback)> get shortcuts => [
+    (const SingleActivator(LogicalKeyboardKey.f3), start),
+    (
+      const SingleActivator(LogicalKeyboardKey.f3, shift: true),
+      () => start(force: true),
+    ),
+    (const SingleActivator(LogicalKeyboardKey.f4), pause),
+    (
+      const SingleActivator(LogicalKeyboardKey.keyR, control: true),
+      _reannounce,
+    ),
+    (
+      const SingleActivator(LogicalKeyboardKey.digit1, control: true),
+      () => queue(.up),
+    ),
+    (
+      const SingleActivator(LogicalKeyboardKey.digit2, control: true),
+      () => queue(.down),
+    ),
+    (
+      const SingleActivator(
+        LogicalKeyboardKey.digit1,
+        control: true,
+        shift: true,
+      ),
+      () => queue(.top),
+    ),
+    (
+      const SingleActivator(
+        LogicalKeyboardKey.digit2,
+        control: true,
+        shift: true,
+      ),
+      () => queue(.bottom),
+    ),
+    (
+      const SingleActivator(LogicalKeyboardKey.f6),
+      () => _single(.setLocation, DetailsActions(ref, context).move),
+    ),
+    (const SingleActivator(LogicalKeyboardKey.f7), _labels),
+    (
+      const SingleActivator(LogicalKeyboardKey.f2),
+      () => _single(.rename, DetailsActions(ref, context).rename),
+    ),
+    (const SingleActivator(LogicalKeyboardKey.delete), removeFromList),
+    (
+      const SingleActivator(LogicalKeyboardKey.delete, shift: true),
+      _removeWithData,
+    ),
+  ];
 }
 
 /// The filters as a list beside the table, each value with how many items
