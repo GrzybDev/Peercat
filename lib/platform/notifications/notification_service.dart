@@ -18,7 +18,10 @@ enum NotificationChannel {
   questions(Importance.high),
 
   /// Connections lost and restored.
-  connection(Importance.low);
+  connection(Importance.low),
+
+  /// Items added on a server.
+  added(Importance.low);
 
   new(this._importance);
 
@@ -118,6 +121,12 @@ class NotificationService {
   Future<bool> requestPermission() async {
     await started;
     return await _android?.requestNotificationsPermission() ?? true;
+  }
+
+  /// Whether the system lets Peercat show notifications.
+  Future<bool> isPermitted() async {
+    await started;
+    return await _android?.areNotificationsEnabled() ?? true;
   }
 
   /// Shows a notification once the service is started.

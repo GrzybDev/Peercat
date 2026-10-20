@@ -137,4 +137,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(settingsProvider).hiddenSections, isEmpty);
   });
+
+  testWidgets('notifications are chosen per event and server, and events a '
+      "server's program never reports have no box", (tester) async {
+    await _phone(tester);
+    final container = await pumpPeercat(
+      tester,
+      profiles: [
+        _servers.first,
+        const ServerProfile(
+          id: 'computer',
+          name: 'Computer',
+          connection: DemoConnection(server: .computer),
+        ),
+      ],
+      factory: FakeClientFactory({
+        'nas': FakeClient(),
+        'computer': FakeClient(serverId: 'computer', kind: .jdownloader),
+      }),
+    );
+    container.read(routerProvider).go('/settings/notifications');
+    await tester.pumpAndSettle();
+
+    // Trackers for JDownloader, captchas and dialogs for Transmission.
+    expect(find.text('—'), findsNWidgets(3));
+
+    await tester.tap(find.bySemanticsLabel('Finished on NAS'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Added on Computer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Quiet hours'));
+    await tester.pumpAndSettle();
+
+    final settings = container.read(settingsProvider);
+    expect(
+      settings.noticesOf('nas'),
+      NoticeKind.defaults.difference({NoticeKind.finished}),
+    );
+    expect(settings.noticesOf('computer'), {
+      ...NoticeKind.defaults,
+      NoticeKind.added,
+    });
+    expect(settings.quietHours, isTrue);
+    expect(find.text('From 11:00 PM'), findsOneWidget);
+  });
 }

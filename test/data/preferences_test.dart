@@ -134,6 +134,11 @@ void main() {
             defaultServers: {IntakeKind.magnet: 'nas'},
             sections: [.servers, .speed, .attention],
             hiddenSections: {.quickAdd},
+            notices: {
+              'nas': {.finished, .connection},
+            },
+            quietHours: true,
+            quietTo: 6 * 60 + 30,
           ),
         );
     await pumpEventQueue();
@@ -142,6 +147,7 @@ void main() {
       stored[PreferenceKeys.settings]! as String,
     ) as Map<String, Object?>;
     json['density'] = 'microscopic';
+    json['quietFrom'] = 9999;
     json['hiddenSections'] = ['attention', 'quickAdd'];
 
     final next = await _launch({
@@ -166,6 +172,19 @@ void main() {
       DashboardSection.quickAdd,
     ]);
     expect(settings.hiddenSections, {DashboardSection.quickAdd});
+    expect(settings.noticesOf('nas'), {
+      NoticeKind.finished,
+      NoticeKind.connection,
+    });
+    expect(settings.noticesOf('seedbox'), NoticeKind.defaults);
+    expect(
+      (settings.quietHours, settings.quietFrom, settings.quietTo),
+      (true, 23 * 60, 6 * 60 + 30),
+      reason: 'an impossible start falls back to 23:00',
+    );
+    expect(settings.isQuiet(DateTime(2026, 10, 20, 23, 30)), isTrue);
+    expect(settings.isQuiet(DateTime(2026, 10, 21, 6, 29)), isTrue);
+    expect(settings.isQuiet(DateTime(2026, 10, 21, 6, 30)), isFalse);
   });
 
   test('unreadable settings start from the defaults', () async {

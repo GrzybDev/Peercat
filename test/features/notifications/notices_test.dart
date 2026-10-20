@@ -42,7 +42,7 @@ List<String> _describe(List<Notice> notices) => [
 ];
 
 void main() {
-  test('tells what finished, failed and asks between two polls', () {
+  test('tells what finished, failed, was added and asks between two polls', () {
     final before = _state([
       torrent('a', name: 'Alpha'),
       torrent('b', name: 'Bravo'),
@@ -55,6 +55,7 @@ void main() {
         torrent('b', name: 'Bravo', state: .error, errorText: 'disk full'),
         torrent('c', name: 'Charlie', progress: 0.7),
         torrent('d', name: 'Delta', state: .error, errorText: 'No space left'),
+        torrent('e', name: 'Echo'),
       ],
       attention: [_captcha('c1')],
     );
@@ -62,6 +63,7 @@ void main() {
     expect(_describe(noticesBetween(_nas, before, after)), [
       'finished Alpha',
       'error Bravo waits',
+      'added Echo',
       'captcha waits',
     ], reason: 'Delta failed before already; Charlie only moved on');
   });

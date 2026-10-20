@@ -64,8 +64,10 @@ List<Notice> noticesBetween(
   }
   return [
     for (final item in after.items.values)
-      if (before.items[item.id.nativeId] case final known?)
-        ..._changes(server, known, item),
+      ...switch (before.items[item.id.nativeId]) {
+        null => [Notice(.added, server, item: item)],
+        final known => _changes(server, known, item),
+      },
     ..._questions(server, before, after),
   ];
 }

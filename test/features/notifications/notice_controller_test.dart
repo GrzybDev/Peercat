@@ -66,14 +66,16 @@ void main() {
   });
   tearDown(() => debugDefaultTargetPlatformOverride = null);
 
-  ProviderContainer start(FakeAsync async) {
-    final start = DateTime(2026, 10, 20, 12);
+  ProviderContainer start(
+    FakeAsync async, {
+    AppSettings settings = const AppSettings(language: 'en'),
+    DateTime? now,
+  }) {
+    final start = now ?? DateTime(2026, 10, 20, 12);
     final container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(_Profiles.new),
-        settingsProvider.overrideWith(
-          () => _Settings(const AppSettings(language: 'en')),
-        ),
+        settingsProvider.overrideWith(() => _Settings(settings)),
         appVisibilityProvider.overrideWithValue(ValueNotifier(false)),
         clientFactoryProvider.overrideWithValue(
           FakeClientFactory({'nas': client}),
@@ -114,6 +116,48 @@ void main() {
         ('Download finished', 'Alpha · NAS'),
         ('Download finished', 'Bravo · NAS'),
       ]);
+    });
+  });
+
+  test('keeps to the events chosen for each server and to quiet hours', () {
+    fakeAsync((async) {
+      client.results.add(_snapshot(downloading));
+      start(
+        async,
+        settings: const AppSettings(
+          language: 'en',
+          notices: {
+            'nas': {.error},
+          },
+        ),
+      );
+      poll(async, [
+        torrent('a', name: 'Alpha', state: .seeding, progress: 1),
+        torrent('b', name: 'Bravo', state: .error, errorText: 'No space'),
+      ]);
+
+      expect(notifications.shown, [
+        (
+          'No space in the download folder',
+          'NAS',
+          NotificationChannel.problems,
+          '/attention',
+        ),
+      ]);
+    });
+
+    notifications.shown.clear();
+    client = FakeClient();
+    fakeAsync((async) {
+      client.results.add(_snapshot(downloading));
+      start(
+        async,
+        settings: const AppSettings(language: 'en', quietHours: true),
+        now: DateTime(2026, 10, 20, 23, 30),
+      );
+      poll(async, finished);
+
+      expect(notifications.shown, isEmpty, reason: 'it is 23:30');
     });
   });
 

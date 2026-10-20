@@ -27,6 +27,7 @@
     }
   },
   "noticeFinished": "Download finished",
+  "noticeAdded": "New download",
   "noticeLost": "{server} does not answer",
   "@noticeLost": {
     "placeholders": {
@@ -49,6 +50,58 @@
   "channelProblems": "Errors",
   "channelQuestions": "Captchas and questions",
   "channelConnection": "Connections",
+  "channelAdded": "Added downloads",
+  "settingsNotifications": "Notifications",
+  "notificationsHint": "events × servers",
+  "noticeEvent": "Event",
+  "noticeKindFinished": "Finished",
+  "noticeKindFinishedHint": "a download or a package",
+  "noticeKindError": "Error",
+  "noticeKindErrorHint": "disk, unavailable file",
+  "noticeKindTracker": "Tracker warning",
+  "noticeKindTrackerHint": "torrents only",
+  "noticeKindCaptcha": "Captcha code",
+  "noticeKindJdOnly": "JDownloader only",
+  "noticeKindDialog": "JDownloader dialog",
+  "noticeKindConnection": "Connection",
+  "noticeKindConnectionHint": "lost and restored",
+  "noticeKindAdded": "Added",
+  "noticeKindAddedHint": "also by other apps",
+  "noticeCell": "{event} on {server}",
+  "@noticeCell": {
+    "placeholders": {
+      "event": {
+        "type": "String"
+      },
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeNotReported": "{server} does not report this",
+  "@noticeNotReported": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "quietHours": "Quiet hours",
+  "quietHoursHint": "{from}–{to}, except captcha codes",
+  "@quietHoursHint": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "quietFrom": "From",
+  "quietTo": "To",
+  "notificationsBlocked": "The system does not let Peercat show notifications.",
+  "notificationsAllow": "Allow",
   "autostartTitle": "Start with Windows",
   "autostartSubtitle": "Peercat starts minimised to the tray.",
   "associationsSetDefault": "Set as default",

@@ -14,6 +14,7 @@ import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/features/dashboard/customize_sheet.dart';
+import 'package:peercat/features/settings/notification_settings.dart';
 import 'package:peercat/features/settings/settings_sections.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
@@ -22,6 +23,9 @@ import 'package:peercat/l10n/app_localizations.dart';
 enum SettingsSection {
   /// Theme, language, dashboard, numbers and dates.
   appearance(Symbols.palette_rounded),
+
+  /// Which events each server tells about.
+  notifications(Symbols.notifications_rounded),
 
   /// How often servers are asked.
   refresh(Symbols.sync_rounded),
@@ -54,6 +58,7 @@ enum SettingsSection {
   /// [strings] the texts of the user's language.
   String title(AppLocalizations strings) => switch (this) {
     .appearance => strings.settingsAppearance,
+    .notifications => strings.settingsNotifications,
     .refresh => strings.settingsRefresh,
     .adding => strings.settingsAdding,
     .associations => strings.settingsAssociations,
@@ -126,6 +131,7 @@ class SettingsPage extends ConsumerWidget {
   ) {
     final settings = ref.watch(settingsProvider);
     return switch (section) {
+      .notifications => strings.notificationsHint,
       .refresh => strings.refreshHint(settings.refresh.inSeconds),
       .adding =>
         settings.addRightAway ? strings.addingRightAway : strings.addingReview,
@@ -277,6 +283,7 @@ class SectionBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (section) {
     .appearance => const AppearanceSettings(),
+    .notifications => const NotificationSettings(),
     .refresh => const RefreshSettings(),
     .adding => const AddingSettings(),
     .associations => const AssociationsSettings(),

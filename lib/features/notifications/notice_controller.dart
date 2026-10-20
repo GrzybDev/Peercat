@@ -12,8 +12,8 @@ import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/notifications/notification_service.dart';
 
-/// Tells in notifications what happens on the servers: what finished,
-/// failed or waits for a person, and connections lost and restored.
+/// Tells in notifications what happens on the servers, as the settings say:
+/// the events each server tells about and the quiet hours.
 class NoticeController {
   /// Creates the controller.
   ///
@@ -85,10 +85,14 @@ class NoticeController {
 
   void _tell() {
     _flush = null;
+    final settings = _container.read(settingsProvider);
     final strings = _container.read(stringsProvider);
-    final notices = _pending
-        .where((notice) => _told.add(_key(notice)))
-        .toList();
+    final quiet = settings.isQuiet(_container.read(clockProvider)());
+    bool wanted(Notice notice) =>
+        settings.noticesOf(notice.server.id).contains(notice.kind) &&
+        (!quiet || notice.kind == .captcha) &&
+        _told.add(_key(notice));
+    final notices = _pending.where(wanted).toList();
     _pending.clear();
     while (_told.length > _toldKept) {
       _told.remove(_told.first);
@@ -106,6 +110,7 @@ class NoticeController {
     final item = notice.item?.name;
     final (title, body) = switch (notice) {
       Notice(kind: .finished) => (strings.noticeFinished, '$item · $server'),
+      Notice(kind: .added) => (strings.noticeAdded, '$item · $server'),
       Notice(kind: .connection, restored: false) => (
         strings.noticeLost(server),
         strings.noticeLostBody,
@@ -133,7 +138,7 @@ class NoticeController {
           Notice(entry: CaptchaEntry(:final captcha)) =>
             '/captcha/${captcha.id.serverId}/${captcha.id.nativeId}',
           Notice(kind: .connection) => '/server/${notice.server.id}',
-          Notice(kind: .finished) => '/transfers',
+          Notice(kind: .finished || .added) => '/transfers',
           Notice() => '/attention',
         },
       ),
@@ -145,6 +150,7 @@ class NoticeController {
     .error || .tracker => .problems,
     .captcha || .dialog => .questions,
     .connection => .connection,
+    .added => .added,
   };
 
   static String _key(Notice notice) => [

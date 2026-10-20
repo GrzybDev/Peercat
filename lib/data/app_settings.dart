@@ -210,7 +210,8 @@ enum IntakeKind {
   metalink,
 }
 
-/// The events Peercat can tell about in a notification.
+/// The events Peercat can tell about in a notification, the rows of the
+/// notification settings.
 enum NoticeKind {
   /// A download or a package finished.
   finished,
@@ -230,6 +231,19 @@ enum NoticeKind {
 
   /// The connection to a server was lost, or came back.
   connection,
+
+  /// An item was added, also by another program.
+  added;
+
+  /// The events a server tells about until the user chooses.
+  static const Set<NoticeKind> defaults = {
+    finished,
+    error,
+    tracker,
+    captcha,
+    dialog,
+    connection,
+  };
 }
 
 /// The user's choices for the app, kept on this device.
@@ -319,6 +333,19 @@ final class const AppSettings({
 
   /// What closing the window does on a desktop.
   final CloseAction closeAction = .ask,
+
+  /// The events each server tells about, by profile id; a server not listed
+  /// tells about [NoticeKind.defaults].
+  final Map<String, Set<NoticeKind>> notices = const {},
+
+  /// Whether notifications keep quiet at night, except for captchas.
+  final bool quietHours = false,
+
+  /// When the quiet hours start, in minutes after midnight.
+  final int quietFrom = 23 * 60,
+
+  /// When the quiet hours end, in minutes after midnight.
+  final int quietTo = 7 * 60,
 }) {
   /// Creates the settings.
   this;
@@ -404,7 +431,41 @@ final class const AppSettings({
         _ => defaults.tableColumns,
       },
       closeAction: pick(CloseAction.values, 'closeAction', .ask),
+      notices: {
+        if (json['notices'] case final Map<String, Object?> servers)
+          for (final MapEntry(:key, :value) in servers.entries)
+            if (value is List<Object?>)
+              key: {
+                for (final name in value) ?NoticeKind.values.asNameMap()[name],
+              },
+      },
+      quietHours: json['quietHours'] == true,
+      quietFrom: switch (json['quietFrom']) {
+        final int minute when minute >= 0 && minute < 24 * 60 => minute,
+        _ => defaults.quietFrom,
+      },
+      quietTo: switch (json['quietTo']) {
+        final int minute when minute >= 0 && minute < 24 * 60 => minute,
+        _ => defaults.quietTo,
+      },
     );
+  }
+
+  /// The events a server tells about.
+  ///
+  /// [serverId] the server profile's id.
+  Set<NoticeKind> noticesOf(String serverId) =>
+      notices[serverId] ?? NoticeKind.defaults;
+
+  /// Whether a moment falls in the quiet hours.
+  ///
+  /// [moment] the moment, in local time.
+  bool isQuiet(DateTime moment) {
+    if (!quietHours) return false;
+    final minute = moment.hour * 60 + moment.minute;
+    return quietFrom <= quietTo
+        ? minute >= quietFrom && minute < quietTo
+        : minute >= quietFrom || minute < quietTo;
   }
 
   /// Returns the values to store.
@@ -436,6 +497,13 @@ final class const AppSettings({
     'detailsBelow': detailsBelow,
     'tableColumns': [for (final column in tableColumns) column.name],
     'closeAction': closeAction.name,
+    'notices': {
+      for (final MapEntry(:key, :value) in notices.entries)
+        key: [for (final kind in value) kind.name],
+    },
+    'quietHours': quietHours,
+    'quietFrom': quietFrom,
+    'quietTo': quietTo,
   };
 
   /// Returns the settings with the given values replaced.
@@ -465,6 +533,10 @@ final class const AppSettings({
   /// [detailsBelow] whether the table's details panel is below it.
   /// [tableColumns] the columns of the desktop table, in order.
   /// [closeAction] what closing the window does.
+  /// [notices] the events each server tells about.
+  /// [quietHours] whether notifications keep quiet at night.
+  /// [quietFrom] when the quiet hours start, in minutes after midnight.
+  /// [quietTo] when the quiet hours end, in minutes after midnight.
   AppSettings copyWith({
     ThemeChoice? theme,
     bool? pureBlack,
@@ -491,6 +563,10 @@ final class const AppSettings({
     bool? detailsBelow,
     List<TableColumn>? tableColumns,
     CloseAction? closeAction,
+    Map<String, Set<NoticeKind>>? notices,
+    bool? quietHours,
+    int? quietFrom,
+    int? quietTo,
   }) => AppSettings(
     theme: theme ?? this.theme,
     pureBlack: pureBlack ?? this.pureBlack,
@@ -516,5 +592,9 @@ final class const AppSettings({
     detailsBelow: detailsBelow ?? this.detailsBelow,
     tableColumns: tableColumns ?? this.tableColumns,
     closeAction: closeAction ?? this.closeAction,
+    notices: notices ?? this.notices,
+    quietHours: quietHours ?? this.quietHours,
+    quietFrom: quietFrom ?? this.quietFrom,
+    quietTo: quietTo ?? this.quietTo,
   );
 }
