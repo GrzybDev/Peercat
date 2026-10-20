@@ -550,17 +550,6 @@
       }
     }
   },
-  "attentionDialog": "{title} · {name}",
-  "@attentionDialog": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "attentionDiskFull": "No space in the download folder",
   "attentionOffline": "File unavailable · {name}",
   "@attentionOffline": {
@@ -593,7 +582,6 @@
   "retry": "Retry",
   "check": "Check",
   "announce": "Announce",
-  "removeUnavailable": "Remove unavailable",
   "route": "Route",
   "activeOf": "{active} of {total}",
   "@activeOf": {
@@ -974,6 +962,7 @@
   "addTrackerTitle": "Add a tracker",
   "trackerUrl": "Announce address",
   "magnetCopied": "Magnet link copied",
+  "attentionEmpty": "Nothing needs attention",
   "copy": "Copy",
   "createLabel": "Create the label “{name}”",
   "@createLabel": {
@@ -991,7 +980,10 @@
   "labelsRemoveHint": "from all",
   "labelsReplace": "Replace",
   "labelsReplaceHint": "a new set",
+  "dialogDefaultHint": "Without an answer JDownloader chooses on its own.",
+  "dialogs": "Dialogs",
   "disable": "Disable",
+  "disableUnavailable": "Disable unavailable",
   "edit": "Edit",
   "factAdded": "Added",
   "factAvailability": "Availability",
@@ -1048,6 +1040,8 @@
       }
     }
   },
+  "fileKeepBoth": "Keep both",
+  "fileOverwrite": "Replace",
   "filesChosen": "Chosen {size} · {wanted} of {total} files",
   "@filesChosen": {
     "placeholders": {
@@ -1087,6 +1081,7 @@
       }
     }
   },
+  "later": "Later",
   "mixed": "Mixed",
   "speedLimits": "Speed limits",
   "ownLimit": "own limit",
@@ -1126,6 +1121,8 @@
   "priorityNormal": "Normal",
   "prioritySkip": "Skip",
   "rawState": "State as the server reports it",
+  "rememberChoice": "Remember the choice",
+  "rememberChoiceHint": "For the other files of this package",
   "reset": "Reset",
   "retryIn": "next try in {time}",
   "@retryIn": {

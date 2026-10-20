@@ -21,6 +21,8 @@ import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/attention/attention.dart';
+import 'package:peercat/features/attention/attention_tile.dart';
 import 'package:peercat/features/dashboard/first_run.dart';
 import 'package:peercat/features/dashboard/server_card.dart';
 import 'package:peercat/features/dashboard/speed_figure.dart';
@@ -145,7 +147,7 @@ class _PhoneDashboardState extends ConsumerState<_PhoneDashboard> {
               switch (section) {
                 .speed =>
                   single ? const _SingleServerHeader() : const _SpeedSection(),
-                .attention => const SizedBox.shrink(),
+                .attention => const _AttentionSection(),
                 .active => const _ActiveSection(),
                 .servers => const _ServersSection(),
                 .finished => const _FinishedSection(),
@@ -485,6 +487,73 @@ class _SingleServerHeader extends ConsumerWidget {
   }
 }
 
+class _AttentionSection extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final entries = ref.watch(attentionProvider);
+    return MotionSize(
+      duration: Motion.toggle,
+      alignment: Alignment.topCenter,
+      child: entries.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : Column(
+              crossAxisAlignment: .stretch,
+              children: [
+                SectionHeader(
+                  strings.sectionAttention,
+                  count: entries.length,
+                  urgent: true,
+                  action: strings.seeAll,
+                  onAction: () => context.go('/attention'),
+                ),
+                AnimatedSwitcher(
+                  duration: motion(context, Motion.toggle),
+                  child: AttentionTile(
+                    key: ValueKey(entries.first.key),
+                    entry: entries.first,
+                  ),
+                ),
+                if (entries.length > 1)
+                  InkWell(
+                    onTap: () => context.go('/attention'),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 6,
+                      ),
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          Icon(
+                            Symbols.more_horiz_rounded,
+                            size: 18,
+                            color: colors.muted,
+                          ),
+                          Expanded(
+                            child: Text(
+                              strings.moreAttention(
+                                entries.length - 1,
+                                attentionKinds(entries.skip(1), strings),
+                              ),
+                              style: Theme.of(context).textTheme.bodySmall!
+                                  .copyWith(color: colors.ink2),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 6),
+              ],
+            ),
+    );
+  }
+}
+
 class _ActiveSection extends ConsumerWidget {
   const new({this.limit = 3, this.dense = false});
 
@@ -785,6 +854,7 @@ class _DesktopDashboard extends ConsumerWidget {
                       crossAxisAlignment: .stretch,
                       spacing: Spacing.cardGap,
                       children: [
+                        card(const _DesktopAttention()),
                         if (shown(.finished))
                           card(const _FinishedSection(dense: true)),
                       ],
@@ -1040,6 +1110,42 @@ TableRow _speedRow(
       Text(up, style: muted),
     ],
   );
+}
+
+class _DesktopAttention extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final entries = ref.watch(attentionProvider);
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        SectionHeader(
+          strings.sectionAttention,
+          count: entries.length,
+          urgent: entries.isNotEmpty,
+          action: strings.seeAll,
+          onAction: () => context.go('/attention'),
+        ),
+        if (entries.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              strings.attentionEmpty,
+              style: Theme.of(context).textTheme.bodyMedium!
+                  .copyWith(color: colors.muted),
+            ),
+          ),
+        for (final (index, entry) in entries.take(6).indexed) ...[
+          if (index > 0) Divider(height: 1, color: colors.line),
+          AttentionTile(key: ValueKey(entry.key), entry: entry, dense: true),
+        ],
+      ],
+    );
+  }
 }
 
 /// The line at the bottom of a desktop window with the servers' state, the

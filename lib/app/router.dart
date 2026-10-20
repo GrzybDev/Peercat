@@ -5,6 +5,7 @@ import 'package:peercat/app/shell.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/motion.dart';
+import 'package:peercat/features/attention/attention_page.dart';
 import 'package:peercat/features/dashboard/dashboard_page.dart';
 import 'package:peercat/features/servers/server_wizard.dart';
 import 'package:peercat/features/servers/servers_page.dart';
@@ -29,6 +30,7 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
           '/server/:id',
           (state) => ServerPage(id: state.pathParameters['id']!),
         ),
+        _drill('/attention', (_) => const AttentionPage()),
         _top(
           '/servers',
           (_) => const ServersPage(),
