@@ -50,6 +50,18 @@ what they refer to, which does not mean that their owners endorse Peercat.
 - Use: the interface's icons, in the Rounded style of the font that the package carries; release builds keep only the
   icons Peercat uses. Flutter's list of licences shows the package's licence too.
 
+### JNI declarations (in jni)
+
+- Website: https://android.googlesource.com/platform/libnativehelper/+/refs/heads/main/include_jni/jni.h
+- Dart package: jni 1.1.0 (https://github.com/dart-lang/native/tree/main/pkgs/jni)
+- Licence: Apache-2.0 (see "Apache License 2.0")
+- Copyright: Copyright (C) 2006 The Android Open Source Project
+- Builds: Android, Windows and Linux
+- Use: the Java Native Interface declarations of the Android Open Source Project, which the jni package carries as
+  `third_party/jni.h` and as `src/third_party/global_jni_env.c`, generated from them. They are compiled into the
+  package's library `dartjni` (`libdartjni.so`, `dartjni.dll`), which Android builds always carry and Windows and
+  Linux builds when a JDK was installed where they were made.
+
 ### AndroidX
 
 - Website: https://developer.android.com/jetpack/androidx (https://github.com/androidx/androidx)
@@ -57,7 +69,18 @@ what they refer to, which does not mean that their owners endorse Peercat.
 - Licence: Apache-2.0 (see "Apache License 2.0")
 - Copyright: Copyright The Android Open Source Project
 - Builds: Android
-- Use: Android's support libraries, compiled into the app.
+- Use: Android's support libraries, compiled into the app; among them DataStore, which keeps the settings. The Protocol
+  Buffers code inside DataStore has an entry of its own.
+
+### Protocol Buffers (in AndroidX DataStore)
+
+- Website: https://protobuf.dev (https://github.com/protocolbuffers/protobuf)
+- Maven library: `androidx.datastore:datastore-preferences-external-protobuf`
+- Licence: BSD-3-Clause (see "BSD 3-Clause License")
+- Copyright: Copyright 2008 Google Inc. All rights reserved.
+- Builds: Android
+- Use: the Java runtime of Protocol Buffers, which DataStore carries under package names of its own to store the
+  settings, compiled into the app.
 
 ### Kotlin standard library
 
@@ -66,7 +89,7 @@ what they refer to, which does not mean that their owners endorse Peercat.
 - Licence: Apache-2.0 (see "Apache License 2.0")
 - Copyright: Copyright JetBrains s.r.o. and Kotlin Programming Language contributors
 - Builds: Android
-- Use: the standard library of the Kotlin code in Peercat and AndroidX, compiled into the app.
+- Use: the standard library of the Kotlin code in Peercat, its plugins and AndroidX, compiled into the app.
 
 The standard library contains code derived from other projects, as Kotlin's `license/README.md` lists: from GWT, (C)
 2007-08 Google Inc., and from Guava, (C) 2011 The Guava Authors, both under the Apache License 2.0; from ThreeTen
@@ -74,14 +97,14 @@ Backport, Copyright (c) 2007-present, Stephen Colebourne & Michael Nascimento Sa
 (see "BSD 3-Clause License"); and from Boost's math functions, Copyright Eric Ford & Hubert Holin 2001, under the Boost
 Software License 1.0, which asks no notice for compiled code.
 
-### kotlinx.coroutines
+### kotlinx.coroutines and kotlinx.serialization
 
-- Website: https://github.com/Kotlin/kotlinx.coroutines
+- Website: https://github.com/Kotlin/kotlinx.coroutines, https://github.com/Kotlin/kotlinx.serialization
 - Maven group: `org.jetbrains.kotlinx`
 - Licence: Apache-2.0 (see "Apache License 2.0")
 - Copyright: Copyright JetBrains s.r.o. and contributors
 - Builds: Android
-- Use: the Kotlin library for concurrent code that AndroidX depends on, compiled into the app.
+- Use: Kotlin libraries for concurrent code and for serialization that AndroidX depends on, compiled into the app.
 
 ### JetBrains annotations
 
@@ -99,7 +122,7 @@ Software License 1.0, which asks no notice for compiled code.
 - Licence: Apache-2.0 (see "Apache License 2.0")
 - Copyright: Copyright 2008 Google Inc.
 - Builds: Android
-- Use: JSON for flutter_local_notifications on Android, compiled into the app.
+- Use: JSON for flutter_local_notifications and Tink on Android, compiled into the app.
 
 ### Error Prone annotations
 
@@ -108,7 +131,25 @@ Software License 1.0, which asks no notice for compiled code.
 - Licence: Apache-2.0 (see "Apache License 2.0")
 - Copyright: Copyright The Error Prone Authors
 - Builds: Android
-- Use: annotations that Gson depends on, compiled into the app.
+- Use: annotations that Gson and Tink depend on, compiled into the app.
+
+### Tink
+
+- Website: https://github.com/tink-crypto/tink-java
+- Maven group: `com.google.crypto.tink`
+- Licence: Apache-2.0 (see "Apache License 2.0")
+- Copyright: Copyright Google LLC
+- Builds: Android
+- Use: the encryption with which flutter_secure_storage keeps the passwords on Android, compiled into the app.
+
+### JSR 305 annotations
+
+- Website: https://code.google.com/archive/p/jsr-305/
+- Maven group: `com.google.code.findbugs`
+- Licence: Apache-2.0 (see "Apache License 2.0"), as the library's Maven POM states
+- Copyright: the library names no copyright holder
+- Builds: Android
+- Use: annotations that Tink depends on, compiled into the app.
 
 ### Guava ListenableFuture
 
@@ -127,6 +168,15 @@ Software License 1.0, which asks no notice for compiled code.
 - Copyright: Copyright The JSpecify Authors
 - Builds: Android
 - Use: annotations that AndroidX depends on, compiled into the app.
+
+### Okio
+
+- Website: https://github.com/square/okio
+- Maven group: `com.squareup.okio`
+- Licence: Apache-2.0 (see "Apache License 2.0")
+- Copyright: Copyright Square, Inc.
+- Builds: Android
+- Use: reading and writing files for AndroidX DataStore, compiled into the app.
 
 ### ReLinker
 
@@ -150,6 +200,17 @@ Software License 1.0, which asks no notice for compiled code.
 
 Its java.time classes are based on code of the ThreeTen project, Copyright (c) 2007-2012, Stephen Colebourne & Michael
 Nascimento Santos, and keep the BSD 3-Clause notice that accompanied it (see "BSD 3-Clause License").
+
+### JSON for Modern C++ (in flutter_secure_storage_linux)
+
+- Website: https://json.nlohmann.me (https://github.com/nlohmann/json)
+- Version: 3.11.2, as the Dart package flutter_secure_storage_linux 3.0.3 carries it in `linux/include/json.hpp`
+- Licence: MIT (see "MIT License")
+- Copyright: Copyright (c) 2013-2022 Niels Lohmann, with parts by Björn Hoehrmann, Florian Loitsch, Evan Nemerson and
+  The Abseil Authors
+- Builds: Linux
+- Use: reading and writing the passwords that the Linux build keeps in the system's keyring, compiled into
+  `lib/libflutter_secure_storage_linux_plugin.so`.
 
 ## Licence texts
 
@@ -257,25 +318,29 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ### Apache License 2.0
 
-Applies to Material Symbols, AndroidX, the Kotlin standard library with the code from GWT and Guava in it,
-kotlinx.coroutines, JetBrains annotations, Gson, Error Prone annotations, Guava ListenableFuture, JSpecify and
-ReLinker. None of the Maven libraries and Dart packages that bring them contains a NOTICE file. The copyright lines are
-those of these projects' licence files and source headers, without the years where the headers' years vary, and the
-component each belongs to is given in brackets. The text is that of the `LICENSE.txt` that each AndroidX library
-carries:
+Applies to Material Symbols, the JNI declarations in jni, AndroidX, the Kotlin standard library with the code from GWT
+and Guava in it, kotlinx.coroutines and kotlinx.serialization, JetBrains annotations, Gson, Error Prone annotations,
+Tink, JSR 305 annotations, Guava ListenableFuture, JSpecify, Okio and ReLinker. None of the Maven libraries and Dart
+packages that bring them contains a NOTICE file. The copyright lines are those of these projects' licence files and
+source headers, without the years where the headers' years vary, and the component each belongs to is given in
+brackets; JSR 305 annotations name no copyright holder. The text is that of the `LICENSE.txt` that each AndroidX
+library carries:
 
 ```text
 Copyright 2023 Google and Tim Maffett (Material Symbols)
+Copyright (C) 2006 The Android Open Source Project (JNI declarations, in jni)
 Copyright The Android Open Source Project (AndroidX)
 Copyright JetBrains s.r.o. and Kotlin Programming Language contributors (Kotlin standard library)
 (C) 2007-08 Google Inc. (GWT, in the Kotlin standard library)
 (C) 2011 The Guava Authors (Guava, in the Kotlin standard library)
-Copyright JetBrains s.r.o. and contributors (kotlinx.coroutines)
+Copyright JetBrains s.r.o. and contributors (kotlinx.coroutines and kotlinx.serialization)
 Copyright JetBrains s.r.o. (JetBrains annotations)
 Copyright 2008 Google Inc. (Gson)
 Copyright The Error Prone Authors (Error Prone annotations)
+Copyright Google LLC (Tink)
 Copyright (C) 2007 The Guava Authors (Guava ListenableFuture)
 Copyright The JSpecify Authors (JSpecify)
+Copyright Square, Inc. (Okio)
 Copyright KeepSafe Software, Inc. (ReLinker)
 
                                  Apache License
@@ -456,13 +521,46 @@ Copyright KeepSafe Software, Inc. (ReLinker)
    END OF TERMS AND CONDITIONS
 ```
 
-### BSD 3-Clause License
+### MIT License
 
-Applies to the notices that accompany the ThreeTen code in desugar_jdk_libs and the ThreeTen Backport code in the
-Kotlin standard library. The copyright lines are those of these notices, with the component each belongs to in
-brackets; the text is the licence's general wording:
+Applies to JSON for Modern C++. The copyright lines are those of its licence file and source headers, with the
+component each belongs to in brackets. The text is that of JSON for Modern C++'s `LICENSE.MIT`:
 
 ```text
+Copyright (c) 2013-2022 Niels Lohmann (JSON for Modern C++)
+Copyright (c) 2008-2009 Björn Hoehrmann <bjoern@hoehrmann.de> (JSON for Modern C++)
+Copyright (c) 2009 Florian Loitsch <https://florian.loitsch.com/> (JSON for Modern C++)
+Copyright (c) 2016-2021 Evan Nemerson <evan@nemerson.com> (JSON for Modern C++)
+Copyright (c) 2018 The Abseil Authors (JSON for Modern C++)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### BSD 3-Clause License
+
+Applies to Protocol Buffers in AndroidX DataStore, and to the notices that accompany the ThreeTen code in
+desugar_jdk_libs and the ThreeTen Backport code in the Kotlin standard library. The copyright lines are those of
+Protocol Buffers' `LICENSE` and of those notices, with the component each belongs to in brackets; the text is
+that of the `LICENSE.txt` of `androidx.datastore:datastore-preferences-external-protobuf`:
+
+```text
+Copyright 2008 Google Inc.  All rights reserved. (Protocol Buffers)
 Copyright (c) 2007-2012, Stephen Colebourne & Michael Nascimento Santos (ThreeTen, in desugar_jdk_libs)
 Copyright (c) 2007-present, Stephen Colebourne & Michael Nascimento Santos (ThreeTen Backport, in the Kotlin standard library)
 

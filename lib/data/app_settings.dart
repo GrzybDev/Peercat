@@ -1,0 +1,417 @@
+import 'package:meta/meta.dart';
+
+/// Which theme the app uses.
+enum ThemeChoice {
+  /// The system's theme.
+  system,
+
+  /// Always light.
+  light,
+
+  /// Always dark.
+  dark,
+}
+
+/// The screen Peercat opens on.
+enum StartScreen {
+  /// The dashboard with speeds, attention and servers.
+  dashboard,
+
+  /// The list of every transfer.
+  transfers,
+}
+
+/// A section of the dashboard that can be hidden and moved.
+enum DashboardSection {
+  /// The speed chart.
+  speed,
+
+  /// What needs attention; it cannot be hidden, only disappears when empty.
+  attention,
+
+  /// The active transfers.
+  active,
+
+  /// The server cards.
+  servers,
+
+  /// The transfers finished since the last visit.
+  finished,
+
+  /// The shortcuts for adding.
+  quickAdd,
+}
+
+/// How much a list row shows.
+enum Density {
+  /// One line.
+  compact,
+
+  /// Two lines.
+  standard,
+
+  /// Three lines.
+  detailed,
+}
+
+/// What lists are sorted by.
+enum SortKey {
+  /// Items that need a person first, then by state.
+  attention,
+
+  /// The name.
+  name,
+
+  /// How much is done.
+  progress,
+
+  /// The download speed.
+  downloadSpeed,
+
+  /// The upload speed.
+  uploadSpeed,
+
+  /// The time left.
+  eta,
+
+  /// The share ratio.
+  ratio,
+
+  /// The size.
+  size,
+
+  /// When the item was added.
+  added,
+
+  /// The position in the queue, finished items last.
+  queue,
+}
+
+/// How lists are grouped.
+enum Grouping {
+  /// One list.
+  none,
+
+  /// By server.
+  server,
+
+  /// By label.
+  label,
+}
+
+/// What the transfer screen on a desktop shows.
+enum TransfersView {
+  /// Rows with a details panel on the right.
+  list,
+
+  /// A dense table with a filter panel and a details panel below.
+  table,
+}
+
+/// How often the data refreshes while the window is hidden.
+enum HiddenRefresh {
+  /// Every 20 seconds.
+  seconds20,
+
+  /// Every minute.
+  minute,
+
+  /// Not at all.
+  paused,
+}
+
+/// What closing the window does on a desktop.
+enum CloseAction {
+  /// Ask each time.
+  ask,
+
+  /// Hide the window and keep running in the tray.
+  minimize,
+
+  /// End the app.
+  quit,
+}
+
+/// Where the folder of an added item comes from.
+enum DestinationChoice {
+  /// The folder last used on the chosen server.
+  lastUsed,
+
+  /// The server's default folder.
+  serverDefault,
+}
+
+/// The kinds of links and files that the system hands over to Peercat.
+enum IntakeKind {
+  /// `magnet:` links.
+  magnet,
+
+  /// `.torrent` files.
+  torrent,
+
+  /// JDownloader link containers.
+  container,
+
+  /// `.nzb` files.
+  nzb,
+
+  /// Metalink files.
+  metalink,
+}
+
+/// The user's choices for the app, kept on this device.
+@immutable
+final class const AppSettings({
+  /// Which theme the app uses.
+  final ThemeChoice theme = .system,
+
+  /// Whether the dark theme uses black surfaces, for OLED screens.
+  final bool pureBlack = false,
+
+  /// The language code, or null for the system's language.
+  final String? language,
+
+  /// The screen Peercat opens on.
+  final StartScreen startScreen = .dashboard,
+
+  /// The dashboard's sections in their order.
+  final List<DashboardSection> sections = DashboardSection.values,
+
+  /// The dashboard's sections that are hidden.
+  final Set<DashboardSection> hiddenSections = const {},
+
+  /// Whether speeds and times left are smoothed.
+  final bool averageSpeeds = true,
+
+  /// Whether dates are shown as "3 min ago" instead of in full.
+  final bool relativeDates = true,
+
+  /// How often the data refreshes while the app is in front.
+  final Duration refresh = const Duration(seconds: 5),
+
+  /// How often the data refreshes while the window is hidden.
+  final HiddenRefresh hiddenRefresh = .seconds20,
+
+  /// Whether added links and files skip the review step.
+  final bool addRightAway = false,
+
+  /// Whether added items start at once.
+  final bool startRightAway = true,
+
+  /// Where the folder of an added item comes from.
+  final DestinationChoice destination = .lastUsed,
+
+  /// Whether a link in the clipboard is offered when the app comes back.
+  final bool suggestClipboard = false,
+
+  /// The server each kind of link or file goes to; a kind without one asks.
+  final Map<IntakeKind, String> defaultServers = const {},
+
+  /// The kinds of links and files Peercat does not take from the system.
+  final Set<IntakeKind> disabledIntake = const {IntakeKind.metalink},
+
+  /// How much a list row shows.
+  final Density density = .standard,
+
+  /// What lists are sorted by.
+  final SortKey sort = .attention,
+
+  /// Whether the sort runs from the largest or most urgent.
+  final bool descending = true,
+
+  /// How lists are grouped.
+  final Grouping grouping = .none,
+
+  /// What the transfer screen on a desktop shows.
+  final TransfersView transfersView = .list,
+
+  /// Whether the details panel of the table sits below it instead of on the
+  /// right.
+  final bool detailsBelow = true,
+
+  /// What closing the window does on a desktop.
+  final CloseAction closeAction = .ask,
+}) {
+  /// Creates the settings.
+  this;
+
+  /// Reads settings written by [toJson], keeping the default of every value
+  /// that is missing or unknown.
+  ///
+  /// [json] the stored values.
+  factory fromJson(Map<String, Object?> json) {
+    const defaults = AppSettings();
+    T pick<T extends Enum>(List<T> values, String key, T fallback) =>
+        values.asNameMap()[json[key]] ?? fallback;
+    Set<T> picks<T extends Enum>(List<T> values, String key, Set<T> fallback) =>
+        switch (json[key]) {
+          final List<Object?> names => {
+            for (final name in names) ?values.asNameMap()[name],
+          },
+          _ => fallback,
+        };
+    final sections = picks(
+      DashboardSection.values,
+      'sections',
+      const <DashboardSection>{},
+    );
+    return AppSettings(
+      theme: pick(ThemeChoice.values, 'theme', defaults.theme),
+      pureBlack: json['pureBlack'] == true,
+      language: json['language'] as String?,
+      startScreen: pick(StartScreen.values, 'startScreen', .dashboard),
+      // Sections that a later version adds join at the end.
+      sections: sections.isEmpty
+          ? defaults.sections
+          : [
+              ...sections,
+              for (final section in DashboardSection.values)
+                if (!sections.contains(section)) section,
+            ],
+      hiddenSections: picks(
+        DashboardSection.values,
+        'hiddenSections',
+        const <DashboardSection>{},
+      ).difference(const {DashboardSection.attention}),
+      averageSpeeds: json['averageSpeeds'] != false,
+      relativeDates: json['relativeDates'] != false,
+      refresh: switch (json['refreshSeconds']) {
+        final int seconds when seconds > 0 => Duration(seconds: seconds),
+        _ => defaults.refresh,
+      },
+      hiddenRefresh: pick(HiddenRefresh.values, 'hiddenRefresh', .seconds20),
+      addRightAway: json['addRightAway'] == true,
+      startRightAway: json['startRightAway'] != false,
+      destination: pick(DestinationChoice.values, 'destination', .lastUsed),
+      suggestClipboard: json['suggestClipboard'] == true,
+      defaultServers: {
+        if (json['defaultServers'] case final Map<String, Object?> servers)
+          for (final MapEntry(:key, :value) in servers.entries)
+            if ((IntakeKind.values.asNameMap()[key], value) case (
+              final IntakeKind kind,
+              final String server,
+            ))
+              kind: server,
+      },
+      disabledIntake: picks(
+        IntakeKind.values,
+        'disabledIntake',
+        defaults.disabledIntake,
+      ),
+      density: pick(Density.values, 'density', .standard),
+      sort: pick(SortKey.values, 'sort', .attention),
+      descending: json['descending'] != false,
+      grouping: pick(Grouping.values, 'grouping', .none),
+      transfersView: pick(TransfersView.values, 'transfersView', .list),
+      detailsBelow: json['detailsBelow'] != false,
+      closeAction: pick(CloseAction.values, 'closeAction', .ask),
+    );
+  }
+
+  /// Returns the values to store.
+  Map<String, Object?> toJson() => {
+    'theme': theme.name,
+    'pureBlack': pureBlack,
+    'language': ?language,
+    'startScreen': startScreen.name,
+    'sections': [for (final section in sections) section.name],
+    'hiddenSections': [for (final section in hiddenSections) section.name],
+    'averageSpeeds': averageSpeeds,
+    'relativeDates': relativeDates,
+    'refreshSeconds': refresh.inSeconds,
+    'hiddenRefresh': hiddenRefresh.name,
+    'addRightAway': addRightAway,
+    'startRightAway': startRightAway,
+    'destination': destination.name,
+    'suggestClipboard': suggestClipboard,
+    'defaultServers': {
+      for (final MapEntry(:key, :value) in defaultServers.entries)
+        key.name: value,
+    },
+    'disabledIntake': [for (final kind in disabledIntake) kind.name],
+    'density': density.name,
+    'sort': sort.name,
+    'descending': descending,
+    'grouping': grouping.name,
+    'transfersView': transfersView.name,
+    'detailsBelow': detailsBelow,
+    'closeAction': closeAction.name,
+  };
+
+  /// Returns the settings with the given values replaced.
+  ///
+  /// [theme] which theme the app uses.
+  /// [pureBlack] whether the dark theme uses black surfaces.
+  /// [language] the language code.
+  /// [clearLanguage] whether to follow the system's language again.
+  /// [startScreen] the screen Peercat opens on.
+  /// [sections] the dashboard's sections in their order.
+  /// [hiddenSections] the dashboard's hidden sections.
+  /// [averageSpeeds] whether speeds are smoothed.
+  /// [relativeDates] whether dates are relative.
+  /// [refresh] how often the data refreshes in front.
+  /// [hiddenRefresh] how often the data refreshes while hidden.
+  /// [addRightAway] whether added items skip the review.
+  /// [startRightAway] whether added items start at once.
+  /// [destination] where the folder of an added item comes from.
+  /// [suggestClipboard] whether a link in the clipboard is offered.
+  /// [defaultServers] the server of each kind of link or file.
+  /// [disabledIntake] the kinds Peercat does not take from the system.
+  /// [density] how much a list row shows.
+  /// [sort] what lists are sorted by.
+  /// [descending] whether the sort runs from the largest.
+  /// [grouping] how lists are grouped.
+  /// [transfersView] what the desktop transfer screen shows.
+  /// [detailsBelow] whether the table's details panel is below it.
+  /// [closeAction] what closing the window does.
+  AppSettings copyWith({
+    ThemeChoice? theme,
+    bool? pureBlack,
+    String? language,
+    bool clearLanguage = false,
+    StartScreen? startScreen,
+    List<DashboardSection>? sections,
+    Set<DashboardSection>? hiddenSections,
+    bool? averageSpeeds,
+    bool? relativeDates,
+    Duration? refresh,
+    HiddenRefresh? hiddenRefresh,
+    bool? addRightAway,
+    bool? startRightAway,
+    DestinationChoice? destination,
+    bool? suggestClipboard,
+    Map<IntakeKind, String>? defaultServers,
+    Set<IntakeKind>? disabledIntake,
+    Density? density,
+    SortKey? sort,
+    bool? descending,
+    Grouping? grouping,
+    TransfersView? transfersView,
+    bool? detailsBelow,
+    CloseAction? closeAction,
+  }) => AppSettings(
+    theme: theme ?? this.theme,
+    pureBlack: pureBlack ?? this.pureBlack,
+    language: clearLanguage ? null : language ?? this.language,
+    startScreen: startScreen ?? this.startScreen,
+    sections: sections ?? this.sections,
+    hiddenSections: hiddenSections ?? this.hiddenSections,
+    averageSpeeds: averageSpeeds ?? this.averageSpeeds,
+    relativeDates: relativeDates ?? this.relativeDates,
+    refresh: refresh ?? this.refresh,
+    hiddenRefresh: hiddenRefresh ?? this.hiddenRefresh,
+    addRightAway: addRightAway ?? this.addRightAway,
+    startRightAway: startRightAway ?? this.startRightAway,
+    destination: destination ?? this.destination,
+    suggestClipboard: suggestClipboard ?? this.suggestClipboard,
+    defaultServers: defaultServers ?? this.defaultServers,
+    disabledIntake: disabledIntake ?? this.disabledIntake,
+    density: density ?? this.density,
+    sort: sort ?? this.sort,
+    descending: descending ?? this.descending,
+    grouping: grouping ?? this.grouping,
+    transfersView: transfersView ?? this.transfersView,
+    detailsBelow: detailsBelow ?? this.detailsBelow,
+    closeAction: closeAction ?? this.closeAction,
+  );
+}

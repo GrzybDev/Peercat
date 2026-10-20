@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Restored backups cannot unwrap the secure storage's Keystore keys, so
+         its secrets are never backed up; settings are cheap to make again. -->
     <application
+        android:allowBackup="false"
         android:label="Peercat"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

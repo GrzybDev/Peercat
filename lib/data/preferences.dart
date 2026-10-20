@@ -1,0 +1,150 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/data/profile_codec.dart';
+import 'package:peercat/domain/server.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The keys Peercat stores its preferences under.
+abstract final class PreferenceKeys {
+  /// The app settings as JSON.
+  static const settings = 'settings';
+
+  /// The server profiles as a JSON list, in the user's order.
+  static const servers = 'servers';
+
+  /// When the user last looked at the app, in milliseconds since the epoch.
+  static const lastVisit = 'lastVisit';
+
+  /// The folders last used per server as JSON.
+  static const folders = 'folders';
+
+  /// The latest searches, newest first.
+  static const searches = 'searches';
+
+  /// Every key, for the preferences cache.
+  static const Set<String> all = {
+    settings,
+    servers,
+    lastVisit,
+    folders,
+    searches,
+  };
+}
+
+/// Loads Peercat's preferences, before the first frame needs them.
+Future<SharedPreferencesWithCache> loadPreferences() =>
+    SharedPreferencesWithCache.create(
+      cacheOptions: const SharedPreferencesWithCacheOptions(
+        allowList: PreferenceKeys.all,
+      ),
+    );
+
+/// The preferences loaded at launch.
+final preferencesProvider = Provider<SharedPreferencesWithCache>(
+  (ref) => throw UnimplementedError('Overridden at launch'),
+);
+
+/// The app settings.
+final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
+  SettingsNotifier.new,
+);
+
+/// Reads and changes the app settings.
+class SettingsNotifier extends Notifier<AppSettings> {
+  @override
+  AppSettings build() {
+    final stored = ref
+        .watch(preferencesProvider)
+        .getString(PreferenceKeys.settings);
+    if (stored == null) return const AppSettings();
+    try {
+      return AppSettings.fromJson(jsonDecode(stored) as Map<String, Object?>);
+    } on FormatException {
+      return const AppSettings();
+    }
+  }
+
+  /// Changes the settings and stores them.
+  ///
+  /// [change] returns the new settings from the current ones.
+  void update(AppSettings Function(AppSettings settings) change) {
+    state = change(state);
+    unawaited(
+      ref
+          .read(preferencesProvider)
+          .setString(PreferenceKeys.settings, jsonEncode(state.toJson())),
+    );
+  }
+}
+
+/// The server profiles in the user's order.
+final profilesProvider =
+    NotifierProvider<ProfilesNotifier, List<ServerProfile>>(
+      ProfilesNotifier.new,
+    );
+
+/// Reads, adds, changes and orders the server profiles.
+class ProfilesNotifier extends Notifier<List<ServerProfile>> {
+  @override
+  List<ServerProfile> build() {
+    final stored = ref
+        .watch(preferencesProvider)
+        .getString(PreferenceKeys.servers);
+    if (stored == null) return const [];
+    try {
+      return [
+        for (final json in jsonDecode(stored) as List<Object?>)
+          if (json is Map<String, Object?>) ?profileFromJson(json),
+      ];
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  /// Adds a profile, or replaces the one with the same id.
+  ///
+  /// [profile] the profile.
+  void save(ServerProfile profile) {
+    final index = state.indexWhere((known) => known.id == profile.id);
+    _store([
+      for (final (position, known) in state.indexed)
+        if (position == index) profile else known,
+      if (index < 0) profile,
+    ]);
+  }
+
+  /// Removes a profile; its secrets are removed separately.
+  ///
+  /// [id] the profile's id.
+  void remove(String id) => _store([
+    for (final profile in state)
+      if (profile.id != id) profile,
+  ]);
+
+  /// Moves a profile to another place in the order.
+  ///
+  /// [from] the profile's current position.
+  /// [to] its new position.
+  void move(int from, int to) {
+    final profiles = [...state];
+    profiles.insert(to, profiles.removeAt(from));
+    _store(profiles);
+  }
+
+  void _store(List<ServerProfile> profiles) {
+    state = profiles;
+    unawaited(
+      ref
+          .read(preferencesProvider)
+          .setString(
+            PreferenceKeys.servers,
+            jsonEncode([
+              for (final profile in profiles) profileToJson(profile),
+            ]),
+          ),
+    );
+  }
+}

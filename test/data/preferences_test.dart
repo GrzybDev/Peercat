@@ -1,0 +1,177 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/server.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+final _nas = ServerProfile(
+  id: 'nas',
+  name: 'NAS',
+  connection: TransmissionConnection(
+    addresses: [
+      Uri.parse('http://192.168.1.20:9091/transmission/rpc'),
+      Uri.parse('http://100.64.0.20:9091/transmission/rpc'),
+    ],
+    username: 'seed',
+    pinnedCertificate: 'ab' * 32,
+  ),
+  askForPassword: true,
+  pathMappings: const [PathMapping(remote: '/mnt/data', local: r'\\NAS\data')],
+);
+
+const _computer = ServerProfile(
+  id: 'computer',
+  name: 'computer',
+  connection: MyJDownloaderConnection(
+    email: 'user@example.com',
+    deviceId: 'device-1',
+    deviceName: 'JDownloader@PC',
+    preferDirect: false,
+  ),
+  color: .raspberry,
+);
+
+final _local = ServerProfile(
+  id: 'local',
+  name: 'Local',
+  connection: JDownloaderLocalConnection(
+    address: Uri.parse('http://127.0.0.1:3128'),
+  ),
+  color: .slate,
+);
+
+/// Starts a container on preferences that hold [data], as the next launch
+/// would see them.
+Future<ProviderContainer> _launch([Map<String, Object> data = const {}]) async {
+  SharedPreferencesAsyncPlatform.instance =
+      InMemorySharedPreferencesAsync.withData(data);
+  final container = ProviderContainer(
+    overrides: [preferencesProvider.overrideWithValue(await loadPreferences())],
+  );
+  addTearDown(container.dispose);
+  return container;
+}
+
+/// What the preferences hold after the writes so far.
+Future<Map<String, Object>> _stored() async {
+  final preferences = await loadPreferences();
+  return {for (final key in preferences.keys) key: preferences.get(key)!};
+}
+
+void main() {
+  test('server profiles keep their order, identity and addresses across '
+      'launches', () async {
+    final first = await _launch();
+    first.read(profilesProvider.notifier)
+      ..save(_nas)
+      ..save(_computer)
+      ..save(_local)
+      ..move(2, 0)
+      ..save(_computer.copyWith(name: 'Computer'))
+      ..remove('nas');
+    await pumpEventQueue();
+
+    final next = await _launch(await _stored());
+
+    expect(next.read(profilesProvider), [
+      _local,
+      _computer.copyWith(name: 'Computer'),
+    ]);
+    expect(next.read(profilesProvider)[1].monogram, 'C');
+  });
+
+  test('a Transmission profile keeps its addresses, user, pinned certificate '
+      'and path mappings', () async {
+    final first = await _launch();
+    first.read(profilesProvider.notifier).save(_nas);
+    await pumpEventQueue();
+
+    final next = await _launch(await _stored());
+
+    expect(next.read(profilesProvider), [_nas]);
+  });
+
+  test('profiles of kinds this version does not know are skipped', () async {
+    final container = await _launch({
+      PreferenceKeys.servers: jsonEncode([
+        {
+          'id': 'later',
+          'name': 'qBittorrent',
+          'connection': {'kind': 'qbittorrent', 'address': 'http://pc:8080'},
+        },
+        {
+          'id': 'computer',
+          'name': 'computer',
+          'color': 'raspberry',
+          'connection': {
+            'kind': 'myJDownloader',
+            'email': 'user@example.com',
+            'deviceId': 'device-1',
+            'deviceName': 'JDownloader@PC',
+            'preferDirect': false,
+          },
+        },
+      ]),
+    });
+
+    expect(container.read(profilesProvider), [_computer]);
+  });
+
+  test('settings survive a launch and fall back to defaults for values a '
+      'newer or older version wrote', () async {
+    final first = await _launch();
+    first
+        .read(settingsProvider.notifier)
+        .update(
+          (settings) => settings.copyWith(
+            theme: .dark,
+            startScreen: .transfers,
+            refresh: const Duration(seconds: 2),
+            defaultServers: {IntakeKind.magnet: 'nas'},
+            sections: [.servers, .speed, .attention],
+            hiddenSections: {.quickAdd},
+          ),
+        );
+    await pumpEventQueue();
+    final stored = await _stored();
+    final json = jsonDecode(
+      stored[PreferenceKeys.settings]! as String,
+    ) as Map<String, Object?>;
+    json['density'] = 'microscopic';
+    json['hiddenSections'] = ['attention', 'quickAdd'];
+
+    final next = await _launch({
+      ...stored,
+      PreferenceKeys.settings: jsonEncode(json),
+    });
+    final settings = next.read(settingsProvider);
+
+    expect(settings.theme, ThemeChoice.dark);
+    expect(settings.startScreen, StartScreen.transfers);
+    expect(settings.refresh, const Duration(seconds: 2));
+    expect(settings.defaultServers, {IntakeKind.magnet: 'nas'});
+    expect(settings.density, Density.standard);
+    // Sections the stored order lacks keep their default place after it,
+    // and the attention section cannot be hidden.
+    expect(settings.sections, [
+      DashboardSection.servers,
+      DashboardSection.speed,
+      DashboardSection.attention,
+      DashboardSection.active,
+      DashboardSection.finished,
+      DashboardSection.quickAdd,
+    ]);
+    expect(settings.hiddenSections, {DashboardSection.quickAdd});
+  });
+
+  test('unreadable settings start from the defaults', () async {
+    final container = await _launch({PreferenceKeys.settings: '{not json'});
+
+    expect(container.read(settingsProvider).theme, ThemeChoice.system);
+    expect(container.read(settingsProvider).addRightAway, isFalse);
+  });
+}

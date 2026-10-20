@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart' show ListEquality;
+import 'package:meta/meta.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/item.dart';
 
@@ -10,10 +12,49 @@ enum ClientKind {
   jdownloader,
 }
 
+/// The identity colours of servers, chosen far from the colours of states.
+enum ServerColor {
+  /// Teal.
+  teal,
+
+  /// Violet.
+  violet,
+
+  /// Raspberry.
+  raspberry,
+
+  /// Slate.
+  slate,
+
+  /// Cocoa.
+  cocoa,
+}
+
+/// A folder on a server and where the same files are on this computer.
+@immutable
+final class const PathMapping({
+  /// The folder as the server sees it.
+  required final String remote,
+
+  /// The same folder on this computer.
+  required final String local,
+}) {
+  /// Creates the mapping.
+  this;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PathMapping && other.remote == remote && other.local == local;
+
+  @override
+  int get hashCode => Object.hash(remote, local);
+}
+
 /// A server the user added: a download program and how to reach it.
 ///
 /// Passwords and tokens are kept in the system's secure storage under the
 /// profile's id, never here.
+@immutable
 final class const ServerProfile({
   /// The profile's id, stable for its lifetime.
   required final String id,
@@ -23,9 +64,65 @@ final class const ServerProfile({
 
   /// How to reach the server.
   required final ServerConnection connection,
+
+  /// The server's identity colour, shown with its monogram.
+  final ServerColor color = .teal,
+
+  /// Whether the password is asked for at each connection instead of being
+  /// kept.
+  final bool askForPassword = false,
+
+  /// Where the server's folders are on this computer.
+  final List<PathMapping> pathMappings = const [],
 }) {
   /// Creates a profile.
   this;
+
+  /// The letter that stands for the server next to its items.
+  String get monogram {
+    final name = this.name.trim();
+    return name.isEmpty
+        ? '?'
+        : String.fromCharCode(name.runes.first).toUpperCase();
+  }
+
+  /// Returns the profile with the given fields replaced.
+  ///
+  /// [name] the new name.
+  /// [connection] the new connection settings.
+  /// [color] the new identity colour.
+  /// [askForPassword] whether to ask for the password at each connection.
+  /// [pathMappings] the new folder mappings.
+  ServerProfile copyWith({
+    String? name,
+    ServerConnection? connection,
+    ServerColor? color,
+    bool? askForPassword,
+    List<PathMapping>? pathMappings,
+  }) => ServerProfile(
+    id: id,
+    name: name ?? this.name,
+    connection: connection ?? this.connection,
+    color: color ?? this.color,
+    askForPassword: askForPassword ?? this.askForPassword,
+    pathMappings: pathMappings ?? this.pathMappings,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ServerProfile &&
+      other.id == id &&
+      other.name == name &&
+      other.connection == connection &&
+      other.color == color &&
+      other.askForPassword == askForPassword &&
+      const ListEquality<PathMapping>().equals(
+        other.pathMappings,
+        pathMappings,
+      );
+
+  @override
+  int get hashCode => Object.hash(id, name, connection, color, askForPassword);
 }
 
 /// How to reach a server.
@@ -38,6 +135,7 @@ sealed class ServerConnection {
 }
 
 /// A Transmission daemon reached over its RPC interface.
+@immutable
 final class const TransmissionConnection({
   /// The addresses to try in order, for example the LAN, a VPN and the
   /// internet, each including the RPC path.
@@ -54,10 +152,22 @@ final class const TransmissionConnection({
 
   @override
   ClientKind get kind => .transmission;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TransmissionConnection &&
+      const ListEquality<Uri>().equals(other.addresses, addresses) &&
+      other.username == username &&
+      other.pinnedCertificate == pinnedCertificate;
+
+  @override
+  int get hashCode =>
+      Object.hash(Object.hashAll(addresses), username, pinnedCertificate);
 }
 
 /// A JDownloader reached through My.JDownloader, directly in the network when
 /// possible.
+@immutable
 final class const MyJDownloaderConnection({
   /// The e-mail address of the My.JDownloader account.
   required final String email,
@@ -76,10 +186,22 @@ final class const MyJDownloaderConnection({
 
   @override
   ClientKind get kind => .jdownloader;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MyJDownloaderConnection &&
+      other.email == email &&
+      other.deviceId == deviceId &&
+      other.deviceName == deviceName &&
+      other.preferDirect == preferDirect;
+
+  @override
+  int get hashCode => Object.hash(email, deviceId, deviceName, preferDirect);
 }
 
 /// A JDownloader reached through its local API, which has no authentication
 /// of its own.
+@immutable
 final class const JDownloaderLocalConnection({
   /// The address of the local API.
   required final Uri address,
@@ -95,6 +217,16 @@ final class const JDownloaderLocalConnection({
 
   @override
   ClientKind get kind => .jdownloader;
+
+  @override
+  bool operator ==(Object other) =>
+      other is JDownloaderLocalConnection &&
+      other.address == address &&
+      other.username == username &&
+      other.pinnedCertificate == pinnedCertificate;
+
+  @override
+  int get hashCode => Object.hash(address, username, pinnedCertificate);
 }
 
 /// What a connected server is and can do.
