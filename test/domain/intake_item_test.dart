@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/domain/intake_item.dart';
 
 void main() {
@@ -37,5 +38,13 @@ void main() {
         expect((item! as ContainerFile).type, type);
       }
     });
+  });
+
+  test('every container format belongs to a kind the system hands over', () {
+    final extensions = {for (final kind in IntakeKind.values) ...kind.targets};
+    for (final type in ContainerType.values) {
+      expect(extensions, contains('.${type.name}'), reason: type.name);
+    }
+    expect(IntakeKind.magnet.targets, ['magnet']);
   });
 }

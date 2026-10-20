@@ -1,6 +1,6 @@
+import 'dart:ffi';
 import 'dart:io';
 
-import 'package:peercat/domain/intake_item.dart';
 import 'package:win32/win32.dart' show WindowsException;
 import 'package:win32_registry/win32_registry.dart';
 
@@ -26,49 +26,88 @@ class WindowsAssociations {
 
   String get _openCommand => '"$_executable" "%1"';
 
-  /// Whether this executable is registered as a handler.
-  bool get isRegistered =>
-      _read(_registeredAppsPath, _appName) == _capabilitiesPath &&
-      _read(_classPath('$_torrentProgId\\shell\\open\\command'), '') ==
-          _openCommand;
-
-  /// Registers the handler; texts are stored as shown by Windows.
+  /// Registers the handler for [targets] and withdraws it from the other
+  /// schemes and extensions Peercat knows, writing only what differs.
   ///
+  /// [targets] the scheme `magnet` and the extensions, with their dot,
+  /// Peercat opens.
+  /// [known] every scheme and extension Peercat can open.
   /// [description] what Peercat does, shown in the default apps settings.
   /// [magnetName] the name of the magnet link type.
   /// [torrentName] the name of the torrent file type.
   /// [containerName] the name of the link container type.
-  void register({
+  /// Returns whether anything changed.
+  bool sync({
+    required Set<String> targets,
+    required Set<String> known,
     required String description,
     required String magnetName,
     required String torrentName,
     required String containerName,
   }) {
-    _writeClass(_magnetProgId, magnetName, urlProtocol: true);
-    _writeClass(_torrentProgId, torrentName);
-    _writeClass(_containerProgId, containerName);
-
-    final fileTypes = {
-      '.torrent': _torrentProgId,
-      for (final type in ContainerType.values)
-        '.${type.name}': _containerProgId,
-    };
-    for (final MapEntry(key: extension, value: progId) in fileTypes.entries) {
-      _write(_classPath('$extension\\OpenWithProgids'), progId, '');
-    }
-    // Claiming the scheme itself would take it from another installed client;
-    // only an unclaimed scheme is registered directly.
-    if (!_exists(CLASSES_ROOT, 'magnet')) {
-      _writeClass('magnet', magnetName, urlProtocol: true);
+    var changed = false;
+    void write(String path, String name, String value) {
+      if (_read(path, name) == value) return;
+      _write(path, name, value);
+      changed = true;
     }
 
-    _write(_capabilitiesPath, 'ApplicationName', _appName);
-    _write(_capabilitiesPath, 'ApplicationDescription', description);
-    _write('$_capabilitiesPath\\URLAssociations', 'magnet', _magnetProgId);
-    for (final MapEntry(key: extension, value: progId) in fileTypes.entries) {
-      _write('$_capabilitiesPath\\FileAssociations', extension, progId);
+    void remove(String path, String name) {
+      if (_read(path, name) == null) return;
+      _remove(path, name);
+      changed = true;
     }
-    _write(_registeredAppsPath, _appName, _capabilitiesPath);
+
+    for (final (progId, name) in [
+      (_magnetProgId, magnetName),
+      (_torrentProgId, torrentName),
+      (_containerProgId, containerName),
+    ]) {
+      final path = _classPath(progId);
+      write(path, '', name);
+      if (progId == _magnetProgId) write(path, 'URL Protocol', '');
+      write('$path\\DefaultIcon', '', '"$_executable",0');
+      write('$path\\shell\\open\\command', '', _openCommand);
+    }
+
+    write(_capabilitiesPath, 'ApplicationName', _appName);
+    write(_capabilitiesPath, 'ApplicationDescription', description);
+    for (final target in known) {
+      final on = targets.contains(target);
+      if (target == 'magnet') {
+        on
+            ? write(
+                '$_capabilitiesPath\\URLAssociations',
+                target,
+                _magnetProgId,
+              )
+            : remove('$_capabilitiesPath\\URLAssociations', target);
+        // Claiming the scheme itself would take it from another installed
+        // client; only an unclaimed scheme, or Peercat's own, is touched.
+        final scheme = _classPath(r'magnet\shell\open\command');
+        final unclaimed = !_exists(CLASSES_ROOT, 'magnet');
+        if (on && unclaimed) {
+          write(_classPath('magnet'), '', magnetName);
+          write(_classPath('magnet'), 'URL Protocol', '');
+          write(scheme, '', _openCommand);
+        } else if (!on && _read(scheme, '') == _openCommand) {
+          _removeKey(_classPath('magnet'));
+          changed = true;
+        }
+        continue;
+      }
+      final progId = target == '.torrent' ? _torrentProgId : _containerProgId;
+      if (on) {
+        write(_classPath('$target\\OpenWithProgids'), progId, '');
+        write('$_capabilitiesPath\\FileAssociations', target, progId);
+      } else {
+        remove(_classPath('$target\\OpenWithProgids'), progId);
+        remove('$_capabilitiesPath\\FileAssociations', target);
+      }
+    }
+    write(_registeredAppsPath, _appName, _capabilitiesPath);
+    if (changed) _notifyShell();
+    return changed;
   }
 
   /// Opens the system page where Peercat can be made the default app.
@@ -121,18 +160,6 @@ class WindowsAssociations {
     return null;
   }
 
-  void _writeClass(
-    String name,
-    String friendlyName, {
-    bool urlProtocol = false,
-  }) {
-    final path = _classPath(name);
-    _write(path, '', friendlyName);
-    if (urlProtocol) _write(path, 'URL Protocol', '');
-    _write('$path\\DefaultIcon', '', '"$_executable",0');
-    _write('$path\\shell\\open\\command', '', _openCommand);
-  }
-
   static String _classPath(String name) => 'Software\\Classes\\$name';
 
   static void _write(String path, String name, String value) {
@@ -144,6 +171,31 @@ class WindowsAssociations {
       key.setValue(name, RegistryValue.string(value));
     } finally {
       key.close();
+    }
+  }
+
+  static void _remove(String path, String name) {
+    final key = CURRENT_USER.open(
+      path,
+      config: const RegistryOpenConfig(access: .readWrite),
+    );
+    try {
+      key.removeValue(name);
+    } finally {
+      key.close();
+    }
+  }
+
+  static void _removeKey(String path) {
+    final split = path.lastIndexOf(r'\');
+    final parent = CURRENT_USER.open(
+      path.substring(0, split),
+      config: const RegistryOpenConfig(access: .readWrite),
+    );
+    try {
+      parent.removeSubkey(path.substring(split + 1));
+    } finally {
+      parent.close();
     }
   }
 
@@ -164,5 +216,15 @@ class WindowsAssociations {
     } on WindowsException {
       return false;
     }
+  }
+
+  // Explorer caches associations until told that they changed; the win32
+  // package binds no SHChangeNotify.
+  static void _notifyShell() {
+    const assocChanged = 0x08000000;
+    DynamicLibrary.open('shell32.dll').lookupFunction<
+      Void Function(Int32, Uint32, Pointer<Void>, Pointer<Void>),
+      void Function(int, int, Pointer<Void>, Pointer<Void>)
+    >('SHChangeNotify')(assocChanged, 0, nullptr, nullptr);
   }
 }

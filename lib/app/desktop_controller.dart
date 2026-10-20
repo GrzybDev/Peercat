@@ -1,4 +1,9 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:peercat/app/providers.dart';
+import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/features/tray/tray_controller.dart';
 import 'package:peercat/platform/desktop/autostart_service.dart';
@@ -26,7 +31,8 @@ class _Held extends Notifier<bool> {
 }
 
 /// Keeps the desktop integrations in step with the settings: the tray, the
-/// key combination that shows the window and starting with the system.
+/// key combination that shows the window, starting with the system and the
+/// links and files Windows hands to Peercat.
 class DesktopController {
   /// Creates the controller.
   ///
@@ -53,6 +59,14 @@ class DesktopController {
         (_, hidden) =>
             _container.read(autostartProvider)?.setHidden(hidden: hidden),
       );
+    // A development build would point the system at its build folder.
+    if (Platform.isWindows && kReleaseMode) {
+      _container.listen(
+        settingsProvider.select((s) => s.disabledIntake),
+        (_, disabled) => _registerKinds(disabled),
+        fireImmediately: true,
+      );
+    }
     await TrayController(
       _container,
       tray: _desktop.tray,
@@ -60,5 +74,20 @@ class DesktopController {
       darkTaskbar: _desktop.system.darkTaskbar,
       quit: _desktop.quit,
     ).start();
+  }
+
+  void _registerKinds(Set<IntakeKind> disabled) {
+    final strings = _container.read(stringsProvider);
+    _desktop.associations.sync(
+      targets: {
+        for (final kind in IntakeKind.values)
+          if (!disabled.contains(kind)) ...kind.targets,
+      },
+      known: {for (final kind in IntakeKind.values) ...kind.targets},
+      description: strings.appDescription,
+      magnetName: strings.intakeMagnet,
+      torrentName: strings.intakeTorrent,
+      containerName: strings.fileTypeContainer,
+    );
   }
 }

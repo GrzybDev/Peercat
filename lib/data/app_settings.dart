@@ -207,7 +207,17 @@ enum IntakeKind {
   nzb,
 
   /// Metalink files.
-  metalink,
+  metalink;
+
+  /// The link scheme or the file extensions of the kind, as the system
+  /// names them: `magnet` or extensions with their dot.
+  List<String> get targets => switch (this) {
+    magnet => const ['magnet'],
+    torrent => const ['.torrent'],
+    container => const ['.dlc', '.ccf', '.rsdf', '.sfdl', '.sft', '.crawljob'],
+    nzb => const ['.nzb'],
+    metalink => const ['.metalink', '.meta4'],
+  };
 }
 
 /// The events Peercat can tell about in a notification, the rows of the

@@ -166,6 +166,7 @@
   "notificationsAllow": "Allow",
   "autostartTitle": "Start with the system",
   "associationsSetDefault": "Set as default",
+  "firstRunDefaultApp": "Peercat can open magnet links and .torrent files from the browser and Explorer.",
   "intakeMagnet": "Magnet link",
   "intakeTorrent": "Torrent file",
   "fileTypeContainer": "Link container",

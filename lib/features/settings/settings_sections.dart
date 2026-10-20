@@ -312,12 +312,37 @@ class ServerChoice extends ConsumerWidget {
 
 /// Which kinds of links and files Peercat opens from the system, where each
 /// goes, and whether Peercat is their default app.
-class AssociationsSettings extends ConsumerWidget {
+class AssociationsSettings extends ConsumerStatefulWidget {
   /// Creates the part.
   const new({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AssociationsSettings> createState() =>
+      _AssociationsSettingsState();
+}
+
+class _AssociationsSettingsState extends ConsumerState<AssociationsSettings>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Back from the system's default apps page, the choices are read again.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == .resumed) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final associations = ref.watch(
       desktopServicesProvider.select((desktop) => desktop?.associations),
