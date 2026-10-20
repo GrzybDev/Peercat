@@ -469,7 +469,8 @@ class _ServerStatsLink extends StatelessWidget {
   }
 }
 
-/// What a server moved in this run and in all.
+/// What a server moved in this run and in all, and per hour over the last
+/// day as far as Peercat saw it.
 class ServerStatsPage extends ConsumerStatefulWidget {
   /// Creates the page.
   ///
@@ -521,7 +522,7 @@ class _ServerStatsPageState extends ConsumerState<ServerStatsPage> {
   }
 }
 
-/// One server's totals, with chips to pick the server.
+/// One server's totals and hourly downloads, with chips to pick the server.
 class _ServerStatsBody extends ConsumerWidget {
   const new({required this.serverId, required this.onServer});
 
@@ -530,6 +531,7 @@ class _ServerStatsBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
     final sessions = ref.watch(allSessionsProvider);
     final current =
         sessions.where((s) => s.$1.id == serverId).firstOrNull ??
@@ -562,6 +564,8 @@ class _ServerStatsBody extends ConsumerWidget {
             stats: current.$2.stats,
           ),
         ),
+        Overline(strings.downloadedPerHour, note: strings.lastDay),
+        _HourlyBars(serverId: current.$1.id),
       ],
     );
   }
@@ -723,4 +727,97 @@ class _ServerTotals extends StatelessWidget {
     padding: const EdgeInsets.only(left: 24),
     child: Align(alignment: AlignmentDirectional.centerEnd, child: child),
   );
+}
+
+class _HourlyBars extends ConsumerWidget {
+  const new({required this.serverId});
+
+  final String serverId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final formats = Formats.of(context);
+    final history = ref.watch(speedHistoryProvider(serverId));
+    final now = ref.watch(clockProvider)();
+    return ListenableBuilder(
+      listenable: history,
+      builder: (context, _) {
+        final hours = history.downloadedPerHour(now);
+        final top = hours.fold(0, (most, bytes) => max(most, bytes ?? 0));
+        final first = now.subtract(const Duration(hours: 23));
+        final middle = now.subtract(const Duration(hours: 12));
+        return Column(
+          crossAxisAlignment: .stretch,
+          spacing: 6,
+          children: [
+            SizedBox(
+              height: 72,
+              child: Row(
+                crossAxisAlignment: .end,
+                spacing: 3,
+                children: [
+                  for (final bytes in hours)
+                    Expanded(
+                      child: Tooltip(
+                        message: bytes == null
+                            ? strings.noHistory
+                            : formats.bytes(bytes),
+                        child: bytes == null
+                            ? Container(
+                                height: 3,
+                                decoration: BoxDecoration(
+                                  color: colors.line,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              )
+                            : AnimatedContainer(
+                                duration: motion(context, Motion.progress),
+                                height: max(3, 72 * bytes / max(top, 1)),
+                                decoration: BoxDecoration(
+                                  color: colors.down,
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(3),
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            DefaultTextStyle(
+              style: text.bodySmall!.copyWith(
+                color: colors.muted,
+                fontSize: 11,
+              ),
+              child: Row(
+                mainAxisAlignment: .spaceBetween,
+                children: [
+                  Text(_hour(formats, first, now, strings)),
+                  Text(_hour(formats, middle, now, strings)),
+                  Text(strings.chartNow),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  static String _hour(
+    Formats formats,
+    DateTime at,
+    DateTime now,
+    AppLocalizations strings,
+  ) {
+    final hour = DateTime(at.year, at.month, at.day, at.toLocal().hour);
+    final time = formats.time(hour);
+    return at.toLocal().day == now.toLocal().day
+        ? time
+        : strings.timeYesterday(time);
+  }
 }

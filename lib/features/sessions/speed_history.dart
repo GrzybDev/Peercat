@@ -74,6 +74,39 @@ class SpeedHistory extends ChangeNotifier {
     return found;
   }
 
+  /// The bytes downloaded in each clock hour of the last [hours], oldest
+  /// first and the current hour last; an hour without samples is null.
+  ///
+  /// [now] the current time.
+  /// [hours] how many hours.
+  List<int?> downloadedPerHour(DateTime now, {int hours = 24}) {
+    final buckets = List<int?>.filled(hours, null);
+    final current = _hourOf(now);
+    void count(DateTime at, int rate, int seconds) {
+      final index = hours - 1 - current.difference(_hourOf(at)).inHours;
+      if (index < 0 || index >= hours) return;
+      buckets[index] = (buckets[index] ?? 0) + rate * seconds;
+    }
+
+    for (final sample in _coarse) {
+      count(sample.at, sample.down, 60);
+    }
+    if (_minute case final minute? when _minuteSamples > 0) {
+      final start = DateTime.fromMillisecondsSinceEpoch(minute * 60000);
+      count(
+        start,
+        _minuteDown ~/ _minuteSamples,
+        now.difference(start).inSeconds.clamp(0, 60),
+      );
+    }
+    return buckets;
+  }
+
+  static DateTime _hourOf(DateTime moment) {
+    final local = moment.toLocal();
+    return DateTime(local.year, local.month, local.day, local.hour);
+  }
+
   void _closeMinute() {
     final minute = _minute;
     if (minute == null || _minuteSamples == 0) return;

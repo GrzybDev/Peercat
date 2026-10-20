@@ -581,5 +581,9 @@
   "ratioInAll": "Udział łącznie",
   "uploadedInAll": "Wysłano łącznie",
   "thisRun": "Ta sesja",
-  "inAll": "Łącznie"
+  "inAll": "Łącznie",
+  "downloadedPerHour": "Pobrano co godzinę",
+  "lastDay": "ostatnie 24 h",
+  "noHistory": "Brak danych: Peercat nie był połączony",
+  "timeYesterday": "{time} wczoraj"
 }

@@ -1450,5 +1450,16 @@
   "ratioInAll": "Ratio in all",
   "uploadedInAll": "Uploaded in all",
   "thisRun": "This run",
-  "inAll": "In all"
+  "inAll": "In all",
+  "downloadedPerHour": "Downloaded per hour",
+  "lastDay": "last 24 h",
+  "noHistory": "No data: Peercat was not connected",
+  "timeYesterday": "{time} yesterday",
+  "@timeYesterday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  }
 }
