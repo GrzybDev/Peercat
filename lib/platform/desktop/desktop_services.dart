@@ -24,11 +24,14 @@ class DesktopServices {
 
   /// Replaces the window's title bar and makes closing the window hide it to
   /// the tray; the tray icon waits for [startTray].
-  factory start() => DesktopServices._(
+  ///
+  /// [minimized] whether Peercat starts hidden in the tray.
+  factory start({required bool minimized}) => DesktopServices._(
     window: WindowService(
       WindowManager.instance.getCurrent()!,
       firstFrameRasterized:
           WidgetsBinding.instance.waitUntilFirstFrameRasterized,
+      shown: !minimized,
     )..start(),
     taskbar: TaskbarService(),
     associations: WindowsAssociations(Platform.resolvedExecutable),

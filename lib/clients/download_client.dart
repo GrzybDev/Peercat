@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
@@ -35,6 +37,34 @@ abstract interface class DownloadClient {
 
   /// Ends the connection and releases its resources.
   Future<void> close();
+}
+
+/// A client whose server asks people to solve captchas.
+abstract interface class CaptchaSource {
+  /// Fetches the image of a captcha to solve.
+  ///
+  /// [id] the captcha.
+  Future<Uint8List> captchaImage(ItemId id);
+
+  /// Asks the server to wait longer for a captcha that someone is solving.
+  ///
+  /// [id] the captcha.
+  Future<void> keepCaptchaAlive(ItemId id);
+}
+
+/// A client whose server collects added links for review before they
+/// download.
+abstract interface class LinkGrabberSource {
+  /// Fetches the links waiting for review.
+  Future<LinkGrabberSnapshot> linkGrabber();
+}
+
+/// A client whose server tells when something changed, so the app can poll
+/// at once instead of waiting for the next tick.
+abstract interface class ChangeSource {
+  /// Tells about each change; refused credentials end the stream with
+  /// [Unauthorized].
+  Stream<void> changes();
 }
 
 /// Why a request to a server failed.

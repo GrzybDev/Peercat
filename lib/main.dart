@@ -22,7 +22,10 @@ Future<void> main(List<String> arguments) async {
       AppLocalizations.supportedLocales,
     ),
   );
-  final desktop = Platform.isWindows ? DesktopServices.start() : null;
+  final minimized = arguments.contains(AutostartService.minimizedFlag);
+  final desktop = Platform.isWindows
+      ? DesktopServices.start(minimized: minimized)
+      : null;
   final notifications = NotificationService();
   final container = createAppContainer(
     overrides: [
@@ -39,7 +42,7 @@ Future<void> main(List<String> arguments) async {
 
   // Started hidden, Peercat shows no frame and the tray icon is all there is,
   // so the steps below start at once.
-  if (!arguments.contains(AutostartService.minimizedFlag)) {
+  if (!minimized) {
     // The window shows itself once the first frame is rasterised, and Dart
     // shares the platform thread that shows it.
     await WidgetsBinding.instance.waitUntilFirstFrameRasterized;

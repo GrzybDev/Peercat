@@ -23,7 +23,8 @@ import 'package:peercat/domain/server.dart';
 ///
 /// Items are the packages of the download list; the link grabber, where
 /// added links wait for review, is read with [linkGrabber].
-final class JDownloaderClient implements DownloadClient {
+final class JDownloaderClient
+    implements DownloadClient, CaptchaSource, LinkGrabberSource, ChangeSource {
   /// Creates a client that calls JDownloader through a transport.
   ///
   /// [serverId] the id of the server profile, for the ids of items.
@@ -425,7 +426,7 @@ final class JDownloaderClient implements DownloadClient {
     return const AddResult();
   }
 
-  /// Fetches the link grabber, where added links wait for review.
+  @override
   Future<LinkGrabberSnapshot> linkGrabber() async {
     final now = _clock();
     final [packages, links, collecting] = await Future.wait([
@@ -469,9 +470,7 @@ final class JDownloaderClient implements DownloadClient {
     );
   }
 
-  /// Fetches the image of a captcha to solve.
-  ///
-  /// [id] the captcha.
+  @override
   Future<Uint8List> captchaImage(ItemId id) async {
     const marker = ';base64,';
     final image = await _call('/captcha/get', [_intOf(id)]);
@@ -482,19 +481,15 @@ final class JDownloaderClient implements DownloadClient {
     throw const ProtocolError('No captcha image');
   }
 
-  /// Asks JDownloader to wait longer for a captcha that someone is solving.
-  ///
-  /// [id] the captcha.
+  @override
   Future<void> keepCaptchaAlive(ItemId id) =>
       _call('/captcha/keepAlive', [_intOf(id)]);
 
-  /// Tells when JDownloader reports a change, so the app can poll at once.
-  ///
-  /// It also tells after each new subscription to JDownloader's events, as
-  /// changes before it are not reported. Long polls only go straight to the
-  /// device; through the relay the stream stays silent and polling alone
-  /// keeps the data fresh. Refused credentials end the stream with
-  /// [Unauthorized] instead of being tried again.
+  // It also tells after each new subscription to JDownloader's events, as
+  // changes before it are not reported. Long polls only go straight to the
+  // device; through the relay the stream stays silent and polling alone keeps
+  // the data fresh.
+  @override
   Stream<void> changes() {
     final cancel = CancelToken();
     late final StreamController<void> controller;

@@ -1,0 +1,187 @@
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:peercat/clients/download_client.dart';
+import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/item.dart';
+import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/sessions/client_factory.dart';
+import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/platform/app_visibility.dart';
+
+import 'fake_client.dart';
+
+final _nas = ServerProfile(
+  id: 'nas',
+  name: 'NAS',
+  connection: TransmissionConnection(
+    addresses: [Uri.parse('http://192.168.1.20:9091/transmission/rpc')],
+  ),
+);
+
+/// Profiles and settings as the launch reads them.
+class _Profiles extends ProfilesNotifier {
+  @override
+  List<ServerProfile> build() => [_nas];
+}
+
+class _Settings extends SettingsNotifier {
+  @override
+  AppSettings build() => const AppSettings();
+}
+
+/// A session against [client] in fake time, kept alive the way the tray
+/// keeps it while no screen shows it.
+({ProviderContainer container, ValueNotifier<bool> visible}) _start(
+  FakeAsync async,
+  FakeClient client,
+) {
+  final visible = ValueNotifier(true);
+  final start = DateTime.utc(2026, 10, 20, 12);
+  final container = ProviderContainer(
+    overrides: [
+      profilesProvider.overrideWith(_Profiles.new),
+      settingsProvider.overrideWith(_Settings.new),
+      appVisibilityProvider.overrideWithValue(visible),
+      clientFactoryProvider.overrideWithValue(
+        FakeClientFactory({'nas': client}),
+      ),
+      clockProvider.overrideWithValue(() => start.add(async.elapsed)),
+    ],
+    retry: (_, _) => null,
+  );
+  addTearDown(container.dispose);
+  container.listen(sessionProvider('nas'), (_, _) {});
+  return (container: container, visible: visible);
+}
+
+void main() {
+  tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+  test('polls at the user interval in front, at the hidden interval in the '
+      'tray and not at all in the background on a phone', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    fakeAsync((async) {
+      final client = FakeClient();
+      final (:container, :visible) = _start(async, client);
+      async.flushMicrotasks();
+      expect(client.calls, ['connect', 'poll']);
+      expect(
+        container.read(sessionProvider('nas')).phase,
+        SessionPhase.connected,
+      );
+
+      async.elapse(const Duration(seconds: 15));
+      expect(client.polls, 4, reason: 'every 5 s in front');
+
+      visible.value = false;
+      async.elapse(const Duration(seconds: 50));
+      expect(client.polls, 6, reason: 'every 20 s hidden in the tray');
+
+      visible.value = true;
+      async.elapse(Duration.zero);
+      expect(client.polls, 7, reason: 'at once when shown with old data');
+    });
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    fakeAsync((async) {
+      final client = FakeClient();
+      final (container: _, :visible) = _start(async, client);
+      async.flushMicrotasks();
+      visible.value = false;
+      async.elapse(const Duration(minutes: 30));
+      expect(client.polls, 1, reason: 'no polls in the background');
+      expect(async.pendingTimers, isEmpty);
+    });
+  });
+
+  test('keeps the last data while it tries again with growing pauses, and '
+      'never retries refused credentials', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    fakeAsync((async) {
+      final client = FakeClient()
+        ..results.addAll([
+          Snapshot(items: [torrent('a')], stats: const ServerStats()),
+          const Unreachable('Connection refused'),
+        ]);
+      final (:container, visible: _) = _start(async, client);
+      async
+        ..flushMicrotasks()
+        ..elapse(const Duration(seconds: 5));
+      var session = container.read(sessionProvider('nas'));
+
+      expect(session.phase, SessionPhase.retrying);
+      expect(session.items.keys, ['a'], reason: 'the last data stays');
+      expect(session.attempt, 1);
+
+      client.connectFailure = const TimedOut();
+      async.elapse(const Duration(seconds: 2));
+      expect(container.read(sessionProvider('nas')).attempt, 2);
+      async.elapse(const Duration(seconds: 3));
+      expect(
+        client.calls.where((call) => call == 'connect'),
+        hasLength(2),
+        reason: 'the second pause is 4 s',
+      );
+
+      client.connectFailure = const Unauthorized();
+      async.elapse(const Duration(seconds: 1));
+      session = container.read(sessionProvider('nas'));
+      expect(session.phase, SessionPhase.unauthorized);
+      final connects = client.calls.where((call) => call == 'connect').length;
+      async.elapse(const Duration(minutes: 10));
+      expect(
+        client.calls.where((call) => call == 'connect'),
+        hasLength(connects),
+      );
+    });
+  });
+
+  test('unchanged items keep their identity across polls, so their rows do '
+      'not rebuild', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    fakeAsync((async) {
+      final client = FakeClient()
+        ..results.addAll([
+          Snapshot(
+            items: [torrent('a'), torrent('b', downloadRate: 10)],
+            stats: const ServerStats(),
+          ),
+          Snapshot(
+            items: [torrent('a'), torrent('b', downloadRate: 20)],
+            stats: const ServerStats(),
+          ),
+        ]);
+      final (:container, visible: _) = _start(async, client);
+      async.flushMicrotasks();
+      final first = container.read(sessionProvider('nas')).items;
+
+      async.elapse(const Duration(seconds: 5));
+      final second = container.read(sessionProvider('nas')).items;
+
+      expect(second['a'], same(first['a']));
+      expect(second['b'], isNot(same(first['b'])));
+      expect(second['b']!.downloadRate, 20);
+    });
+  });
+
+  test('fetches the effect of a command soon after it', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    fakeAsync((async) {
+      final client = FakeClient();
+      final (:container, visible: _) = _start(async, client);
+      async.flushMicrotasks();
+
+      container
+          .read(sessionProvider('nas').notifier)
+          .execute(StopItems([const ItemId('nas', 'a')]))
+          .ignore();
+      async.elapse(const Duration(seconds: 1));
+
+      expect(client.calls, ['connect', 'poll', 'execute', 'poll']);
+    });
+  });
+}

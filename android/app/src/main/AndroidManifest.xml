@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Restored backups cannot unwrap the secure storage's Keystore keys, so
          its secrets are never backed up; settings are cheap to make again. -->
     <application

@@ -8,7 +8,10 @@ class WindowService {
   ///
   /// [window] the native window Flutter renders into.
   /// [_firstFrameRasterized] completes once the first frame is rasterised.
-  new(Window window, {required this._firstFrameRasterized}) : _window = window;
+  /// [shown] whether the window starts shown rather than in the tray.
+  new(Window window, {required this._firstFrameRasterized, bool shown = true})
+    : _window = window,
+      visible = ValueNotifier(shown);
 
   final Window _window;
   final Future<void> _firstFrameRasterized;
@@ -16,6 +19,9 @@ class WindowService {
 
   /// Whether the window is maximised.
   final ValueNotifier<bool> maximized = ValueNotifier(false);
+
+  /// Whether the window is shown rather than hidden in the tray.
+  final ValueNotifier<bool> visible;
 
   /// Replaces the system title bar with the app's own and makes closing the
   /// window hide it to the tray.
@@ -45,6 +51,7 @@ class WindowService {
       ..isVisibleInTaskbar = true
       ..show()
       ..focus();
+    visible.value = true;
   }
 
   /// Hides the window and its taskbar button; the tray icon stays.
@@ -52,6 +59,7 @@ class WindowService {
     _window
       ..hide()
       ..isVisibleInTaskbar = false;
+    visible.value = false;
   }
 
   /// Minimises the window to the taskbar.

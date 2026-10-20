@@ -1,0 +1,524 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart'
+    show NotifierProviderFamily, ProviderFamily;
+import 'package:peercat/clients/download_client.dart';
+import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/add_request.dart';
+import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/item.dart';
+import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/sessions/client_factory.dart';
+import 'package:peercat/features/sessions/speed_history.dart';
+import 'package:peercat/platform/app_visibility.dart';
+
+/// Where the connection to a server stands.
+enum SessionPhase {
+  /// Connecting for the first time.
+  connecting,
+
+  /// Connected; the data is fresh.
+  connected,
+
+  /// The connection was lost and is tried again.
+  retrying,
+
+  /// The server wants a password that is not kept.
+  needsPassword,
+
+  /// The server refused the credentials; trying again could lock them out.
+  unauthorized,
+
+  /// My.JDownloader needs signing in again.
+  needsSignIn,
+
+  /// The server's certificate is not trusted yet.
+  untrusted,
+}
+
+/// What Peercat knows about one server at the moment.
+@immutable
+final class const SessionState({
+  /// Where the connection stands.
+  required final SessionPhase phase,
+
+  /// What the server is and can do, once connected.
+  final ServerInfo? info,
+
+  /// The server's items by their id on the server, in the server's order.
+  final Map<String, DownloadItem> items = const {},
+
+  /// The server-wide numbers.
+  final ServerStats stats = const ServerStats(),
+
+  /// What needs a person on this server.
+  final List<AttentionItem> attention = const [],
+
+  /// When the data was last fetched.
+  final DateTime? updatedAt,
+
+  /// Why the last request failed, while the phase is not connected.
+  final Object? failure,
+
+  /// How many attempts in a row have failed.
+  final int attempt = 0,
+
+  /// When the next attempt starts, while retrying.
+  final DateTime? retryAt,
+}) {
+  /// Creates the state.
+  this;
+
+  /// Whether the data is current.
+  bool get isConnected => phase == .connected;
+
+  /// Whether the server has ever answered in this session.
+  bool get hasData => updatedAt != null;
+
+  /// Returns the state with the given values replaced.
+  ///
+  /// [phase] where the connection stands.
+  /// [info] what the server is.
+  /// [items] the items.
+  /// [stats] the server-wide numbers.
+  /// [attention] what needs a person.
+  /// [updatedAt] when the data was fetched.
+  /// [failure] why the last request failed; cleared when null.
+  /// [attempt] the failed attempts in a row.
+  /// [retryAt] when the next attempt starts; cleared when null.
+  SessionState copyWith({
+    SessionPhase? phase,
+    ServerInfo? info,
+    Map<String, DownloadItem>? items,
+    ServerStats? stats,
+    List<AttentionItem>? attention,
+    DateTime? updatedAt,
+    Object? failure,
+    int? attempt,
+    DateTime? retryAt,
+  }) => SessionState(
+    phase: phase ?? this.phase,
+    info: info ?? this.info,
+    items: items ?? this.items,
+    stats: stats ?? this.stats,
+    attention: attention ?? this.attention,
+    updatedAt: updatedAt ?? this.updatedAt,
+    failure: failure,
+    attempt: attempt ?? this.attempt,
+    retryAt: retryAt,
+  );
+}
+
+/// Tells the time; tests replace it.
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// The live connection to each server, by profile id.
+final NotifierProviderFamily<SessionNotifier, SessionState, String>
+sessionProvider = NotifierProvider.family(SessionNotifier.new);
+
+/// The speeds each server reported, by profile id.
+final ProviderFamily<SpeedHistory, String> speedHistoryProvider =
+    Provider.family((ref, id) {
+      final history = SpeedHistory();
+      ref.onDispose(history.dispose);
+      return history;
+    });
+
+/// Keeps one server's data fresh: connects, polls on a schedule that follows
+/// whether Peercat is in front, and tries again after failures.
+///
+/// In front the data refreshes at the user's interval. Hidden on a desktop
+/// it refreshes at the slower hidden interval, for the tray and
+/// notifications; in the background on a phone it stops. Refused
+/// credentials and an untrusted certificate are never retried by themselves.
+class SessionNotifier extends Notifier<SessionState> {
+  /// Creates the session.
+  ///
+  /// [serverId] the server profile's id.
+  new(this.serverId);
+
+  /// The server profile's id.
+  final String serverId;
+
+  // A command's effect is fetched soon after it, not at the next tick.
+  static const _afterCommand = Duration(milliseconds: 600);
+  static const _maxBackoff = Duration(seconds: 60);
+
+  int _generation = 0;
+  DownloadClient? _client;
+  Timer? _timer;
+  StreamSubscription<void>? _changes;
+  bool _polling = false;
+  bool _pollAgain = false;
+  String? _password;
+
+  /// The connected client, for what only some kinds of servers offer; null
+  /// until the session has connected.
+  DownloadClient? get client => _client;
+
+  @override
+  SessionState build() {
+    final generation = ++_generation;
+    final profile = ref.watch(
+      profilesProvider.select(
+        (profiles) => profiles.firstWhereOrNull((p) => p.id == serverId),
+      ),
+    );
+    final visibility = ref.watch(appVisibilityProvider);
+    void onVisibility() => _onVisibility(generation);
+    visibility.addListener(onVisibility);
+    ref
+      ..listen(
+        settingsProvider.select((s) => (s.refresh, s.hiddenRefresh)),
+        (_, _) => _scheduleNext(generation),
+      )
+      ..onDispose(() {
+        visibility.removeListener(onVisibility);
+        _stop();
+      });
+    if (profile == null) return const SessionState(phase: .connecting);
+    scheduleMicrotask(() => _connect(generation, profile));
+    return const SessionState(phase: .connecting);
+  }
+
+  /// Carries out a command and fetches its effect soon after.
+  ///
+  /// [command] what to do.
+  Future<void> execute(ClientCommand command) async {
+    final client = _requireClient();
+    await client.execute(command);
+    _pollSoon(_afterCommand);
+  }
+
+  /// Adds a link or a file and fetches the new item soon after.
+  ///
+  /// [request] what to add.
+  Future<AddResult> add(AddRequest request) async {
+    final result = await _requireClient().add(request);
+    _pollSoon(_afterCommand);
+    return result;
+  }
+
+  /// Fetches everything shown in an item's details.
+  ///
+  /// [id] the item.
+  Future<ItemDetails> details(ItemId id) => _requireClient().details(id);
+
+  /// Connects again at once, ending a wait between attempts.
+  void retryNow() {
+    final profile = _profile;
+    if (profile == null) return;
+    _timer?.cancel();
+    state = state.copyWith(phase: .connecting, attempt: state.attempt);
+    unawaited(_connect(_generation, profile));
+  }
+
+  /// Connects with a password typed for this session.
+  ///
+  /// [password] the password.
+  void connectWith(String password) {
+    _password = password;
+    retryNow();
+  }
+
+  ServerProfile? get _profile => ref
+      .read(profilesProvider)
+      .firstWhereOrNull((profile) => profile.id == serverId);
+
+  DownloadClient _requireClient() =>
+      _client ?? (throw const Unreachable('Not connected'));
+
+  Future<void> _connect(int generation, ServerProfile profile) async {
+    _closeClient();
+    try {
+      final client = await ref
+          .read(clientFactoryProvider)
+          .create(profile, password: _password);
+      if (generation != _generation) {
+        unawaited(client.close());
+        return;
+      }
+      _client = client;
+      final info = await client.connect();
+      if (generation != _generation) return;
+      state = state.copyWith(info: info, attempt: state.attempt);
+      await _poll(generation);
+    } on PasswordNeeded {
+      _settle(generation, .needsPassword);
+    } on SignInNeeded {
+      _settle(generation, .needsSignIn);
+    } on ClientFailure catch (failure) {
+      _fail(generation, failure);
+    }
+  }
+
+  Future<void> _poll(int generation) async {
+    final client = _client;
+    if (client == null || generation != _generation) return;
+    if (_polling) {
+      _pollAgain = true;
+      return;
+    }
+    _polling = true;
+    _timer?.cancel();
+    var failed = false;
+    try {
+      final snapshot = await client.poll();
+      if (generation != _generation) return;
+      _publish(snapshot);
+      _listenForChanges(generation, client);
+    } on ClientFailure catch (failure) {
+      failed = true;
+      _fail(generation, failure);
+    } finally {
+      _polling = false;
+      if (generation == _generation && !failed) {
+        if (_pollAgain) {
+          _pollAgain = false;
+          unawaited(_poll(generation));
+        } else {
+          _scheduleNext(generation);
+        }
+      }
+    }
+  }
+
+  void _publish(Snapshot snapshot) {
+    final now = ref.read(clockProvider)();
+    final previous = state.items;
+    final items = <String, DownloadItem>{};
+    for (final item in snapshot.items) {
+      final known = previous[item.id.nativeId];
+      // Unchanged items keep their identity, so their rows do not rebuild.
+      items[item.id.nativeId] = known == item ? known! : item;
+    }
+    ref.read(speedHistoryProvider(serverId)).add((
+      at: now,
+      down: snapshot.stats.downloadRate,
+      up: snapshot.stats.uploadRate,
+    ));
+    state = SessionState(
+      phase: .connected,
+      info: state.info,
+      items: items,
+      stats: snapshot.stats,
+      attention: snapshot.attention,
+      updatedAt: now,
+    );
+  }
+
+  void _settle(int generation, SessionPhase phase, [Object? failure]) {
+    if (generation != _generation) return;
+    _closeClient();
+    state = state.copyWith(phase: phase, failure: failure);
+  }
+
+  void _fail(int generation, ClientFailure failure) {
+    if (generation != _generation) return;
+    switch (failure) {
+      case Unauthorized():
+        _settle(generation, .unauthorized, failure);
+      case UntrustedCertificate():
+        _settle(generation, .untrusted, failure);
+      default:
+        final attempt = state.attempt + 1;
+        final wait = switch (failure) {
+          RateLimited(:final retryAfter?) => retryAfter,
+          _ => Duration(
+            seconds: min(1 << min(attempt, 6), _maxBackoff.inSeconds),
+          ),
+        };
+        final hidden = _cadence();
+        final delay = hidden != null && hidden > wait && !_visible
+            ? hidden
+            : wait;
+        final now = ref.read(clockProvider)();
+        state = state.copyWith(
+          phase: state.hasData ? .retrying : .connecting,
+          failure: failure,
+          attempt: attempt,
+          retryAt: now.add(delay),
+        );
+        _timer?.cancel();
+        if (!_visible && hidden == null) return;
+        _timer = Timer(delay, () {
+          final profile = _profile;
+          if (profile != null) unawaited(_connect(generation, profile));
+        });
+    }
+  }
+
+  bool get _visible => ref.read(appVisibilityProvider).value;
+
+  /// The time between polls now, or null when polling stops.
+  Duration? _cadence() {
+    final settings = ref.read(settingsProvider);
+    if (_visible) return settings.refresh;
+    if (!_isDesktop) return null;
+    return switch (settings.hiddenRefresh) {
+      .seconds20 => const Duration(seconds: 20),
+      .minute => const Duration(minutes: 1),
+      .paused => null,
+    };
+  }
+
+  static bool get _isDesktop => switch (defaultTargetPlatform) {
+    .windows || .linux || .macOS => true,
+    .android || .iOS || .fuchsia => false,
+  };
+
+  void _scheduleNext(int generation) {
+    if (generation != _generation || _client == null || !state.isConnected) {
+      return;
+    }
+    _timer?.cancel();
+    final cadence = _cadence();
+    if (cadence == null) return;
+    final updatedAt = state.updatedAt;
+    final now = ref.read(clockProvider)();
+    final due = updatedAt == null
+        ? Duration.zero
+        : cadence - now.difference(updatedAt);
+    _timer = Timer(
+      due.isNegative ? Duration.zero : due,
+      () => unawaited(_poll(generation)),
+    );
+  }
+
+  void _pollSoon(Duration delay) {
+    final generation = _generation;
+    _timer?.cancel();
+    _timer = Timer(delay, () => unawaited(_poll(generation)));
+  }
+
+  void _onVisibility(int generation) {
+    if (generation != _generation) return;
+    if (!_visible) {
+      unawaited(_changes?.cancel());
+      _changes = null;
+    }
+    switch (state.phase) {
+      case .connected:
+        _scheduleNext(generation);
+      case .connecting || .retrying when _visible && _timer?.isActive != true:
+        final profile = _profile;
+        if (profile != null) unawaited(_connect(generation, profile));
+      case .connecting ||
+          .retrying ||
+          .needsPassword ||
+          .unauthorized ||
+          .needsSignIn ||
+          .untrusted:
+    }
+  }
+
+  void _listenForChanges(int generation, DownloadClient client) {
+    if (_changes != null || client is! ChangeSource || !_visible) return;
+    _changes = (client as ChangeSource).changes().listen(
+      (_) => unawaited(_poll(generation)),
+      onError: (Object error) {
+        if (error is ClientFailure) _fail(generation, error);
+      },
+    );
+  }
+
+  void _closeClient() {
+    unawaited(_changes?.cancel());
+    _changes = null;
+    final client = _client;
+    _client = null;
+    if (client != null) unawaited(client.close());
+  }
+
+  void _stop() {
+    _timer?.cancel();
+    _timer = null;
+    _polling = false;
+    _pollAgain = false;
+    _closeClient();
+  }
+}
+
+/// Every server's state, in the user's order of the profiles.
+final allSessionsProvider = Provider<List<(ServerProfile, SessionState)>>(
+  (ref) => [
+    for (final profile in ref.watch(profilesProvider))
+      (profile, ref.watch(sessionProvider(profile.id))),
+  ],
+);
+
+/// The sum of all servers' numbers, for the dashboard and the tray.
+@immutable
+final class const Totals({
+  /// The download speed of all servers.
+  final int downloadRate = 0,
+
+  /// The upload speed of all servers.
+  final int uploadRate = 0,
+
+  /// How many servers there are.
+  final int servers = 0,
+
+  /// How many servers are connected.
+  final int connected = 0,
+
+  /// How many items download or seed.
+  final int active = 0,
+}) {
+  /// Creates the totals.
+  this;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Totals &&
+      other.downloadRate == downloadRate &&
+      other.uploadRate == uploadRate &&
+      other.servers == servers &&
+      other.connected == connected &&
+      other.active == active;
+
+  @override
+  int get hashCode =>
+      Object.hash(downloadRate, uploadRate, servers, connected, active);
+}
+
+/// The sum of all servers' numbers.
+final totalsProvider = Provider<Totals>((ref) {
+  var down = 0;
+  var up = 0;
+  var connected = 0;
+  var active = 0;
+  final sessions = ref.watch(allSessionsProvider);
+  for (final (_, session) in sessions) {
+    if (!session.isConnected) continue;
+    connected++;
+    down += session.stats.downloadRate;
+    up += session.stats.uploadRate;
+    active += session.items.values.where(isActive).length;
+  }
+  return Totals(
+    downloadRate: down,
+    uploadRate: up,
+    servers: sessions.length,
+    connected: connected,
+    active: active,
+  );
+});
+
+/// Whether an item moves data or is busy on the server.
+///
+/// [item] the item.
+bool isActive(DownloadItem item) => switch (item.state) {
+  .downloading || .verifying || .extracting => true,
+  .seeding => item.downloadRate > 0 || item.uploadRate > 0,
+  .stopped ||
+  .queued ||
+  .waitingForHost ||
+  .waitingForUser ||
+  .finished ||
+  .error => false,
+};

@@ -37,6 +37,7 @@ enum LinkAvailability {
 }
 
 /// One link of a package: a file from one file host.
+@immutable
 final class const HosterLink({
   /// The link's id.
   required final ItemId id,
@@ -95,9 +96,35 @@ final class const HosterLink({
 }) {
   /// Creates a link.
   this;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HosterLink &&
+      other.id == id &&
+      other.name == name &&
+      other.state == state &&
+      other.rawState == rawState &&
+      other.statusText == statusText &&
+      other.host == host &&
+      other.url == url &&
+      other.sizeBytes == sizeBytes &&
+      other.doneBytes == doneBytes &&
+      other.downloadRate == downloadRate &&
+      other.eta == eta &&
+      other.waitUntil == waitUntil &&
+      other.enabled == enabled &&
+      other.priority == priority &&
+      other.availability == availability &&
+      other.errorText == errorText &&
+      other.addedAt == addedAt &&
+      other.finishedAt == finishedAt;
+
+  @override
+  int get hashCode => Object.hash(id, state, doneBytes, downloadRate);
 }
 
 /// Facts that only packages of links from file hosts have.
+@immutable
 final class const PackageExtras({
   /// The file hosts the links come from.
   final List<String> hosts = const [],
@@ -113,6 +140,17 @@ final class const PackageExtras({
 }) extends ItemExtras {
   /// Creates the facts.
   this;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PackageExtras &&
+      const ListEquality<String>().equals(other.hosts, hosts) &&
+      const ListEquality<HosterLink>().equals(other.links, links) &&
+      other.priority == priority &&
+      other.comment == comment;
+
+  @override
+  int get hashCode => Object.hash(Object.hashAll(links), priority);
 }
 
 /// Where unpacking an archive stands.

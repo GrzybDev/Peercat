@@ -79,6 +79,7 @@ enum TrackerActivity {
 }
 
 /// Facts that only torrents have.
+@immutable
 final class const TorrentExtras({
   /// The info hash in lowercase hexadecimal.
   required final String infoHash,
@@ -147,6 +148,33 @@ final class const TorrentExtras({
 }) extends ItemExtras {
   /// Creates the facts.
   this;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TorrentExtras &&
+      other.infoHash == infoHash &&
+      other.serverNumber == serverNumber &&
+      other.status == status &&
+      other.problem == problem &&
+      other.totalBytes == totalBytes &&
+      other.metadataProgress == metadataProgress &&
+      other.downloadedEverBytes == downloadedEverBytes &&
+      other.uploadedEverBytes == uploadedEverBytes &&
+      other.ratio == ratio &&
+      other.peersConnected == peersConnected &&
+      other.peersSendingToUs == peersSendingToUs &&
+      other.peersGettingFromUs == peersGettingFromUs &&
+      other.webSeedsSendingToUs == webSeedsSendingToUs &&
+      other.queuePosition == queuePosition &&
+      other.priority == priority &&
+      other.isPrivate == isPrivate &&
+      other.isStalled == isStalled &&
+      other.trackerHost == trackerHost &&
+      other.seedingTime == seedingTime &&
+      other.lastActiveAt == lastActiveAt;
+
+  @override
+  int get hashCode => Object.hash(infoHash, status, problem, uploadedEverBytes);
 }
 
 /// Everything about one torrent shown in its details.

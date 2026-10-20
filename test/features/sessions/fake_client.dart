@@ -1,0 +1,147 @@
+import 'dart:async';
+import 'dart:collection';
+
+import 'package:peercat/clients/download_client.dart';
+import 'package:peercat/domain/add_request.dart';
+import 'package:peercat/domain/capability.dart';
+import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/item.dart';
+import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/sessions/client_factory.dart';
+
+/// A server whose answers the test decides: each poll returns the next
+/// queued result, or the last snapshot again.
+final class FakeClient implements DownloadClient {
+  new({this.serverId = 'nas', this.kind = ClientKind.transmission});
+
+  /// The id of the server's profile.
+  final String serverId;
+
+  /// The program connecting reports.
+  final ClientKind kind;
+
+  /// The calls so far, by name.
+  final calls = <String>[];
+
+  /// The commands carried out so far.
+  final commands = <ClientCommand>[];
+
+  /// What the next polls return: a [Snapshot] or a [ClientFailure].
+  final results = Queue<Object>();
+
+  /// What connecting throws, if anything.
+  ClientFailure? connectFailure;
+
+  Snapshot _last = const Snapshot(items: [], stats: ServerStats());
+
+  /// How many polls were sent.
+  int get polls => calls.where((call) => call == 'poll').length;
+
+  @override
+  Future<ServerInfo> connect() async {
+    calls.add('connect');
+    if (connectFailure case final failure?) throw failure;
+    return ServerInfo(
+      kind: kind,
+      version: '4.1.3',
+      capabilities: const {Capability.startStop, Capability.remove},
+      route: 'http://192.168.1.20:9091/transmission/rpc',
+    );
+  }
+
+  @override
+  Future<Snapshot> poll() async {
+    calls.add('poll');
+    if (results.isNotEmpty) {
+      final result = results.removeFirst();
+      if (result is ClientFailure) throw result;
+      _last = result as Snapshot;
+    }
+    return _last;
+  }
+
+  @override
+  Future<ItemDetails> details(ItemId id) => throw UnimplementedError();
+
+  @override
+  Future<void> execute(ClientCommand command) async {
+    calls.add('execute');
+    commands.add(command);
+  }
+
+  @override
+  Future<AddResult> add(AddRequest request) async {
+    calls.add('add');
+    return const AddResult();
+  }
+
+  @override
+  Future<void> close() async => calls.add('close');
+}
+
+/// Hands out fake clients by server id.
+final class FakeClientFactory implements ClientFactory {
+  /// Creates the factory.
+  ///
+  /// [clients] the client of each server, by its id.
+  new(this.clients);
+
+  /// The client of each server, by its id.
+  final Map<String, FakeClient> clients;
+
+  @override
+  Future<DownloadClient> create(
+    ServerProfile profile, {
+    String? password,
+  }) async => clients[profile.id]!;
+}
+
+/// A torrent item of 1 GB with the values a test cares about.
+///
+/// [hash] the info hash, which is also the item's id on the server.
+/// [serverId] the id of the server it is on.
+/// [name] the shown name; the hash when null.
+/// [state] the state.
+/// [progress] the share done.
+/// [downloadRate] the download speed in bytes per second.
+/// [uploadRate] the upload speed in bytes per second.
+/// [labels] the labels.
+/// [finishedAt] when it finished.
+/// [errorText] the error the server reports.
+DownloadItem torrent(
+  String hash, {
+  String serverId = 'nas',
+  String? name,
+  ItemState state = ItemState.downloading,
+  double progress = 0.5,
+  int downloadRate = 0,
+  int uploadRate = 0,
+  Set<String> labels = const {},
+  DateTime? finishedAt,
+  String? errorText,
+}) => DownloadItem(
+  id: ItemId(serverId, hash),
+  name: name ?? hash,
+  state: state,
+  rawState: state.name,
+  progress: progress,
+  sizeBytes: 1000000000,
+  doneBytes: (progress * 1000000000).round(),
+  downloadRate: downloadRate,
+  uploadRate: uploadRate,
+  labels: labels,
+  finishedAt: finishedAt,
+  errorText: errorText,
+  extras: TorrentExtras(
+    infoHash: hash,
+    serverNumber: 1,
+    status: switch (state) {
+      ItemState.seeding || ItemState.finished => TorrentStatus.seeding,
+      ItemState.stopped || ItemState.error => TorrentStatus.stopped,
+      ItemState.queued => TorrentStatus.queuedToDownload,
+      ItemState.verifying => TorrentStatus.verifying,
+      _ => TorrentStatus.downloading,
+    },
+    trackerHost: 'tracker.example.org',
+  ),
+);

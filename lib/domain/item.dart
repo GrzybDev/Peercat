@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart' show ListEquality;
 import 'package:meta/meta.dart';
 
 part 'hoster_item.dart';
@@ -63,6 +64,7 @@ enum ItemState {
 }
 
 /// One transfer on a server: a torrent or a package of links.
+@immutable
 final class const DownloadItem({
   /// The item's id.
   required final ItemId id,
@@ -115,6 +117,29 @@ final class const DownloadItem({
 }) {
   /// Creates an item.
   this;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DownloadItem &&
+      other.id == id &&
+      other.name == name &&
+      other.state == state &&
+      other.rawState == rawState &&
+      other.extras == extras &&
+      other.progress == progress &&
+      other.sizeBytes == sizeBytes &&
+      other.doneBytes == doneBytes &&
+      other.downloadRate == downloadRate &&
+      other.uploadRate == uploadRate &&
+      other.eta == eta &&
+      other.addedAt == addedAt &&
+      other.finishedAt == finishedAt &&
+      other.savePath == savePath &&
+      other.errorText == errorText &&
+      _sameSet(other.labels, labels);
+
+  @override
+  int get hashCode => Object.hash(id, state, progress, downloadRate, eta);
 }
 
 /// Facts about an item that only one kind of client has.
@@ -134,3 +159,6 @@ sealed class AttentionItem {
   /// Creates the attention item.
   const new();
 }
+
+bool _sameSet<T>(Set<T> a, Set<T> b) =>
+    identical(a, b) || (a.length == b.length && a.containsAll(b));
