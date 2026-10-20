@@ -16,6 +16,8 @@ import 'package:peercat/features/sessions/session.dart';
 Capability neededFor(AddGroup group) => switch (group) {
   MagnetGroup() => .addMagnet,
   TorrentGroup() => .addTorrentFile,
+  LinksGroup() => .addLinks,
+  ContainerGroup() => .addContainers,
 };
 
 /// What a server can add: what it reported, or before it answers, what its
@@ -91,6 +93,7 @@ List<String> newTrackers(AddGroup group, Iterable<String> known) {
   final offered = switch (group) {
     MagnetGroup(:final link) => link.queryParametersAll['tr'] ?? const [],
     TorrentGroup(:final torrent) => torrent.trackers.flattened,
+    _ => const <String>[],
   };
   final have = known.toSet();
   return {
@@ -112,6 +115,15 @@ final class const AddChoices({
 
   /// The indexes of a torrent's files not to download.
   final Set<int> unwantedFiles = const {},
+
+  /// The package name for links, or null to let the server choose.
+  final String? packageName,
+
+  /// The password for unpacking archives, if any.
+  final String? archivePassword,
+
+  /// The links of a links group to leave out.
+  final Set<Uri> skippedLinks = const {},
 }) {
   /// Creates the choices.
   this;
@@ -132,6 +144,22 @@ final class const AddChoices({
       destination: destination,
       startPaused: !start,
       labels: labels,
+    ),
+    LinksGroup(:final links) => AddLinks(
+      [
+        for (final link in links)
+          if (!skippedLinks.contains(link)) link,
+      ],
+      packageName: packageName,
+      archivePassword: archivePassword,
+      destination: destination,
+      startPaused: !start,
+      labels: labels,
+    ),
+    ContainerGroup(:final file, :final type) => AddContainer(
+      file.bytes,
+      type,
+      startPaused: !start,
     ),
   };
 }

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/app.dart';
+import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/command.dart';
@@ -109,8 +110,8 @@ Future<void> _phone(WidgetTester tester) async {
 
 void main() {
   group('parseText', () {
-    test('picks magnet links, bare hashes and torrent addresses out of a '
-        'whole message', () {
+    test('splits a whole message into magnet links, bare hashes, torrent '
+        'addresses and one package of every other link', () {
       final groups = parseText('''
 Hi, here they are:
 magnet:?xt=urn:btih:$_hash&dn=Alpha
@@ -130,17 +131,30 @@ not-a-link ftp:/broken mailto:someone@example.org
         groups.first,
         isA<MagnetGroup>().having((g) => g.name, 'name', 'Alpha'),
       );
-      expect(groups, hasLength(3), reason: 'other links are no torrents');
+      final links = groups.whereType<LinksGroup>().single;
+      expect(links.hosts, ['cloud.example.net', 'files.example.org']);
+      expect(groups.last, links, reason: 'the package comes last');
     });
 
-    test('reads torrent files and skips files it cannot add', () {
+    test('takes the links of a .txt list and skips files it cannot add', () {
       final groups = parseFiles([
+        PickedFile(
+          name: 'links.TXT',
+          bytes: Uint8List.fromList(
+            utf8.encode('https://a.example/1\r\nhttps://b.example/2\r\n'),
+          ),
+        ),
         PickedFile(name: 'Invented.torrent', bytes: _torrentBytes),
         PickedFile(name: 'broken.torrent', bytes: Uint8List.fromList([1, 2])),
+        PickedFile(name: 'podcasts.nzb', bytes: Uint8List(4)),
         PickedFile(name: 'photo.jpg', bytes: Uint8List(4)),
       ]);
 
-      expect((groups.single as TorrentGroup).torrent.name, 'Invented');
+      expect(groups, hasLength(3));
+      expect((groups[0] as LinksGroup).links, hasLength(2));
+      expect((groups[1] as TorrentGroup).torrent.name, 'Invented');
+      expect(groups[2], isA<ContainerGroup>());
+      expect(groups[2].kind, IntakeKind.nzb);
     });
   });
 
@@ -281,25 +295,26 @@ not-a-link ftp:/broken mailto:someone@example.org
     expect(container.read(routerProvider).state.uri.path, '/');
   });
 
-  testWidgets('a magnet link no server takes explains which program would '
-      'and sends nothing', (tester) async {
+  testWidgets('file-host links no server takes explain which program would '
+      'and send nothing', (tester) async {
     await _phone(tester);
-    final container = await pumpPeercat(tester);
+    final clients = _clients();
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      factory: FakeClientFactory(clients),
+    );
     container.read(routerProvider).go('/add');
     await tester.pumpAndSettle();
-
-    await tester.enterText(
-      find.byType(TextField),
-      'magnet:?xt=urn:btih:$_hash',
-    );
+    await tester.enterText(find.byType(TextField), 'https://a.example/1');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Next: review'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No server takes magnet links'), findsOneWidget);
-    expect(find.textContaining('Transmission'), findsOneWidget);
+    expect(find.text('No server takes file-host links'), findsOneWidget);
+    expect(find.textContaining('JDownloader 2'), findsOneWidget);
     expect(find.text('Add server'), findsOneWidget);
-    expect(find.text('Nothing was sent anywhere.'), findsOneWidget);
+    expect(clients['nas']!.added, isEmpty);
   });
 
   testWidgets('a torrent file is reviewed with its files, and the unticked '

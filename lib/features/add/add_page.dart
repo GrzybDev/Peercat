@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,15 +14,26 @@ import 'package:peercat/app/widgets/choice_tiles.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
+import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/features/add/add_input.dart';
 import 'package:peercat/features/add/add_review.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
-/// Lets the user choose `.torrent` files to add.
-Future<List<PickedFile>> pickFiles() async {
+final List<String> _pickable = [
+  'torrent',
+  'txt',
+  for (final type in ContainerType.values) type.name,
+];
+
+/// Lets the user choose files to add.
+///
+/// [extensions] the extensions offered, every one Peercat adds by default.
+Future<List<PickedFile>> pickFiles({List<String>? extensions}) async {
+  // Android filters by MIME type, and it knows no type for most of these.
+  final android = defaultTargetPlatform == .android;
   final files = await FilePicker.pickFiles(
-    type: FileType.custom,
-    allowedExtensions: const ['torrent'],
+    type: android ? FileType.any : FileType.custom,
+    allowedExtensions: android ? null : extensions ?? _pickable,
   );
   return [
     for (final file in files)
@@ -29,9 +41,9 @@ Future<List<PickedFile>> pickFiles() async {
   ];
 }
 
-/// The one entry for adding: a field that takes a magnet link, a hash or a
-/// whole message, plus files; it recognises the groups and sends each to the
-/// server that takes it.
+/// The one entry for adding: a field that takes a magnet link, a hash,
+/// file-host links or a whole message, plus files; it recognises the groups
+/// and sends each to the server that takes it.
 class AddPage extends ConsumerStatefulWidget {
   /// Creates the page.
   const new({super.key});
@@ -40,7 +52,7 @@ class AddPage extends ConsumerStatefulWidget {
   ConsumerState<AddPage> createState() => _AddPageState();
 }
 
-enum _Source { paste, file }
+enum _Source { paste, file, list }
 
 class _AddPageState extends ConsumerState<AddPage> {
   final _text = TextEditingController();
@@ -77,8 +89,8 @@ class _AddPageState extends ConsumerState<AddPage> {
     _text.text = _text.text.isEmpty ? text : '${_text.text}\n$text';
   }
 
-  Future<void> _pick() async {
-    final files = await pickFiles();
+  Future<void> _pick({List<String>? extensions}) async {
+    final files = await pickFiles(extensions: extensions);
     if (files.isEmpty) return;
     _files.addAll(files);
     _filesChanged();
@@ -177,6 +189,7 @@ class _AddPageState extends ConsumerState<AddPage> {
                 onSelected: (source) => unawaited(switch (source) {
                   .paste => _paste(),
                   .file => _pick(),
+                  .list => _pick(extensions: const ['txt']),
                 }),
                 choices: [
                   Choice(
@@ -190,6 +203,12 @@ class _AddPageState extends ConsumerState<AddPage> {
                     icon: Symbols.upload_file_rounded,
                     title: strings.addFile,
                     subtitle: strings.addFileHint,
+                  ),
+                  Choice(
+                    value: .list,
+                    icon: Symbols.list_alt_rounded,
+                    title: strings.textList,
+                    subtitle: strings.textListHint,
                   ),
                 ],
               ),
@@ -253,6 +272,16 @@ class _GroupSummary extends ConsumerWidget {
         Symbols.description_rounded,
         file.name,
         torrent.name,
+      ),
+      LinksGroup(:final links, :final hosts) => (
+        Symbols.cloud_download_rounded,
+        strings.hostingLinkCount(links.length),
+        hosts.join(', '),
+      ),
+      ContainerGroup(:final file) => (
+        Symbols.inventory_2_rounded,
+        file.name,
+        strings.fileTypeContainer,
       ),
     };
     final server = AddSender.defaultServer(ref, first);

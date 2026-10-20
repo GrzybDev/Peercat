@@ -178,7 +178,7 @@ class _AddReviewState extends ConsumerState<AddReview> {
     final many = _drafts.length > 1;
     final duplicate = draft.duplicate;
     final width = switch (draft.group) {
-      TorrentGroup() => 1180.0,
+      TorrentGroup() || LinksGroup() => 1180.0,
       _ => 640.0,
     };
     final Widget body;
@@ -226,10 +226,14 @@ class _AddReviewState extends ConsumerState<AddReview> {
                       dimension: 20,
                       child: CircularProgressIndicator(strokeWidth: 2.5),
                     )
-                  : Text(
-                      next == null ? strings.add : strings.addAndNext(next),
-                      overflow: .ellipsis,
-                    ),
+                  : Text(switch (draft.group) {
+                      LinksGroup() when next == null =>
+                        draft.start ?? settings.startRightAway
+                            ? strings.addLinksNow(draft.linkCount)
+                            : strings.addLinksPaused(draft.linkCount),
+                      _ when next != null => strings.addAndNext(next),
+                      _ => strings.add,
+                    }, overflow: .ellipsis),
             ),
           ),
         ],
@@ -261,12 +265,31 @@ class _AddReviewState extends ConsumerState<AddReview> {
       body: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: width),
-          child: AnimatedSwitcher(
-            duration: motion(context, Motion.toggle * 2),
-            child: KeyedSubtree(
-              key: ValueKey((_index, server == null, duplicate)),
-              child: body,
-            ),
+          child: Column(
+            children: [
+              if (many)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: _GroupTabs(
+                    groups: [for (final draft in _drafts) draft.group],
+                    index: _index,
+                    handled: _handled,
+                    onSelected: (index) => setState(() {
+                      _index = index;
+                      _failure = null;
+                    }),
+                  ),
+                ),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: motion(context, Motion.toggle * 2),
+                  child: KeyedSubtree(
+                    key: ValueKey((_index, server == null, duplicate)),
+                    child: body,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -310,12 +333,14 @@ class _AddReviewState extends ConsumerState<AddReview> {
   };
 }
 
-/// The short name of a group's kind.
+/// The short name of a group's kind, as on its tab.
 ///
 /// [strings] the texts of the user's language.
 /// [group] the group.
 String groupName(AppLocalizations strings, AddGroup group) => switch (group) {
   MagnetGroup() || TorrentGroup() => strings.groupTorrent,
+  LinksGroup() => strings.groupLinks,
+  ContainerGroup() => strings.groupContainer,
 };
 
 /// What a group is, in the case that follows a negation: "no server takes
@@ -326,6 +351,8 @@ String groupName(AppLocalizations strings, AddGroup group) => switch (group) {
 String groupWhat(AppLocalizations strings, AddGroup group) => switch (group) {
   MagnetGroup() => strings.whatMagnet,
   TorrentGroup() => strings.whatTorrent,
+  LinksGroup() => strings.whatLinks,
+  ContainerGroup(:final type) => strings.whatFiles(type.name),
 };
 
 /// One group's choices while it is reviewed.
@@ -340,9 +367,12 @@ final class _Draft {
   String? server;
   final name = TextEditingController();
   final folder = TextEditingController();
+  final packageName = TextEditingController();
+  final password = TextEditingController();
   bool? start;
   Set<String> labels = const {};
   Set<int> unwanted = const {};
+  Set<Uri> skipped = const {};
   bool folderTouched = false;
   (ServerProfile, ItemId)? duplicate;
   Future<ItemDetails>? existing;
@@ -350,7 +380,13 @@ final class _Draft {
 
   bool get ready => switch (group) {
     TorrentGroup(:final torrent) => unwanted.length < torrent.files.length,
+    LinksGroup() => linkCount > 0,
     _ => true,
+  };
+
+  int get linkCount => switch (group) {
+    LinksGroup(:final links) => links.length - skipped.length,
+    _ => 0,
   };
 
   String? get renamed {
@@ -368,6 +404,9 @@ final class _Draft {
     start: start ?? startDefault,
     labels: labels,
     unwantedFiles: unwanted,
+    packageName: _text(packageName),
+    archivePassword: _text(password),
+    skippedLinks: skipped,
   );
 
   static String? _text(TextEditingController controller) {
@@ -378,6 +417,8 @@ final class _Draft {
   void dispose() {
     name.dispose();
     folder.dispose();
+    packageName.dispose();
+    password.dispose();
   }
 }
 
@@ -406,12 +447,92 @@ class _Title extends StatelessWidget {
   }
 }
 
+class _GroupTabs extends StatelessWidget {
+  const new({
+    required this.groups,
+    required this.index,
+    required this.handled,
+    required this.onSelected,
+  });
+
+  final List<AddGroup> groups;
+  final int index;
+  final Set<int> handled;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.sunk,
+        borderRadius: BorderRadius.circular(Radii.button),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          children: [
+            for (final (i, group) in groups.indexed)
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => onSelected(i),
+                  child: AnimatedContainer(
+                    duration: motion(context, Motion.toggle),
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: i == index ? colors.surface : null,
+                      borderRadius: BorderRadius.circular(Radii.field),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: .center,
+                      spacing: 6,
+                      children: [
+                        Icon(_iconOf(group), size: 18),
+                        Flexible(
+                          child: Text(
+                            groupName(strings, group),
+                            overflow: .ellipsis,
+                            style: text.labelLarge!.copyWith(
+                              color: i == index ? colors.ink : colors.muted,
+                            ),
+                          ),
+                        ),
+                        if (group case LinksGroup(:final links))
+                          Text(
+                            '${links.length}',
+                            style: text.labelMedium!.copyWith(
+                              color: colors.muted,
+                            ),
+                          ),
+                        if (handled.contains(i))
+                          Icon(
+                            Symbols.check_circle_rounded,
+                            size: 16,
+                            fill: 1,
+                            color: colors.good,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 String _withProgram(AppLocalizations strings, ServerProfile profile) =>
     '${profile.name} (${programName(strings, profile.connection.kind)})';
 
 IconData _iconOf(AddGroup group) => switch (group) {
   MagnetGroup() => Symbols.link_rounded,
   TorrentGroup() => Symbols.description_rounded,
+  LinksGroup() => Symbols.cloud_download_rounded,
+  ContainerGroup() => Symbols.inventory_2_rounded,
 };
 
 /// The width from which the review shows its choices beside the list.
@@ -474,6 +595,7 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
     final startDefault = ref.watch(
       settingsProvider.select((s) => s.startRightAway),
     );
+    final container = group is ContainerGroup;
     final head = <Widget>[
       _GroupHeader(group: group),
       if (group is TorrentGroup) ...[
@@ -494,30 +616,65 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
         selected: server.id,
         onSelected: (id) => _update(() => _draft.server = id),
       ),
-      Overline(strings.targetFolder),
-      _FolderField(
-        server: server,
-        controller: _draft.folder,
-        onChanged: () => _draft.folderTouched = true,
-      ),
-      if (capabilities.contains(Capability.labels))
+      if (!container) ...[
+        Overline(strings.targetFolder),
+        _FolderField(
+          server: server,
+          controller: _draft.folder,
+          onChanged: () => _draft.folderTouched = true,
+        ),
+      ],
+      if (group is LinksGroup) ...[
+        Overline(strings.packageOverline),
+        GroupCard(
+          children: [
+            _FieldRow(
+              icon: Symbols.package_2_rounded,
+              child: TextField(
+                controller: _draft.packageName,
+                decoration: _bare.copyWith(
+                  labelText: strings.packageName,
+                  hintText: strings.packageNameHint,
+                ),
+              ),
+            ),
+            _FieldRow(
+              icon: Symbols.key_rounded,
+              child: TextField(
+                controller: _draft.password,
+                decoration: _bare.copyWith(
+                  labelText: strings.archivePassword,
+                  hintText: strings.archivePasswordHint,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+      if (!container && capabilities.contains(Capability.labels))
         _LabelsRow(
           server: server,
           labels: _draft.labels,
           onChanged: (labels) => _update(() => _draft.labels = labels),
         ),
-      SwitchListTile(
-        contentPadding: const EdgeInsets.only(top: 8),
-        title: Text(strings.startRightAway),
-        subtitle: Text(strings.startRightAwayHint),
-        value: _draft.start ?? startDefault,
-        onChanged: (value) {
-          _update(() => _draft.start = value);
-          ref
-              .read(settingsProvider.notifier)
-              .update((s) => s.copyWith(startRightAway: value));
-        },
-      ),
+      if (container)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: _Note(strings.containerWaits),
+        )
+      else
+        SwitchListTile(
+          contentPadding: const EdgeInsets.only(top: 8),
+          title: Text(strings.startRightAway),
+          subtitle: Text(strings.startRightAwayHint),
+          value: _draft.start ?? startDefault,
+          onChanged: (value) {
+            _update(() => _draft.start = value);
+            ref
+                .read(settingsProvider.notifier)
+                .update((s) => s.copyWith(startRightAway: value));
+          },
+        ),
     ];
     final list = <Widget>[
       if (group case TorrentGroup(:final torrent))
@@ -549,6 +706,32 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
             _update(() => _draft.unwanted = const {});
           },
           title: strings.filesOverline,
+        ),
+      if (group case LinksGroup(:final links))
+        ..._files(
+          context,
+          links.length,
+          (index) {
+            final link = links[index];
+            return _CheckRow(
+              checked: !_draft.skipped.contains(link),
+              icon: Symbols.link_rounded,
+              title:
+                  link.pathSegments.where((s) => s.isNotEmpty).lastOrNull ??
+                  '$link',
+              subtitle: link.host,
+              onChanged: (wanted) => _update(
+                () => _draft.skipped = wanted
+                    ? (_draft.skipped.toSet()..remove(link))
+                    : {..._draft.skipped, link},
+              ),
+            );
+          },
+          chosen: _draft.linkCount,
+          onAll: () {
+            _update(() => _draft.skipped = const {});
+          },
+          title: strings.linksOverline,
         ),
     ];
     const end = SliverToBoxAdapter(child: SizedBox(height: 16));
@@ -654,6 +837,14 @@ class _GroupHeader extends StatelessWidget {
           else
             strings.publicTorrent,
         ].join(' · '),
+      ),
+      LinksGroup(:final links, :final hosts) => (
+        strings.hostingLinkCount(links.length),
+        hosts.join(', '),
+      ),
+      ContainerGroup(:final file) => (
+        strings.fileTypeContainer,
+        '${file.name} · ${formats.bytes(file.bytes.length)}',
       ),
     };
     return Padding(
@@ -1004,6 +1195,34 @@ class _LabelsRowState extends ConsumerState<_LabelsRow> {
   }
 }
 
+// Fields inside a card take the card's frame instead of their own.
+const _bare = InputDecoration(
+  border: InputBorder.none,
+  enabledBorder: InputBorder.none,
+  focusedBorder: InputBorder.none,
+  filled: false,
+  floatingLabelBehavior: FloatingLabelBehavior.always,
+);
+
+class _FieldRow extends StatelessWidget {
+  const new({required this.icon, required this.child});
+
+  final IconData icon;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+    child: Row(
+      spacing: 12,
+      children: [
+        Icon(icon, color: PeercatColors.of(context).muted),
+        Expanded(child: child),
+      ],
+    ),
+  );
+}
+
 class _CheckRow extends StatelessWidget {
   const new({
     required this.checked,
@@ -1345,11 +1564,13 @@ class _NoServer extends ConsumerWidget {
     final profiles = ref.watch(profilesProvider);
     final program = switch (group) {
       MagnetGroup() || TorrentGroup() => strings.noServerTorrents,
+      ContainerGroup(type: .nzb) => strings.noServerNzb,
+      _ => strings.noServerLinks,
     };
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       children: [
-        if (group case TorrentGroup(:final file))
+        if (group case TorrentGroup(:final file) || ContainerGroup(:final file))
           GroupCard(
             children: [
               ListTile(

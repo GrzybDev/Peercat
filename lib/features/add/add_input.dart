@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 import 'package:peercat/clients/torrent_file/torrent_metainfo.dart';
 import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/domain/intake_item.dart';
 
 /// A file chosen for adding, with its contents.
 @immutable
@@ -15,6 +17,10 @@ final class const PickedFile({
 }) {
   /// Creates the file.
   this;
+
+  /// The container format, for a link container.
+  ContainerType? get container =>
+      ContainerType.values.asNameMap()[name.split('.').last.toLowerCase()];
 
   /// The torrent the file describes, or null when it is no torrent.
   TorrentMetainfo? get torrent {
@@ -71,14 +77,55 @@ final class TorrentGroup extends AddGroup {
   IntakeKind get kind => .torrent;
 }
 
+/// Links to files on file hosts, added as one package.
+final class LinksGroup extends AddGroup {
+  /// Creates the group.
+  ///
+  /// [links] the links.
+  const new(this.links);
+
+  /// The links.
+  final List<Uri> links;
+
+  /// The file hosts of the links.
+  List<String> get hosts => {for (final link in links) link.host}.toList();
+
+  @override
+  IntakeKind get kind => .container;
+}
+
+/// A link container such as `.dlc`, `.nzb` or Metalink.
+final class ContainerGroup extends AddGroup {
+  /// Creates the group.
+  ///
+  /// [file] the file.
+  /// [type] its format.
+  const new(this.file, this.type);
+
+  /// The file.
+  final PickedFile file;
+
+  /// Its format.
+  final ContainerType type;
+
+  @override
+  IntakeKind get kind => switch (type) {
+    .nzb => .nzb,
+    .metalink || .meta4 => .metalink,
+    _ => .container,
+  };
+}
+
 final _hash = RegExp(r'^([0-9a-fA-F]{40}|[A-Z2-7]{32})$');
 
-/// Picks what can be added out of pasted text: each magnet link, bare info
-/// hash and `.torrent` address on its own.
+/// Splits pasted text into what can be added: each magnet link, bare info
+/// hash and `.torrent` address on its own, and every other web link in one
+/// package.
 ///
 /// [text] the text, such as a list of links or a whole message.
 List<AddGroup> parseText(String text) {
   final groups = <AddGroup>[];
+  final links = <Uri>[];
   for (final word in text.split(RegExp(r'[\s<>"]+'))) {
     final value = word.trim();
     if (value.isEmpty) continue;
@@ -94,10 +141,12 @@ List<AddGroup> parseText(String text) {
       case 'http' || 'https' || 'ftp' when uri.host.isNotEmpty:
         if (uri.path.toLowerCase().endsWith('.torrent')) {
           groups.add(MagnetGroup(uri));
+        } else {
+          links.add(uri);
         }
     }
   }
-  return groups;
+  return [...groups, if (links.isNotEmpty) LinksGroup(links)];
 }
 
 /// Turns chosen files into groups, skipping those Peercat cannot add.
@@ -105,5 +154,11 @@ List<AddGroup> parseText(String text) {
 /// [files] the files.
 List<AddGroup> parseFiles(Iterable<PickedFile> files) => [
   for (final file in files)
-    if (file.torrent case final torrent?) TorrentGroup(file, torrent),
+    if (file.torrent case final torrent?)
+      TorrentGroup(file, torrent)
+    else if (file.container case final type?)
+      ContainerGroup(file, type)
+    // A plain list of links, one per line, as JDownloader exports it.
+    else if (file.name.toLowerCase().endsWith('.txt'))
+      ...parseText(utf8.decode(file.bytes, allowMalformed: true)),
 ];
