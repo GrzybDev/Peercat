@@ -416,8 +416,7 @@ class _Menu extends ConsumerWidget {
       },
       itemBuilder: (context) => [
         PopupMenuItem(value: .test, child: Text(strings.serverTest)),
-        if (profile.connection is TransmissionConnection)
-          PopupMenuItem(value: .edit, child: Text(strings.serverEdit)),
+        PopupMenuItem(value: .edit, child: Text(strings.serverEdit)),
         PopupMenuItem(value: .remove, child: Text(strings.serverRemove)),
       ],
     );

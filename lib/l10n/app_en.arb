@@ -224,6 +224,7 @@
   },
   "whichProgram": "Which program runs on the server?",
   "programTransmissionHint": "torrents · RPC",
+  "programJdHint": "file hosts · My.JDownloader",
   "next": "Next",
   "fieldName": "Name",
   "fieldAddresses": "Addresses, in the order they are tried",
@@ -356,6 +357,33 @@
   "failureRateLimited": "The server asks to slow down",
   "saveServer": "Save the server",
   "tryAgain": "Try again",
+  "signInMyJd": "Sign in to My.JDownloader",
+  "signInHint": "The devices appear after signing in",
+  "fieldEmail": "E-mail",
+  "signIn": "Sign in",
+  "myJdPrivacy": "Calls to JDownloader are encrypted with a key derived from the password. When this device and JDownloader share a network, data can go straight to it instead of through the My.JDownloader server. The password itself is never stored.",
+  "localApiTitle": "Without an account: local API",
+  "localApiHint": "Port 3128, no authentication; only in a trusted network or through a VPN",
+  "localApiWarning": "The local API has no password of its own. Use it only at 127.0.0.1 or behind a proxy that asks for one.",
+  "fieldAddress": "Address",
+  "proxyUser": "Proxy user",
+  "proxyPassword": "Proxy password",
+  "devicesTitle": "Devices",
+  "nameInApp": "Name in the app",
+  "connectionMode": "Connection",
+  "directWhenPossible": "Directly when possible",
+  "directHint": "LAN at home, through My.JD away",
+  "alwaysRelay": "Always through My.JD",
+  "relayHint": "slower, works everywhere",
+  "addDevices": "{count, plural, =1{Add 1 device} other{Add {count} devices}}",
+  "@addDevices": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noDevices": "No JDownloader is signed in to this account",
   "programTransmission": "Transmission",
   "programJdownloader": "JDownloader 2",
   "stateDownloading": "Downloading",

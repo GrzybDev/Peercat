@@ -160,6 +160,98 @@ class SlidingCount extends StatelessWidget {
   );
 }
 
+/// The capitalised overline above a group of settings or facts.
+class Overline extends StatelessWidget {
+  /// Creates the overline.
+  ///
+  /// [text] the group's name.
+  /// [note] a lighter note after it.
+  /// [trailing] a control at the end of the line.
+  const new(this.text, {this.note, this.trailing, super.key});
+
+  /// The group's name.
+  final String text;
+
+  /// A lighter note after it.
+  final String? note;
+
+  /// A control at the end of the line.
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = PeercatColors.of(context);
+    final theme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, Spacing.overlineGap, 4, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                text: text.toUpperCase(),
+                style: theme.labelMedium!.copyWith(color: colors.muted),
+                children: [
+                  if (note case final note?)
+                    TextSpan(
+                      text: '  ·  $note',
+                      style: theme.bodySmall!.copyWith(
+                        color: colors.muted,
+                        fontSize: 12,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// A rounded group of rows divided by lines, as in settings and lists on
+/// the dashboard.
+class GroupCard extends StatelessWidget {
+  /// Creates the group.
+  ///
+  /// [children] the rows.
+  /// [padding] the space around each row.
+  const new({required this.children, this.padding, super.key});
+
+  /// The rows.
+  final List<Widget> children;
+
+  /// The space around each row.
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = PeercatColors.of(context);
+    // A material, so list tiles inside draw their ink on the card.
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.group),
+        side: BorderSide(color: colors.line),
+      ),
+      clipBehavior: .antiAlias,
+      child: Column(
+        children: [
+          for (final (index, child) in children.indexed) ...[
+            if (index > 0) Divider(height: 1, thickness: 1, color: colors.line),
+            if (padding case final padding?)
+              Padding(padding: padding, child: child)
+            else
+              child,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// The tone of a [StatusPill].
 enum PillTone {
   /// Plain, as "connected": the green icon carries the meaning.
