@@ -5,15 +5,22 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
+import 'package:peercat/app/theme/typography.dart';
+import 'package:peercat/app/widgets/motion.dart';
+import 'package:peercat/app/widgets/sections.dart';
+import 'package:peercat/app/widgets/state_glyph.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
+import 'package:peercat/features/attention/attention.dart';
+import 'package:peercat/features/attention/attention_tile.dart';
 import 'package:peercat/features/dashboard/speed_figure.dart';
 import 'package:peercat/features/details/details_actions.dart';
 import 'package:peercat/features/details/details_widgets.dart';
 import 'package:peercat/features/details/torrent_tabs.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/item_actions.dart';
+import 'package:peercat/features/transfers/item_row.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 List<HosterLink> _linksOf(DownloadItem item) => switch (item.extras) {
@@ -209,3 +216,398 @@ class _LinkBar extends StatelessWidget {
     );
   }
 }
+
+/// The links of a package, each with its own state and actions.
+class PackageLinks extends ConsumerStatefulWidget {
+  /// Creates the tab.
+  ///
+  /// [item] the package.
+  /// [details] its details, once fetched.
+  const new({required this.item, required this.details, super.key});
+
+  /// The package.
+  final DownloadItem item;
+
+  /// Its details, once fetched.
+  final ItemDetails? details;
+
+  @override
+  ConsumerState<PackageLinks> createState() => _PackageLinksState();
+}
+
+enum _LinkFilter { all, finished, waiting }
+
+class _PackageLinksState extends ConsumerState<PackageLinks> {
+  _LinkFilter _filter = .all;
+  ItemId? _open;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final details = widget.details;
+    final links = switch (details) {
+      PackageDetails(:final item) => _linksOf(item),
+      _ => _linksOf(widget.item),
+    };
+    final waiting = links.where((l) => l.waitUntil != null).toList();
+    bool waits(HosterLink link) =>
+        link.state != .finished && link.state != .downloading;
+    final shown = links.where(
+      (link) => switch (_filter) {
+        .all => true,
+        .finished => link.state == .finished,
+        .waiting => waits(link),
+      },
+    );
+    return ListView(
+      padding: detailsTabPadding,
+      children: [
+        if (waiting.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: colors.attnSoft,
+              borderRadius: BorderRadius.circular(Radii.tile),
+            ),
+            child: Row(
+              spacing: 12,
+              children: [
+                CountdownChip(until: waiting.first.waitUntil!),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: .start,
+                    children: [
+                      Text(
+                        strings.stateWaitingForHost,
+                        style: text.titleSmall!.copyWith(
+                          color: colors.attnText,
+                        ),
+                      ),
+                      Text(
+                        strings.hostWaitHint(waiting.first.host ?? ''),
+                        style: text.bodySmall!.copyWith(color: colors.attnText),
+                      ),
+                    ],
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: () => unawaited(
+                    ItemActions(ref, context).run([
+                      widget.item.id,
+                    ], (_) => ForceLinks([for (final l in waiting) l.id])),
+                  ),
+                  child: Text(strings.force),
+                ),
+              ],
+            ),
+          ),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final (filter, label, count) in [
+              (_LinkFilter.all, strings.allItems, links.length),
+              (
+                _LinkFilter.finished,
+                strings.filterFinished,
+                links.where((l) => l.state == .finished).length,
+              ),
+              (
+                _LinkFilter.waiting,
+                strings.filterWaiting,
+                links.where(waits).length,
+              ),
+            ])
+              ChoiceChip(
+                selected: _filter == filter,
+                showCheckmark: true,
+                label: Text('$label  $count'),
+                onSelected: (_) => setState(() => _filter = filter),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        GroupCard(
+          children: [
+            for (final link in shown)
+              _LinkRow(
+                packageId: widget.item.id,
+                link: link,
+                open: _open == link.id,
+                onTap: () =>
+                    setState(() => _open = _open == link.id ? null : link.id),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _LinkRow extends ConsumerWidget {
+  const new({
+    required this.packageId,
+    required this.link,
+    required this.open,
+    required this.onTap,
+  });
+
+  final ItemId packageId;
+  final HosterLink link;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final formats = Formats.of(context);
+    final actions = ItemActions(ref, context);
+    final state = link.availability == .offline ? ItemState.error : link.state;
+    final label = switch (state) {
+      .finished => strings.stateFinished,
+      .downloading => formats.percent(
+        (link.doneBytes ?? 0) / (link.sizeBytes ?? 1).clamp(1, 1 << 62),
+      ),
+      .waitingForHost when link.waitUntil != null => strings.waitsFor(
+        formats.countdown(
+          link.waitUntil!.difference(ref.read(clockProvider)()),
+        ),
+      ),
+      .error when link.availability == .offline => strings.stateOffline,
+      .error => link.errorText ?? strings.stateError,
+      .stopped => strings.disabled,
+      _ => strings.stateQueued,
+    };
+    return Column(
+      children: [
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              spacing: 10,
+              children: [
+                StateGlyph(state, size: 26),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: .start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        link.name,
+                        maxLines: 1,
+                        overflow: .ellipsis,
+                        style: text.bodyMedium!.copyWith(
+                          fontWeight: .w600,
+                          decoration: link.enabled
+                              ? null
+                              : TextDecoration.lineThrough,
+                          color: link.enabled ? colors.ink : colors.muted,
+                        ),
+                      ),
+                      Text(
+                        [
+                          ?link.host,
+                          if (link.sizeBytes case final size?)
+                            formats.bytes(size),
+                          label,
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: .ellipsis,
+                        style: text.bodySmall!.copyWith(color: colors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                if (link.downloadRate > 0)
+                  Text(formats.speed(link.downloadRate), style: text.bodySmall),
+                Icon(
+                  open
+                      ? Symbols.expand_less_rounded
+                      : Symbols.expand_more_rounded,
+                ),
+              ],
+            ),
+          ),
+        ),
+        MotionSize(
+          duration: Motion.toggle,
+          child: !open
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(48, 0, 12, 12),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: .center,
+                    children: [
+                      FilterChip(
+                        selected: link.enabled,
+                        showCheckmark: true,
+                        label: Text(strings.enabled),
+                        onSelected: (enabled) => unawaited(
+                          actions.run(
+                            [packageId],
+                            (_) => SetLinksEnabled([link.id], enabled: enabled),
+                          ),
+                        ),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Symbols.restart_alt_rounded),
+                        label: Text(strings.reset),
+                        onPressed: () => unawaited(
+                          actions.run([
+                            packageId,
+                          ], (_) => ResetLinks([link.id])),
+                        ),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Symbols.fast_forward_rounded),
+                        label: Text(strings.force),
+                        onPressed: () => unawaited(
+                          actions.run([
+                            packageId,
+                          ], (_) => ForceLinks([link.id])),
+                        ),
+                      ),
+                      if (link.url case final url?)
+                        ActionChip(
+                          avatar: const Icon(Symbols.content_copy_rounded),
+                          label: Text(strings.copyAddress),
+                          onPressed: () => unawaited(
+                            actions.copy(url, strings.addressCopied),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The archives of a package with the state of each part, and a pending
+/// question about them.
+class PackageExtraction extends ConsumerWidget {
+  /// Creates the tab.
+  ///
+  /// [item] the package.
+  /// [details] its details, once fetched.
+  const new({required this.item, required this.details, super.key});
+
+  /// The package.
+  final DownloadItem item;
+
+  /// Its details, once fetched.
+  final ItemDetails? details;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final details = this.details;
+    if (details is! PackageDetails) return const DetailsLoading();
+    final dialogs = ref
+        .watch(attentionProvider)
+        .whereType<DialogEntry>()
+        .where((entry) => entry.server.id == item.id.serverId);
+    return ListView(
+      padding: detailsTabPadding,
+      children: [
+        if (item.state == .extracting && dialogs.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AttentionTile(entry: dialogs.first),
+          ),
+        if (details.archives.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              strings.noArchives,
+              textAlign: .center,
+              style: text.bodyMedium!.copyWith(color: colors.muted),
+            ),
+          ),
+        for (final archive in details.archives) ...[
+          GroupCard(
+            children: [
+              ListTile(
+                leading: const Icon(Symbols.inventory_2_rounded),
+                title: Text(
+                  archive.name,
+                  style: PeercatTypography.mono.copyWith(color: colors.ink),
+                ),
+                subtitle: Text(
+                  '${extractionName(strings, archive.state)} · '
+                  '${strings.partCount(archive.parts.length)}',
+                ),
+              ),
+              for (final MapEntry(key: name, value: part)
+                  in archive.parts.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: PeercatTypography.mono.copyWith(
+                            fontSize: 12,
+                            color: colors.ink2,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        switch (part) {
+                          .complete => Symbols.check_circle_rounded,
+                          .incomplete => Symbols.downloading_rounded,
+                          .missing => Symbols.remove_circle_rounded,
+                        },
+                        size: 16,
+                        fill: 1,
+                        color: switch (part) {
+                          .complete => colors.good,
+                          .incomplete => colors.ink2,
+                          .missing => colors.bad,
+                        },
+                      ),
+                      const SizedBox(width: 4),
+                      Text(switch (part) {
+                        .complete => strings.partComplete,
+                        .incomplete => strings.partIncomplete,
+                        .missing => strings.partMissing,
+                      }, style: text.bodySmall!.copyWith(fontWeight: .w600)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+}
+
+/// The name of where unpacking stands.
+///
+/// [strings] the texts of the user's language.
+/// [state] where unpacking stands.
+String extractionName(AppLocalizations strings, ExtractionState state) =>
+    switch (state) {
+      .pending => strings.extractionPending,
+      .queued => strings.stateQueued,
+      .running => strings.stateExtracting,
+      .succeeded => strings.extractionDone,
+      .wrongPassword => strings.extractionWrongPassword,
+      .failed => strings.stateError,
+    };

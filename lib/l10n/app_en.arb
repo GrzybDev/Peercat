@@ -961,6 +961,7 @@
   "addTracker": "Add",
   "addTrackerTitle": "Add a tracker",
   "trackerUrl": "Announce address",
+  "addressCopied": "Address copied",
   "magnetCopied": "Magnet link copied",
   "attentionEmpty": "Nothing needs attention",
   "captchaTitle": "Captcha code",
@@ -969,6 +970,7 @@
   "newImage": "New image",
   "skipHost": "Skip everything from this host",
   "copy": "Copy",
+  "copyAddress": "Copy the address",
   "createLabel": "Create the label “{name}”",
   "@createLabel": {
     "placeholders": {
@@ -989,7 +991,24 @@
   "dialogs": "Dialogs",
   "disable": "Disable",
   "disableUnavailable": "Disable unavailable",
+  "disabled": "disabled",
+  "enabled": "Enabled",
   "edit": "Edit",
+  "extractionDone": "Extracted",
+  "extractionPending": "Waits for all parts",
+  "extractionWrongPassword": "Wrong password",
+  "noArchives": "No archives in this package",
+  "partCount": "{count, plural, =1{1 part} other{{count} parts}}",
+  "@partCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "partComplete": "complete",
+  "partIncomplete": "incomplete",
+  "partMissing": "missing",
   "factAdded": "Added",
   "factAvailability": "Availability",
   "factComment": "Comment",
@@ -1075,6 +1094,15 @@
   "moveData": "Move the downloaded data",
   "moveDataHint": "Off: the server only looks for the files there",
   "move": "Move",
+  "force": "Force",
+  "hostWaitHint": "{host} limits downloads; tries again by itself.",
+  "@hostWaitHint": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "hosts": "File hosts",
   "linkCountLabel": "Links",
   "saveTo": "Saved to",
@@ -1162,6 +1190,8 @@
   "tabTrackers": "Trackers",
   "tabPeers": "Peers",
   "tabOptions": "Options",
+  "tabLinks": "Links",
+  "tabExtraction": "Extraction",
   "tier": "Tier {number}",
   "@tier": {
     "placeholders": {

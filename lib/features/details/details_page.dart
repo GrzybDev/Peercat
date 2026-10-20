@@ -44,6 +44,12 @@ enum DetailsTab {
 
   /// The options of a torrent.
   options,
+
+  /// The links of a package.
+  links,
+
+  /// The archives of a package.
+  extraction,
 }
 
 /// The details of an item: a page on a phone, a panel beside or under the
@@ -107,9 +113,9 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
             DetailsTab.peers,
             DetailsTab.options,
           ]
-        : const [DetailsTab.overview];
+        : const [DetailsTab.overview, DetailsTab.links, DetailsTab.extraction];
     final tab = tabs.contains(_tab) ? _tab : DetailsTab.overview;
-    final counts = _counts(details);
+    final counts = _counts(item, details);
     final body = PageTransitionSwitcher(
       duration: motion(context, Motion.sheetIn),
       reverse: !_forward,
@@ -133,6 +139,8 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
           .trackers => TorrentTrackers(item: item, details: details),
           .peers => TorrentPeers(item: item, details: details),
           .options => TorrentOptionsTab(item: item, details: details),
+          .links => PackageLinks(item: item, details: details),
+          .extraction => PackageExtraction(item: item, details: details),
         },
       ),
     );
@@ -187,15 +195,24 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
     );
   }
 
-  static Map<DetailsTab, int> _counts(ItemDetails? details) =>
-      switch (details) {
-        TorrentDetails(:final files, :final trackers, :final peers) => {
-          DetailsTab.files: files.length,
-          DetailsTab.trackers: trackers.length,
-          DetailsTab.peers: peers.length,
-        },
-        PackageDetails() || null => const {},
-      };
+  static Map<DetailsTab, int> _counts(
+    DownloadItem item,
+    ItemDetails? details,
+  ) => switch (details) {
+    TorrentDetails(:final files, :final trackers, :final peers) => {
+      DetailsTab.files: files.length,
+      DetailsTab.trackers: trackers.length,
+      DetailsTab.peers: peers.length,
+    },
+    PackageDetails(:final archives) => {
+      DetailsTab.links: switch (item.extras) {
+        PackageExtras(:final links) => links.length,
+        TorrentExtras() => 0,
+      },
+      DetailsTab.extraction: archives.length,
+    },
+    null => const {},
+  };
 }
 
 class _Header extends ConsumerWidget {
@@ -346,6 +363,8 @@ class _Tabs extends StatelessWidget {
       .trackers => strings.tabTrackers,
       .peers => strings.tabPeers,
       .options => strings.tabOptions,
+      .links => strings.tabLinks,
+      .extraction => strings.tabExtraction,
     };
     return DecoratedBox(
       decoration: BoxDecoration(
