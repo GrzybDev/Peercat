@@ -30,12 +30,20 @@ class FlutterWindow : public Win32Window {
   // Hands the launches received so far to Dart once it listens for them.
   void DeliverLaunches();
 
+  // Whether "Animation effects" is off in the Windows settings.
+  static bool MotionReduced();
+
   flutter::DartProject project_;
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
   // Tells when Dart listens for later launches, and hands them over.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       launch_channel_;
+
+  // Tells Dart whether Windows asks for reduced motion, and when that
+  // changes.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      motion_channel_;
 
   // The arguments of later launches that Dart has not received yet.
   std::vector<flutter::EncodableList> pending_launches_;

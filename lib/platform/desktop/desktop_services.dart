@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/desktop/autostart_service.dart';
+import 'package:peercat/platform/desktop/system_motion.dart';
 import 'package:peercat/platform/desktop/taskbar_service.dart';
 import 'package:peercat/platform/desktop/tray_service.dart';
 import 'package:peercat/platform/desktop/window_service.dart';
@@ -35,7 +36,7 @@ class DesktopServices {
     )..start(),
     taskbar: TaskbarService(),
     associations: WindowsAssociations(Platform.resolvedExecutable),
-  );
+  )..motion.start();
 
   /// The main window.
   final WindowService window;
@@ -48,6 +49,9 @@ class DesktopServices {
 
   /// The registration for magnet links, torrent files and link containers.
   final WindowsAssociations associations;
+
+  /// Whether Windows asks for reduced motion.
+  final SystemMotion motion = SystemMotion();
 
   /// Starting with the system, or null where the system offers none; set up
   /// on first use.

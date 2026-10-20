@@ -46,6 +46,22 @@ bool FlutterWindow::OnCreate() {
         DeliverLaunches();
         result->Success();
       });
+  // The engine reports no reduced motion on Windows, so the app asks here.
+  motion_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "dev.grzyb.peercat/motion",
+          &flutter::StandardMethodCodec::GetInstance());
+  motion_channel_->SetMethodCallHandler(
+      [](const flutter::MethodCall<flutter::EncodableValue>& call,
+         std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+             result) {
+        if (call.method_name() != "reduced") {
+          result->NotImplemented();
+          return;
+        }
+        result->Success(flutter::EncodableValue(MotionReduced()));
+      });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -67,6 +83,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   launch_channel_ = nullptr;
+  motion_channel_ = nullptr;
   flutter_controller_ = nullptr;
 
   Win32Window::OnDestroy();
@@ -89,6 +106,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
+    case WM_SETTINGCHANGE:
+      if (wparam == SPI_SETCLIENTAREAANIMATION && motion_channel_) {
+        motion_channel_->InvokeMethod(
+            "changed",
+            std::make_unique<flutter::EncodableValue>(MotionReduced()));
+      }
+      break;
     case WM_COPYDATA: {
       const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
       if (data == nullptr || data->dwData != kLaunchMessageTag) {
@@ -107,6 +131,12 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+}
+
+bool FlutterWindow::MotionReduced() {
+  BOOL animate = TRUE;
+  SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, &animate, 0);
+  return !animate;
 }
 
 void FlutterWindow::DeliverLaunches() {

@@ -82,12 +82,22 @@ class PeercatApp extends ConsumerWidget {
   static Widget _framed(Widget child, DesktopServices? desktop) =>
       desktop == null
       ? child
-      : Column(
-          children: [
-            WindowTitleBar(window: desktop.window),
-            Expanded(
-              child: DesktopBridge(desktop: desktop, child: child),
+      : ValueListenableBuilder(
+          valueListenable: desktop.motion.reduced,
+          builder: (context, reduced, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              disableAnimations:
+                  reduced || MediaQuery.disableAnimationsOf(context),
             ),
-          ],
+            child: child!,
+          ),
+          child: Column(
+            children: [
+              WindowTitleBar(window: desktop.window),
+              Expanded(
+                child: DesktopBridge(desktop: desktop, child: child),
+              ),
+            ],
+          ),
         );
 }
