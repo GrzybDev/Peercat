@@ -155,6 +155,7 @@
   "firstRunTitle": "Add the first server",
   "firstRunBody": "Peercat watches downloads and controls the programs that download on other computers: Transmission and JDownloader 2.",
   "addServer": "Add server",
+  "tryDemo": "Try it on sample data",
   "serverCount": "{count, plural, =1{1 server} other{{count} servers}}",
   "@serverCount": {
     "placeholders": {
@@ -227,6 +228,9 @@
   "whichProgram": "Which program runs on the server?",
   "programTransmissionHint": "torrents · RPC",
   "programJdHint": "file hosts · My.JDownloader",
+  "otherWays": "Other ways",
+  "sampleData": "Sample data",
+  "sampleDataHint": "Try Peercat without a server",
   "next": "Next",
   "fieldName": "Name",
   "fieldAddresses": "Addresses, in the order they are tried",
@@ -386,6 +390,9 @@
     }
   },
   "noDevices": "No JDownloader is signed in to this account",
+  "demoNas": "NAS",
+  "demoSeedbox": "Seedbox",
+  "demoComputer": "Computer",
   "programTransmission": "Transmission",
   "programJdownloader": "JDownloader 2",
   "stateDownloading": "Downloading",

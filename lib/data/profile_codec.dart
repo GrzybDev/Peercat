@@ -50,6 +50,7 @@ Map<String, Object?> profileToJson(ServerProfile profile) => {
         'username': ?username,
         'pinnedCertificate': ?pinned,
       },
+    DemoConnection(:final server) => {'kind': 'demo', 'server': server.name},
   },
 };
 
@@ -89,6 +90,11 @@ ServerProfile? profileFromJson(Map<String, Object?> json) {
         ),
         null => null,
       },
+    {'kind': 'demo', 'server': final String server} => switch (DemoServer.values
+        .asNameMap()[server]) {
+      final DemoServer server => DemoConnection(server: server),
+      null => null,
+    },
     _ => null,
   };
   if (connection == null) return null;

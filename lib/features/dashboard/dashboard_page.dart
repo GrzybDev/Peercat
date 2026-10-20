@@ -5,6 +5,7 @@ import 'package:peercat/app/widgets/cat_logo.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/features/dashboard/first_run.dart';
 import 'package:peercat/features/dashboard/server_card.dart';
+import 'package:peercat/features/servers/server_wizard.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 /// The start screen: what happens now on every server.
@@ -28,7 +29,7 @@ class DashboardPage extends ConsumerWidget {
         ),
       ),
       body: profiles.isEmpty
-          ? const FirstRun()
+          ? FirstRun(onTryDemo: () => addDemoServers(ref, strings))
           : ListView.separated(
               padding: const EdgeInsets.all(Spacing.phoneMargin),
               itemCount: profiles.length,

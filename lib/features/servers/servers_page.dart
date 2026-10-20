@@ -169,7 +169,7 @@ class _ServerCard extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 10),
-            for (final (index, route) in _routes(profile).indexed)
+            for (final (index, route) in _routes(profile, info?.route).indexed)
               _RouteRow(
                 number: index + 1,
                 route: route,
@@ -207,7 +207,7 @@ class _ServerCard extends ConsumerWidget {
     _ => null,
   };
 
-  static List<_Route> _routes(ServerProfile profile) =>
+  static List<_Route> _routes(ServerProfile profile, String? current) =>
       switch (profile.connection) {
         TransmissionConnection(:final addresses) => [
           for (final address in addresses)
@@ -233,6 +233,16 @@ class _ServerCard extends ConsumerWidget {
             key: myJDownloaderServer.host,
             relay: true,
           ),
+        ],
+        // Sample servers show the invented address they pretend to use.
+        DemoConnection() => [
+          if (Uri.tryParse(current ?? '') case final Uri uri?
+              when uri.host.isNotEmpty)
+            _Route(
+              label: '${uri.host}:${uri.port}',
+              kind: routeOf(uri),
+              key: '$uri',
+            ),
         ],
       };
 }
@@ -416,7 +426,8 @@ class _Menu extends ConsumerWidget {
       },
       itemBuilder: (context) => [
         PopupMenuItem(value: .test, child: Text(strings.serverTest)),
-        PopupMenuItem(value: .edit, child: Text(strings.serverEdit)),
+        if (profile.connection is! DemoConnection)
+          PopupMenuItem(value: .edit, child: Text(strings.serverEdit)),
         PopupMenuItem(value: .remove, child: Text(strings.serverRemove)),
       ],
     );

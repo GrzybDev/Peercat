@@ -25,6 +25,28 @@ import 'package:peercat/features/servers/connection_test.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
+/// Adds the sample servers, for trying Peercat without a server.
+///
+/// [ref] reads the profiles.
+/// [strings] the texts of the user's language, for the servers' names.
+void addDemoServers(WidgetRef ref, AppLocalizations strings) {
+  final profiles = ref.read(profilesProvider.notifier);
+  for (final (server, name, color) in [
+    (DemoServer.nas, strings.demoNas, ServerColor.teal),
+    (DemoServer.seedbox, strings.demoSeedbox, ServerColor.violet),
+    (DemoServer.computer, strings.demoComputer, ServerColor.raspberry),
+  ]) {
+    profiles.save(
+      ServerProfile(
+        id: 'demo-${server.name}',
+        name: name,
+        connection: DemoConnection(server: server),
+        color: color,
+      ),
+    );
+  }
+}
+
 /// The steps of adding a server.
 enum _Step { program, transmission, local, signIn, devices, test }
 
@@ -108,6 +130,8 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
         _step = .signIn;
         _email.text = email;
         _preferDirect = preferDirect;
+      case DemoConnection():
+        _step = .program;
     }
   }
 
@@ -292,6 +316,21 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
               icon: Symbols.cloud_download_rounded,
               title: strings.programJdownloader,
               subtitle: strings.programJdHint,
+            ),
+          ],
+        ),
+        Overline(strings.otherWays),
+        GroupCard(
+          children: [
+            ListTile(
+              leading: const Icon(Symbols.science_rounded),
+              title: Text(strings.sampleData),
+              subtitle: Text(strings.sampleDataHint),
+              trailing: const Icon(Symbols.chevron_right_rounded),
+              onTap: () {
+                addDemoServers(ref, strings);
+                context.go('/');
+              },
             ),
           ],
         ),
@@ -899,7 +938,7 @@ class _ColorPicker extends StatelessWidget {
     final profile = ServerProfile(
       id: '',
       name: name,
-      connection: const TransmissionConnection(addresses: []),
+      connection: const DemoConnection(server: .nas),
     );
     return Wrap(
       spacing: 10,

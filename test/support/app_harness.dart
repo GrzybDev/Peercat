@@ -31,6 +31,27 @@ final class MemorySecrets implements SecretBackend {
   Future<void> delete(String key) async => values.remove(key);
 }
 
+/// The sample servers, as "Try it on sample data" adds them.
+const demoProfiles = [
+  ServerProfile(
+    id: 'demo-nas',
+    name: 'NAS',
+    connection: DemoConnection(server: .nas),
+  ),
+  ServerProfile(
+    id: 'demo-seedbox',
+    name: 'Seedbox',
+    connection: DemoConnection(server: .seedbox),
+    color: .violet,
+  ),
+  ServerProfile(
+    id: 'demo-computer',
+    name: 'Computer',
+    connection: DemoConnection(server: .computer),
+    color: .raspberry,
+  ),
+];
+
 /// Starts Peercat as a launch would, on preferences that hold [profiles]
 /// and [settings], and returns its container.
 ///

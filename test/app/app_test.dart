@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/features/dashboard/server_card.dart';
 
 import '../support/app_harness.dart';
 
@@ -29,11 +30,18 @@ void main() {
     expect(colors().bg, PeercatColors.pureBlack.bg);
   });
 
-  testWidgets('a first run offers to add a server', (tester) async {
+  testWidgets('a first run offers to add a server and opens sample servers '
+      'that connect at once', (tester) async {
     await pumpPeercat(tester);
     await tester.pumpAndSettle();
 
     expect(find.text('Add the first server'), findsOneWidget);
     expect(find.text('Add server'), findsOneWidget);
+
+    await tester.tap(find.text('Try it on sample data'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ServerCard), findsNWidgets(3));
+    expect(find.text('Connected'), findsNWidgets(3));
   });
 }

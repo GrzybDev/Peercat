@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:peercat/clients/demo/demo_client.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_client.dart';
 import 'package:peercat/clients/transmission/transmission_client.dart';
@@ -74,6 +75,8 @@ final class StoredSecretsClientFactory implements ClientFactory {
           connection: connection,
           password: password ?? await _secrets.password(id),
         );
+      case DemoConnection(:final server):
+        return DemoClient(serverId: id, server: server);
     }
   }
 }

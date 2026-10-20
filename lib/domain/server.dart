@@ -229,6 +229,38 @@ final class const JDownloaderLocalConnection({
   int get hashCode => Object.hash(address, username, pinnedCertificate);
 }
 
+/// The invented servers of the sample data.
+enum DemoServer {
+  /// A Transmission on a home NAS.
+  nas,
+
+  /// A Transmission on a rented seedbox.
+  seedbox,
+
+  /// A JDownloader on a computer.
+  computer,
+}
+
+/// Sample data that runs inside Peercat, for trying it without a server.
+@immutable
+final class const DemoConnection({
+  /// The invented server.
+  required final DemoServer server,
+}) implements ServerConnection {
+  /// Creates the settings.
+  this;
+
+  @override
+  ClientKind get kind => server == .computer ? .jdownloader : .transmission;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DemoConnection && other.server == server;
+
+  @override
+  int get hashCode => server.hashCode;
+}
+
 /// What a connected server is and can do.
 final class const ServerInfo({
   /// The kind of program.

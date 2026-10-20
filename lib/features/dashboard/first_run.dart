@@ -12,7 +12,12 @@ import 'package:peercat/l10n/app_localizations.dart';
 /// the ways to add a server.
 class FirstRun extends StatelessWidget {
   /// Creates the screen.
-  const new({super.key});
+  ///
+  /// [onTryDemo] adds the sample servers.
+  const new({required this.onTryDemo, super.key});
+
+  /// Adds the sample servers.
+  final VoidCallback onTryDemo;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +57,8 @@ class FirstRun extends StatelessWidget {
                   label: Text(strings.addServer),
                 ),
               ),
+              const SizedBox(height: 12),
+              TextButton(onPressed: onTryDemo, child: Text(strings.tryDemo)),
             ],
           ),
         ),
