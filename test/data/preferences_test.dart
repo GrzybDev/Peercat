@@ -142,6 +142,7 @@ void main() {
             groupSeries: false,
             startHidden: false,
             showShortcut: '',
+            backgroundChecks: .hour,
           ),
         );
     await pumpEventQueue();
@@ -152,6 +153,7 @@ void main() {
     json['density'] = 'microscopic';
     json['quietFrom'] = 9999;
     json['hiddenSections'] = ['attention', 'quickAdd'];
+    json['backgroundChecks'] = 'everySecond';
 
     final next = await _launch({
       ...stored,
@@ -193,6 +195,11 @@ void main() {
     expect(settings.startHidden, isFalse);
     expect(settings.showShortcut, isEmpty, reason: 'turned off');
     expect(const AppSettings().showShortcut, 'Ctrl+Alt+P');
+    expect(
+      settings.backgroundChecks,
+      BackgroundPeriod.quarterHour,
+      reason: 'an unknown period falls back to the default',
+    );
   });
 
   test('unreadable settings start from the defaults', () async {

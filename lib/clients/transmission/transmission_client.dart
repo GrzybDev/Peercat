@@ -72,6 +72,14 @@ final class TransmissionClient implements DownloadClient {
     'edit_date',
   ];
 
+  // A first list in the tray or in a check in the background names the
+  // torrents and leaves what only screens show for a list on screen.
+  static const List<String> _hiddenLoadFields = [
+    'hash_string',
+    'name',
+    ..._hiddenFields,
+  ];
+
   // Details read with the overview: everything but the files and the peers,
   // which can run to thousands. The trackers stay, as the overview shows
   // the swarm they count and the next announce.
@@ -192,7 +200,9 @@ final class TransmissionClient implements DownloadClient {
         {
           if (!load && !sweep) 'ids': 'recently_active',
           'fields': load
-              ? {...staticFields, ...dynamicFields}.toList()
+              ? hidden
+                    ? _hiddenLoadFields
+                    : {...staticFields, ...dynamicFields}.toList()
               : hidden
               ? _hiddenFields
               : dynamicFields,
@@ -212,7 +222,7 @@ final class TransmissionClient implements DownloadClient {
     final rows = rowsOf(results[0]['torrents']);
     if (load) {
       _replaceAll(rows);
-      _lastStaticAt = now;
+      _lastStaticAt = hidden ? null : now;
     } else {
       await _reload(
         _merge(rows, complete: sweep, removed: results[0]['removed']),

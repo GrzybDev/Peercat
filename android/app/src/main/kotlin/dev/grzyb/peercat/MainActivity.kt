@@ -17,8 +17,8 @@ import java.util.concurrent.Executors
 
 /**
  * Peercat's screen. It hands Dart the magnet links, files and text that other
- * apps open or share with Peercat, and offers Peercat to them only for the
- * kinds switched on.
+ * apps open or share with Peercat, offers Peercat to them only for the kinds
+ * switched on, and shares its engine with background checks.
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
@@ -31,8 +31,10 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        attached = flutterEngine
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
         val context = applicationContext
-        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).apply {
+        channel = MethodChannel(messenger, CHANNEL).apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
                     "ready" -> {
@@ -48,6 +50,19 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        MethodChannel(messenger, BackgroundChecks.CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method == "plan") {
+                BackgroundChecks.plan(context, (call.arguments as? Number)?.toLong() ?: 0)
+                result.success(null)
+            } else {
+                result.notImplemented()
+            }
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        if (attached === flutterEngine) attached = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -211,7 +226,11 @@ class MainActivity : FlutterActivity() {
             getParcelableArrayListExtra(Intent.EXTRA_STREAM)
         }.orEmpty()
 
-    private companion object {
+    companion object {
+        /** The engine of the screen, while one shows. */
+        @Volatile
+        var attached: FlutterEngine? = null
+
         private const val CHANNEL = "dev.grzyb.peercat/system"
         private const val STALE_MS = 24 * 60 * 60 * 1000L
         private const val BUFFER = 64 * 1024

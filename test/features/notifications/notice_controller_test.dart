@@ -266,4 +266,23 @@ void main() {
       );
     });
   });
+
+  test('stores what it saw only when that changed', () {
+    fakeAsync((async) {
+      seen = _Seen({
+        'nas': const SeenItems(other: {'a', 'b'}),
+      });
+      client.results.add(_snapshot(downloading));
+      start(async);
+      async.elapse(const Duration(seconds: 32));
+
+      expect(seen.writes, 0);
+
+      poll(async, finished);
+      async.elapse(const Duration(seconds: 30));
+
+      expect(seen.writes, 1);
+      expect(seen.stored['nas'], const SeenItems(done: {'a', 'b'}));
+    });
+  });
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:peercat/app/providers.dart';
@@ -24,12 +25,20 @@ class NoticeController {
   /// [_notifications] the system notifications.
   /// [inFront] whether the user has Peercat in front and sees what happens;
   /// the app's lifecycle by default.
-  new(this._container, this._notifications, {bool Function()? inFront})
-    : _inFront = inFront ?? _resumed;
+  /// [_summarize] whether what changed while Peercat did not watch comes in
+  /// one summary, as for a user who returns, rather than notice by notice,
+  /// as for a check in the background.
+  new(
+    this._container,
+    this._notifications, {
+    bool Function()? inFront,
+    this._summarize = true,
+  }) : _inFront = inFront ?? _resumed;
 
   final ProviderContainer _container;
   final NotificationService _notifications;
   final bool Function() _inFront;
+  final bool _summarize;
 
   // Several servers' polls finishing close together make one batch.
   static const _batch = Duration(milliseconds: 1500);
@@ -67,11 +76,20 @@ class NoticeController {
     });
   }
 
+  /// Tells at once what waits for its batch and stores what Peercat has
+  /// seen, as a check in the background ends; completes once the
+  /// notifications are shown.
+  Future<void> flush() async {
+    _flush?.cancel();
+    await Future.wait([_tell(), save()]);
+  }
+
   /// Stores what Peercat has seen of each server now.
   Future<void> save() async {
     _save?.cancel();
     _save = null;
     if (_latest.isEmpty) return;
+    final before = {..._seen};
     for (final MapEntry(:key, :value) in _latest.entries) {
       _seen[key] = seenOf(value);
     }
@@ -80,6 +98,7 @@ class NoticeController {
       for (final profile in _container.read(profilesProvider)) profile.id,
     };
     _seen.removeWhere((id, _) => !profiles.contains(id));
+    if (const MapEquality<String, SeenItems>().equals(before, _seen)) return;
     await _container.read(seenItemsProvider).write(_seen);
   }
 
@@ -99,7 +118,9 @@ class NoticeController {
       // The first data since Peercat started tells what changed meanwhile.
       if (!old.hasData && state.hasData) {
         if (_seen[server.id] case final seen?) {
-          _summary.addAll(noticesSince(server, seen, state));
+          (_summarize ? _summary : _pending).addAll(
+            noticesSince(server, seen, state),
+          );
         }
       }
       _pending.addAll(noticesBetween(server, old, state));
@@ -109,7 +130,7 @@ class NoticeController {
       }
     }
     if (_pending.isNotEmpty || _summary.isNotEmpty) {
-      _flush ??= Timer(_batch, _tell);
+      _flush ??= Timer(_batch, () => unawaited(_tell()));
     }
   }
 
@@ -123,7 +144,7 @@ class NoticeController {
     }
   }
 
-  void _tell() {
+  Future<void> _tell() async {
     _flush = null;
     final settings = _container.read(settingsProvider);
     final strings = _container.read(stringsProvider);
@@ -144,7 +165,7 @@ class NoticeController {
     // What the user sees on the screen needs no notification.
     if (_inFront()) return;
 
-    if (summary.isNotEmpty) _showSummary(strings, summary);
+    final shown = [if (summary.isNotEmpty) _showSummary(strings, summary)];
     final byKind = <NoticeKind, List<Notice>>{};
     for (final notice in notices) {
       (byKind[notice.kind] ??= []).add(notice);
@@ -158,16 +179,15 @@ class NoticeController {
             .captcha || .dialog || .connection => false,
           };
       if (series) {
-        _showSeries(strings, kind, group);
+        shown.add(_showSeries(strings, kind, group));
       } else {
-        for (final notice in group) {
-          _show(strings, notice);
-        }
+        shown.addAll([for (final notice in group) _show(strings, notice)]);
       }
     }
+    await Future.wait(shown);
   }
 
-  void _show(AppLocalizations strings, Notice notice) {
+  Future<void> _show(AppLocalizations strings, Notice notice) {
     final server = notice.server.name;
     final item = notice.item?.name;
     final (title, body) = switch (notice) {
@@ -190,24 +210,22 @@ class NoticeController {
       ),
       Notice() => (strings.appTitle, server),
     };
-    unawaited(
-      _notifications.show(
-        id: _id(_key(notice)),
-        title: title,
-        body: body,
-        channel: _channelOf(notice.kind),
-        route: switch (notice) {
-          Notice(entry: CaptchaEntry(:final captcha)) =>
-            '/captcha/${captcha.id.serverId}/${captcha.id.nativeId}',
-          Notice(kind: .connection) => '/server/${notice.server.id}',
-          Notice(kind: .finished || .added) => '/transfers',
-          Notice() => '/attention',
-        },
-      ),
+    return _notifications.show(
+      id: _id(_key(notice)),
+      title: title,
+      body: body,
+      channel: _channelOf(notice.kind),
+      route: switch (notice) {
+        Notice(entry: CaptchaEntry(:final captcha)) =>
+          '/captcha/${captcha.id.serverId}/${captcha.id.nativeId}',
+        Notice(kind: .connection) => '/server/${notice.server.id}',
+        Notice(kind: .finished || .added) => '/transfers',
+        Notice() => '/attention',
+      },
     );
   }
 
-  void _showSeries(
+  Future<void> _showSeries(
     AppLocalizations strings,
     NoticeKind kind,
     List<Notice> series,
@@ -221,20 +239,16 @@ class NoticeController {
       .dialog ||
       .connection => strings.noticeErrorMany(series.length),
     };
-    unawaited(
-      _notifications.show(
-        id: _id(series.map(_key).join()),
-        title: title,
-        body: [for (final notice in series) ?notice.item?.name].join(', '),
-        channel: _channelOf(kind),
-        route: kind == .finished || kind == .added
-            ? '/transfers'
-            : '/attention',
-      ),
+    return _notifications.show(
+      id: _id(series.map(_key).join()),
+      title: title,
+      body: [for (final notice in series) ?notice.item?.name].join(', '),
+      channel: _channelOf(kind),
+      route: kind == .finished || kind == .added ? '/transfers' : '/attention',
     );
   }
 
-  void _showSummary(AppLocalizations strings, List<Notice> summary) {
+  Future<void> _showSummary(AppLocalizations strings, List<Notice> summary) {
     final byServer = <ServerProfile, List<Notice>>{};
     for (final notice in summary) {
       (byServer[notice.server] ??= []).add(notice);
@@ -257,14 +271,12 @@ class NoticeController {
       for (final MapEntry(key: server, value: notices) in byServer.entries)
         line(server, notices),
     ];
-    unawaited(
-      _notifications.show(
-        id: _id('summary'),
-        title: strings.noticeSummary,
-        body: lines.join('\n'),
-        channel: .summary,
-        route: '/',
-      ),
+    return _notifications.show(
+      id: _id('summary'),
+      title: strings.noticeSummary,
+      body: lines.join('\n'),
+      channel: .summary,
+      route: '/',
     );
   }
 

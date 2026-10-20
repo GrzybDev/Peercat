@@ -34,7 +34,8 @@ enum NotificationChannel {
 /// Shows system notifications.
 class NotificationService {
   final _plugin = FlutterLocalNotificationsPlugin();
-  final _started = Completer<void>();
+  final _connect = Completer<Future<void> Function()>();
+  Future<void>? _started;
 
   // The single channel of pre-release builds, which Android keeps until the
   // app deletes it.
@@ -45,7 +46,8 @@ class NotificationService {
 
   /// Completes once [start] has connected to the system's notification
   /// service; [show] and [requestPermission] wait for it themselves.
-  Future<void> get started => _started.future;
+  Future<void> get started =>
+      _started ??= _connect.future.then((connect) => connect());
 
   /// Connects to the system's notification service.
   ///
@@ -53,10 +55,13 @@ class NotificationService {
   /// shows one.
   /// [channelNames] the name of each channel, as Android lists them.
   /// [onOpen] called with the route a clicked notification leads to.
+  /// [lazily] whether to connect only once something needs the service, as
+  /// a check in the background that mostly has nothing to tell does.
   Future<void> start({
     required String openLabel,
     required Map<NotificationChannel, String> channelNames,
     required void Function(String? route) onOpen,
+    bool lazily = false,
   }) {
     _channelNames = channelNames;
     Future<void> connect() async {
@@ -100,12 +105,12 @@ class NotificationService {
 
     // A desktop without a notification service refuses; Peercat runs on,
     // and each notification is refused in turn.
-    _started.complete(
-      connect().catchError(
+    _connect.complete(
+      () => connect().catchError(
         (Object error) => debugPrint('Notifications unavailable: $error'),
       ),
     );
-    return started;
+    return lazily ? Future.value() : started;
   }
 
   /// The route of the notification whose click started Peercat, if one did.

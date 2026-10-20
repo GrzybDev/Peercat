@@ -118,4 +118,37 @@ void main() {
     },
     variant: android,
   );
+
+  testWidgets('started lazily, connects only for the first notification', (
+    tester,
+  ) async {
+    final notifications = NotificationService();
+
+    await notifications.start(
+      openLabel: 'Open Peercat',
+      channelNames: const {},
+      onOpen: (_) {},
+      lazily: true,
+    );
+    await tester.pump();
+
+    expect(calls, isEmpty);
+
+    await notifications.show(
+      id: 1,
+      title: 'Download finished',
+      body: 'alpha.iso',
+      channel: .finished,
+    );
+    await notifications.show(
+      id: 2,
+      title: 'Download finished',
+      body: 'bravo.iso',
+      channel: .finished,
+    );
+
+    expect(calls.where((call) => call == 'initialize'), hasLength(1));
+    expect(calls.first, 'initialize');
+    expect(calls.where((call) => call == 'show'), hasLength(2));
+  }, variant: android);
 }

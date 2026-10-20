@@ -221,6 +221,21 @@ class SessionNotifier extends Notifier<SessionState> {
     unawaited(_connect(_generation, profile));
   }
 
+  /// Fetches the server's state once now, connecting first when needed, as
+  /// a check in the background does; completes when it is fetched.
+  Future<void> refresh() async {
+    final profile = _profile;
+    if (profile == null) return;
+    switch (state.phase) {
+      case .connected:
+        await _poll(_generation);
+      case .connecting || .retrying:
+        _timer?.cancel();
+        await _connect(_generation, profile);
+      case .needsPassword || .unauthorized || .needsSignIn || .untrusted:
+    }
+  }
+
   /// Connects with a password typed for this session.
   ///
   /// [password] the password.
@@ -546,6 +561,17 @@ final totalsProvider = Provider<Totals>((ref) {
     active: active,
   );
 });
+
+/// Whether something happens to an item now or will by itself: it is
+/// active, queued, or waits for a file host or a person.
+///
+/// [item] the item.
+bool isUnderway(DownloadItem item) =>
+    isActive(item) ||
+    switch (item.state) {
+      .queued || .waitingForHost || .waitingForUser => true,
+      _ => false,
+    };
 
 /// Whether an item in a state runs, so that pausing it does something: it
 /// is neither stopped nor finished.

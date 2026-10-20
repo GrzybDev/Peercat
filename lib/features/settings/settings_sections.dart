@@ -100,6 +100,32 @@ class RefreshSettings extends ConsumerWidget {
             ],
           ),
         ],
+        if (defaultTargetPlatform == .android) ...[
+          Overline(strings.refreshBackground),
+          ChoiceTiles<BackgroundPeriod>(
+            selected: settings.backgroundChecks,
+            onSelected: (period) =>
+                notifier.update((s) => s.copyWith(backgroundChecks: period)),
+            choices: [
+              Choice(
+                value: .off,
+                icon: Symbols.notifications_off_rounded,
+                title: strings.checksOff,
+              ),
+              Choice(
+                value: .quarterHour,
+                icon: Symbols.schedule_rounded,
+                title: strings.checksQuarterHour,
+                subtitle: strings.checksQuarterHourHint,
+              ),
+              Choice(
+                value: .hour,
+                icon: Symbols.nights_stay_rounded,
+                title: strings.checksHourly,
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
         _Note(strings.refreshNote),
       ],

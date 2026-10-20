@@ -1137,6 +1137,35 @@ void main() {
       });
     }
 
+    for (final daemon in _daemons) {
+      test('on ${daemon.version} a first list in the tray names the torrents '
+          'and leaves the rest to the first list on screen', () async {
+        final replay = _Replay(daemon, 'hidden-start');
+        final client = replay.client;
+        await client.connect();
+
+        final hidden = _byHash(await client.poll(scope: .hidden));
+        replay.advance(const Duration(seconds: 20));
+        await client.poll(scope: .hidden);
+        replay.advance(const Duration(seconds: 5));
+        final front = _byHash(await client.poll());
+
+        String name(String snake) =>
+            daemon.name(snake, legacyName('torrent_get', snake));
+        final lists = replay.paramsOf('torrent_get');
+        expect(lists[0], isNot(contains('ids')));
+        expect(lists[0]['fields'], containsAll([name('hash_string'), 'name']));
+        expect(lists[0]['fields'], isNot(contains(name('total_size'))));
+        expect(lists[0]['fields'], isNot(contains('trackers')));
+        expect(hidden[_single]!.name, startsWith('peercat-'));
+        expect(hidden[_single]!.name, front[_single]!.name);
+        expect(lists[2], isNot(contains('ids')), reason: 'the full list');
+        expect(lists[2]['fields'], contains(name('total_size')));
+        expect(front[_single]!.sizeBytes, greaterThan(0));
+        await replay.finish();
+      });
+    }
+
     test('a daemon that ran for less time than before was restarted behind '
         'something that hid it, and the list is read anew', () async {
       // From the 3.00 recording: the first poll, then a delta whose numbers

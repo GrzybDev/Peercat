@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'dart:ui';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:peercat/app/app.dart';
@@ -10,12 +12,15 @@ import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/features/intake/intake_provider.dart';
+import 'package:peercat/features/notifications/background_check.dart';
 import 'package:peercat/features/notifications/notice_controller.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/app_visibility.dart';
 import 'package:peercat/platform/desktop/autostart_service.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
 import 'package:peercat/platform/desktop/file_opener.dart';
+import 'package:peercat/platform/mobile/background_checks.dart';
 import 'package:peercat/platform/notifications/notification_service.dart';
 import 'package:peercat/platform/system_channel.dart';
 
@@ -88,22 +93,87 @@ Future<void> main(List<String> arguments) async {
       ),
     if (desktop != null) DesktopController(container, desktop).start(),
     Future.sync(() async {
-      await notifications.start(
-        openLabel: strings.trayOpen,
-        channelNames: {
-          .finished: strings.channelFinished,
-          .problems: strings.channelProblems,
-          .questions: strings.channelQuestions,
-          .connection: strings.channelConnection,
-          .added: strings.channelAdded,
-          .summary: strings.channelSummary,
-        },
+      await _startNotifications(
+        notifications,
+        strings,
         onOpen: (route) => unawaited(open(route)),
       );
-      NoticeController(container, notifications).start();
+      final notices = NoticeController(container, notifications)..start();
+      if (Platform.isAndroid) {
+        final checks = BackgroundChecks()
+          ..answer(BackgroundCheck(container, notices).run);
+        Future<void> plan() async {
+          final every = BackgroundCheck.periodFor(
+            container.read(settingsProvider),
+            container.read(profilesProvider),
+          );
+          await checks.plan(
+            every != null && await notifications.isPermitted() ? every : null,
+          );
+        }
+
+        container
+          ..listen(settingsProvider, (_, _) => unawaited(plan()))
+          ..listen(profilesProvider, (_, _) => unawaited(plan()));
+        unawaited(plan());
+      }
       if (await notifications.launchRoute() case final route?) {
         await open(route);
       }
     }),
   ]);
 }
+
+/// Checks the servers once for the notifications, in an engine of its own
+/// that Android's WorkManager starts while Peercat does not run.
+@pragma('vm:entry-point')
+Future<void> backgroundCheck() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  final notifications = NotificationService();
+  final container = createAppContainer(
+    overrides: [
+      notificationServiceProvider.overrideWithValue(notifications),
+      preferencesProvider.overrideWithValue(await loadPreferences()),
+      appVisibilityProvider.overrideWithValue(ValueNotifier(false)),
+    ],
+  );
+  Duration? next;
+  try {
+    await _startNotifications(
+      notifications,
+      container.read(stringsProvider),
+      onOpen: (_) {},
+      lazily: true,
+    );
+    final notices = NoticeController(
+      container,
+      notifications,
+      inFront: () => false,
+      summarize: false,
+    )..start();
+    next = await BackgroundCheck(container, notices).run();
+  } finally {
+    container.dispose();
+    await BackgroundChecks().checked(next);
+  }
+}
+
+Future<void> _startNotifications(
+  NotificationService notifications,
+  AppLocalizations strings, {
+  required void Function(String? route) onOpen,
+  bool lazily = false,
+}) => notifications.start(
+  openLabel: strings.trayOpen,
+  channelNames: {
+    .finished: strings.channelFinished,
+    .problems: strings.channelProblems,
+    .questions: strings.channelQuestions,
+    .connection: strings.channelConnection,
+    .added: strings.channelAdded,
+    .summary: strings.channelSummary,
+  },
+  onOpen: onOpen,
+  lazily: lazily,
+);

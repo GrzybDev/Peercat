@@ -69,8 +69,8 @@ what they refer to, which does not mean that their owners endorse Peercat.
 - Licence: Apache-2.0 (see "Apache License 2.0")
 - Copyright: Copyright The Android Open Source Project
 - Builds: Android
-- Use: Android's support libraries, compiled into the app; among them DataStore, which keeps the settings. The Protocol
-  Buffers code inside DataStore has an entry of its own.
+- Use: Android's support libraries, compiled into the app; among them WorkManager 2.11.2 for the background checks and
+  DataStore, which keeps the settings. The Protocol Buffers code inside DataStore has an entry of its own.
 
 ### Protocol Buffers (in AndroidX DataStore)
 

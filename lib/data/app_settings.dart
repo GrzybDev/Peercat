@@ -171,6 +171,26 @@ enum HiddenRefresh {
   paused,
 }
 
+/// How often a phone checks the servers in the background for the
+/// notifications, at most; while nothing moves it checks hourly.
+enum BackgroundPeriod {
+  /// Never.
+  off,
+
+  /// Every 15 minutes, as often as Android allows.
+  quarterHour,
+
+  /// Every hour.
+  hour;
+
+  /// The time between checks, or null for none.
+  Duration? get every => switch (this) {
+    off => null,
+    quarterHour => const Duration(minutes: 15),
+    hour => const Duration(hours: 1),
+  };
+}
+
 /// What closing the window does on a desktop.
 enum CloseAction {
   /// Ask each time.
@@ -288,6 +308,9 @@ final class const AppSettings({
 
   /// How often the data refreshes while the window is hidden.
   final HiddenRefresh hiddenRefresh = .seconds20,
+
+  /// How often a phone checks the servers in the background.
+  final BackgroundPeriod backgroundChecks = .quarterHour,
 
   /// Whether added links and files skip the review step.
   final bool addRightAway = false,
@@ -425,6 +448,11 @@ final class const AppSettings({
         _ => defaults.refresh,
       },
       hiddenRefresh: pick(HiddenRefresh.values, 'hiddenRefresh', .seconds20),
+      backgroundChecks: pick(
+        BackgroundPeriod.values,
+        'backgroundChecks',
+        .quarterHour,
+      ),
       addRightAway: json['addRightAway'] == true,
       startRightAway: json['startRightAway'] != false,
       destination: pick(DestinationChoice.values, 'destination', .lastUsed),
@@ -519,6 +547,7 @@ final class const AppSettings({
     'relativeDates': relativeDates,
     'refreshSeconds': refresh.inSeconds,
     'hiddenRefresh': hiddenRefresh.name,
+    'backgroundChecks': backgroundChecks.name,
     'addRightAway': addRightAway,
     'startRightAway': startRightAway,
     'destination': destination.name,
@@ -564,6 +593,7 @@ final class const AppSettings({
   /// [relativeDates] whether dates are relative.
   /// [refresh] how often the data refreshes in front.
   /// [hiddenRefresh] how often the data refreshes while hidden.
+  /// [backgroundChecks] how often a phone checks in the background.
   /// [addRightAway] whether added items skip the review.
   /// [startRightAway] whether added items start at once.
   /// [destination] where the folder of an added item comes from.
@@ -600,6 +630,7 @@ final class const AppSettings({
     bool? relativeDates,
     Duration? refresh,
     HiddenRefresh? hiddenRefresh,
+    BackgroundPeriod? backgroundChecks,
     bool? addRightAway,
     bool? startRightAway,
     DestinationChoice? destination,
@@ -635,6 +666,7 @@ final class const AppSettings({
     relativeDates: relativeDates ?? this.relativeDates,
     refresh: refresh ?? this.refresh,
     hiddenRefresh: hiddenRefresh ?? this.hiddenRefresh,
+    backgroundChecks: backgroundChecks ?? this.backgroundChecks,
     addRightAway: addRightAway ?? this.addRightAway,
     startRightAway: startRightAway ?? this.startRightAway,
     destination: destination ?? this.destination,
