@@ -7,6 +7,7 @@ import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/features/attention/attention.dart';
+import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 /// A place in the app's navigation.
@@ -65,7 +66,7 @@ enum Destination {
 
 /// The frame around every page: the bottom bar on a phone, the rail on a
 /// desktop.
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   /// Creates the frame.
   ///
   /// [location] the current path.
@@ -88,9 +89,11 @@ class AppShell extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final layout = AppLayout.of(context);
     final current = Destination.of(location);
+    // Selected items bring their own action bar in place of the navigation.
+    final selecting = ref.watch(selectionProvider.select((s) => s.isNotEmpty));
     if (layout == .phone) {
       return Scaffold(
         body: child,
@@ -101,7 +104,7 @@ class AppShell extends StatelessWidget {
             alignment: Alignment.topCenter,
             child: child,
           ),
-          child: fullScreen
+          child: fullScreen || selecting
               ? const SizedBox(width: double.infinity)
               : _BottomBar(current: current),
         ),

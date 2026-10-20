@@ -428,6 +428,31 @@ int _queue(DownloadItem item) => switch (item.extras) {
   PackageExtras() => 2000000,
 };
 
+/// The items chosen for a bulk action.
+final selectionProvider = NotifierProvider<SelectionNotifier, Set<ItemId>>(
+  SelectionNotifier.new,
+);
+
+/// Chooses items for bulk actions.
+class SelectionNotifier extends Notifier<Set<ItemId>> {
+  @override
+  Set<ItemId> build() => const {};
+
+  /// Adds or removes an item.
+  ///
+  /// [id] the item.
+  void toggle(ItemId id) =>
+      state = state.contains(id) ? ({...state}..remove(id)) : {...state, id};
+
+  /// Chooses the given items.
+  ///
+  /// [ids] the items.
+  void set(Iterable<ItemId> ids) => state = {...ids};
+
+  /// Ends the selection.
+  void clear() => state = const {};
+}
+
 /// Items leaving the list after a countdown with undo, by when their removal
 /// is sent; they stay until the server confirms.
 final pendingRemovalsProvider =

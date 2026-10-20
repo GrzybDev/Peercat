@@ -693,6 +693,7 @@
   "allItems": "All",
   "filters": "Filters",
   "sortAndView": "Sort and view",
+  "select": "Select",
   "filterState": "State",
   "filterStateNote": "several can be chosen",
   "filterServer": "Server",
@@ -788,6 +789,14 @@
   "clearFiltersKeepSearch": "Clear filters, keep the search",
   "emptyList": "No transfers yet",
   "emptyListBody": "Added torrents and links appear here.",
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "torrentCount": "{count, plural, =1{1 torrent} other{{count} torrents}}",
   "@torrentCount": {
     "placeholders": {
@@ -796,12 +805,51 @@
       }
     }
   },
+  "packageCount": "{count, plural, =1{1 JDownloader package} other{{count} JDownloader packages}}",
+  "@packageCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectionTotal": "{size} in total",
+  "@selectionTotal": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "selectionDone": "done {percent}",
+  "@selectionDone": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "selectionLeft": "{size} left",
+  "@selectionLeft": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "selectAll": "Select all",
   "actionResume": "Resume",
   "actionPause": "Pause",
+  "actionRemove": "Remove",
   "actionMore": "More",
   "actionForceStart": "Force start",
   "actionForceStartHint": "Skips the queue",
   "actionMove": "Move data…",
+  "actionQueue": "Queue",
+  "queueTop": "To the top",
+  "queueUp": "Up",
+  "queueDown": "Down",
+  "queueBottom": "To the bottom",
   "actionVerify": "Verify data",
   "actionVerifyHint": "Checks the checksums; downloading stops meanwhile",
   "actionReannounce": "Announce again",
@@ -813,6 +861,33 @@
   "actionRemoveFromListHint": "The files stay on the server; it can be undone",
   "actionRemoveWithData": "Remove with data…",
   "actionRemoveWithDataHint": "Always asks first",
+  "onlyTorrentsReason": "Torrents only; {count, plural, =1{1 JDownloader package is selected} other{{count} JDownloader packages are selected}}.",
+  "@onlyTorrentsReason": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unsupportedReason": "The server cannot do this.",
+  "allRunningReason": "Everything selected already runs.",
+  "allStoppedReason": "Everything selected already rests.",
+  "onlyTorrents": "Torrents only ({count})",
+  "@onlyTorrents": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlyPackages": "Packages only ({count})",
+  "@onlyPackages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "removeTitle": "{count, plural, =1{Remove 1 item?} other{Remove {count} items?}}",
   "@removeTitle": {
     "placeholders": {

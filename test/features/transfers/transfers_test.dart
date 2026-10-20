@@ -1,4 +1,5 @@
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -195,6 +196,43 @@ void main() {
     });
   });
 
+  testWidgets('holding a row starts the selection, and pausing the selected '
+      'items asks each server once, with undo', (tester) async {
+    tester.view
+      ..physicalSize = const Size(412, 892) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final clients = _clients();
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      settings: const AppSettings(sort: .name, descending: false),
+      factory: FakeClientFactory(clients),
+    );
+    container.read(routerProvider).go('/transfers');
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.byType(ItemRow).at(2));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ItemRow).at(3));
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+
+    await tester.tap(find.text('Pause'));
+    await tester.pumpAndSettle();
+    expect((clients['seedbox']!.commands.single as StopItems).ids, [
+      const ItemId('seedbox', 'c'),
+    ]);
+    expect((clients['nas']!.commands.single as StopItems).ids, [
+      const ItemId('nas', 'a'),
+    ]);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(clients['nas']!.commands.last, isA<StartItems>());
+    expect(clients['seedbox']!.commands.last, isA<StartItems>());
+  });
+
   testWidgets('an empty result tells what the filters hide and speaks of the '
       'search only while there is one', (tester) async {
     tester.view
@@ -229,5 +267,33 @@ void main() {
     await tester.tap(find.text('Clear filters'));
     await tester.pumpAndSettle();
     expect(find.byType(ItemRow), findsNWidgets(4));
+  });
+
+  testWidgets("Shift on a desktop server's own list selects the range of its "
+      'rows alone', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1440, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      settings: const AppSettings(sort: .name, descending: false),
+      factory: FakeClientFactory(_clients()),
+    );
+    container.read(routerProvider).go('/server/nas');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Copperwing'));
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.tap(find.text('Źródła danych 2026'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+
+    expect(container.read(selectionProvider), {
+      const ItemId('nas', 'b'),
+      const ItemId('nas', 'a'),
+    }, reason: "the other server's items sort between them on the full list");
   });
 }

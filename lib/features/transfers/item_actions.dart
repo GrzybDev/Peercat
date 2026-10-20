@@ -139,6 +139,13 @@ final class ItemActions {
     }
   }
 
+  /// Moves items within their queues.
+  ///
+  /// [ids] the items.
+  /// [move] where to.
+  Future<void> moveInQueue(Iterable<ItemId> ids, QueueMove move) =>
+      run(ids, (group) => MoveInQueue(group, move));
+
   /// Copies the text to the clipboard and says so.
   ///
   /// [text] the text.

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:animations/animations.dart';
 import 'package:collection/collection.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -332,6 +333,7 @@ class TransferList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final listing = ref.watch(listingProvider(scope));
     final density = ref.watch(settingsProvider.select((s) => s.density));
+    final selection = ref.watch(selectionProvider);
     final removals = ref.watch(pendingRemovalsProvider);
     final focused = ref.watch(focusedItemProvider);
     final servers = ref.watch(profilesProvider.select((p) => p.length));
@@ -352,9 +354,11 @@ class TransferList extends ConsumerWidget {
             final ItemId id => _ListRow(
               key: ValueKey(id),
               id: id,
+              scope: scope,
               density: density,
               showServer: scope == null && servers > 1,
-              selected: desktop && focused == id,
+              selected: selection.contains(id) || (desktop && focused == id),
+              selecting: selection.isNotEmpty,
               removalAt: removals[id],
               desktop: desktop,
             ),
@@ -370,24 +374,29 @@ class TransferList extends ConsumerWidget {
 class _ListRow extends ConsumerWidget {
   const new({
     required this.id,
+    required this.scope,
     required this.density,
     required this.showServer,
     required this.selected,
+    required this.selecting,
     required this.removalAt,
     required this.desktop,
     super.key,
   });
 
   final ItemId id;
+  final String? scope;
   final Density density;
   final bool showServer;
   final bool selected;
+  final bool selecting;
   final DateTime? removalAt;
   final bool desktop;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = PeercatColors.of(context);
+    final selection = ref.read(selectionProvider.notifier);
     Widget row(VoidCallback? open) => Column(
       children: [
         ItemRow(
@@ -395,14 +404,21 @@ class _ListRow extends ConsumerWidget {
           density: density,
           showServer: showServer,
           selected: selected,
+          selecting: selecting,
           removalAt: removalAt,
           onTap: () {
-            if (desktop) {
+            final keys = HardwareKeyboard.instance;
+            if (selecting || keys.isControlPressed) {
+              selection.toggle(id);
+            } else if (keys.isShiftPressed && desktop) {
+              _selectRange(ref);
+            } else if (desktop) {
               ref.read(focusedItemProvider.notifier).focused = id;
             } else {
               open?.call();
             }
           },
+          onLongPress: () => selection.toggle(id),
         ),
         Divider(height: 1, thickness: 1, color: colors.line),
       ],
@@ -425,6 +441,17 @@ class _ListRow extends ConsumerWidget {
         openBuilder: (context, _) => DetailsPage(id: id),
       ),
     );
+  }
+
+  void _selectRange(WidgetRef ref) {
+    final focused = ref.read(focusedItemProvider);
+    final ids = ref.read(listingProvider(scope)).ids.toList();
+    final from = ids.indexOf(focused ?? id);
+    final to = ids.indexOf(id);
+    if (from < 0 || to < 0) return;
+    ref
+        .read(selectionProvider.notifier)
+        .set(ids.sublist(from < to ? from : to, (from < to ? to : from) + 1));
   }
 }
 

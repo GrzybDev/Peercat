@@ -15,12 +15,14 @@ import 'package:peercat/core/format.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/dashboard/speed_figure.dart';
 import 'package:peercat/features/details/details_page.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/filter_sheet.dart';
+import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/features/transfers/transfer_list.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/l10n/app_localizations.dart';
@@ -68,6 +70,12 @@ class TransfersPage extends ConsumerWidget {
             tooltip: strings.sortAndView,
             onPressed: () => unawaited(showSortSheet(context)),
             icon: const Icon(Symbols.sort_rounded),
+          ),
+          IconButton(
+            tooltip: strings.select,
+            onPressed: () =>
+                ref.read(selectionProvider.notifier).set(listing.ids.take(1)),
+            icon: const Icon(Symbols.checklist_rounded),
           ),
         ],
       ),
@@ -154,7 +162,8 @@ class ServerPage extends ConsumerWidget {
   }
 }
 
-/// The list with its header and, on a desktop, the details panel beside it.
+/// The list with its header, selection bars and, on a desktop, the details
+/// panel beside it.
 class _TransfersFrame extends ConsumerWidget {
   const new({required this.scope, required this.appBar, required this.header});
 
@@ -164,6 +173,7 @@ class _TransfersFrame extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final selection = ref.watch(selectionProvider);
     final layout = AppLayout.of(context);
     final focused = ref.watch(focusedItemProvider);
     final colors = PeercatColors.of(context);
@@ -171,6 +181,12 @@ class _TransfersFrame extends ConsumerWidget {
       crossAxisAlignment: .stretch,
       children: [
         ...header,
+        MotionSize(
+          duration: Motion.toggle,
+          child: selection.isEmpty
+              ? const SizedBox(width: double.infinity)
+              : _SelectionSummary(selection: selection),
+        ),
         Divider(height: 1, thickness: 1, color: colors.line),
         Expanded(child: TransferList(scope: scope)),
       ],
@@ -196,7 +212,24 @@ class _TransfersFrame extends ConsumerWidget {
             ],
           )
         : list;
-    return Scaffold(appBar: appBar, body: body);
+    return PopScope(
+      canPop: selection.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) ref.read(selectionProvider.notifier).clear();
+      },
+      child: Scaffold(
+        appBar: selection.isEmpty
+            ? appBar
+            : _SelectionBar(selection: selection, scope: scope),
+        body: body,
+        bottomNavigationBar: AnimatedSwitcher(
+          duration: motion(context, Motion.toggle),
+          child: selection.isEmpty
+              ? const SizedBox(width: double.infinity)
+              : _SelectionActions(selection: selection),
+        ),
+      ),
+    );
   }
 }
 
@@ -372,6 +405,341 @@ class _ServerAction extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The bar that replaces the title while items are selected.
+class _SelectionBar extends ConsumerWidget implements PreferredSizeWidget {
+  const new({required this.selection, required this.scope});
+
+  final Set<ItemId> selection;
+  final String? scope;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(64);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final items = ItemActions(ref, context).itemsOf(selection);
+    final torrents = items.where((i) => i.extras is TorrentExtras).length;
+    final packages = items.length - torrents;
+    return AppBar(
+      backgroundColor: colors.accentSoft,
+      leading: IconButton(
+        tooltip: strings.close,
+        onPressed: ref.read(selectionProvider.notifier).clear,
+        icon: const Icon(Symbols.close_rounded),
+      ),
+      titleSpacing: 0,
+      title: Column(
+        crossAxisAlignment: .start,
+        children: [
+          Text(
+            strings.selectedCount(selection.length),
+            style: text.titleLarge!.copyWith(fontSize: 20),
+          ),
+          Text(
+            [
+              if (torrents > 0) strings.torrentCount(torrents),
+              if (packages > 0) strings.packageCount(packages),
+            ].join(' · '),
+            style: text.bodySmall!.copyWith(color: colors.accentText),
+          ),
+        ],
+      ),
+      actions: [
+        IconButton(
+          tooltip: strings.selectAll,
+          onPressed: () => ref
+              .read(selectionProvider.notifier)
+              .set(ref.read(listingProvider(scope)).ids),
+          icon: const Icon(Symbols.select_all_rounded),
+        ),
+      ],
+    );
+  }
+}
+
+class _SelectionSummary extends ConsumerWidget {
+  const new({required this.selection});
+
+  final Set<ItemId> selection;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final formats = Formats.of(context);
+    final items = ItemActions(ref, context).itemsOf(selection);
+    final size = items.fold<int>(0, (sum, i) => sum + (i.sizeBytes ?? 0));
+    final done = items.fold<int>(0, (sum, i) => sum + (i.doneBytes ?? 0));
+    return Container(
+      color: colors.accentSoft,
+      padding: const EdgeInsets.fromLTRB(
+        Spacing.phoneMargin,
+        8,
+        Spacing.phoneMargin,
+        8,
+      ),
+      child: Text(
+        [
+          strings.selectionTotal(formats.bytes(size)),
+          strings.selectionDone(formats.percent(size == 0 ? 0 : done / size)),
+          strings.selectionLeft(formats.bytes(size - done)),
+        ].join('   '),
+        style: Theme.of(context).textTheme.bodySmall!
+            .copyWith(color: colors.accentText, fontWeight: .w600),
+      ),
+    );
+  }
+}
+
+/// The actions for the selected items; those not every selected item
+/// supports are dimmed, and tapping one says why.
+class _SelectionActions extends ConsumerWidget {
+  const new({required this.selection});
+
+  final Set<ItemId> selection;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final actions = ItemActions(ref, context);
+    final ids = selection.toList();
+    final items = actions.itemsOf(ids);
+    final allRunning = items.every((i) => isRunning(i.state));
+    final allStopped = items.every((i) => !isRunning(i.state));
+    void explain(String reason) => ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(reason)));
+    Widget action(
+      IconData icon,
+      String label,
+      VoidCallback onTap, {
+      String? unavailable,
+    }) => Expanded(
+      child: InkWell(
+        onTap: unavailable == null ? onTap : () => explain(unavailable),
+        child: Opacity(
+          opacity: unavailable == null ? 1 : PeercatColors.disabledOpacity,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: .min,
+              spacing: 4,
+              children: [
+                Icon(icon, color: colors.ink2),
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodySmall!
+                      .copyWith(fontWeight: .w600),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return Material(
+      color: colors.surface,
+      child: SafeArea(
+        top: false,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: colors.line)),
+          ),
+          child: Row(
+            children: [
+              action(
+                Symbols.play_arrow_rounded,
+                strings.actionResume,
+                () => unawaited(actions.start(ids)),
+                unavailable: allRunning ? strings.allRunningReason : null,
+              ),
+              action(
+                Symbols.pause_rounded,
+                strings.actionPause,
+                () => unawaited(actions.pause(ids)),
+                unavailable: allStopped ? strings.allStoppedReason : null,
+              ),
+              action(
+                Symbols.vertical_align_top_rounded,
+                strings.actionQueue,
+                () => unawaited(actions.moveInQueue(ids, .top)),
+                unavailable: actions.can(ids, .queueMove)
+                    ? null
+                    : strings.unsupportedReason,
+              ),
+              action(
+                Symbols.delete_rounded,
+                strings.actionRemove,
+                () => unawaited(actions.remove(ids)),
+              ),
+              action(
+                Symbols.more_horiz_rounded,
+                strings.actionMore,
+                () => unawaited(_more(context, ref, items)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _more(
+    BuildContext context,
+    WidgetRef ref,
+    List<DownloadItem> items,
+  ) {
+    final strings = AppLocalizations.of(context);
+    final actions = ItemActions(ref, context);
+    final ids = [for (final item in items) item.id];
+    final torrents = [
+      for (final i in items)
+        if (i.extras is TorrentExtras) i.id,
+    ];
+    final packages = items.length - torrents.length;
+    return showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheet) {
+        Widget tile(
+          IconData icon,
+          String title,
+          String? subtitle,
+          VoidCallback? onTap,
+        ) => ListTile(
+          leading: Icon(icon),
+          title: Text(title),
+          subtitle: subtitle == null ? null : Text(subtitle),
+          enabled: onTap != null,
+          onTap: onTap == null
+              ? null
+              : () {
+                  Navigator.pop(sheet);
+                  onTap();
+                },
+        );
+        final onlyTorrents = packages > 0
+            ? strings.onlyTorrentsReason(packages)
+            : null;
+        return SingleChildScrollView(
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .stretch,
+            children: [
+              ListTile(
+                title: Text(
+                  '${strings.actionMore} · '
+                  '${strings.selectedCount(items.length)}',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ),
+              tile(
+                Symbols.fast_forward_rounded,
+                strings.actionForceStart,
+                strings.actionForceStartHint,
+                actions.can(ids, .forceStart)
+                    ? () => unawaited(actions.start(ids, force: true))
+                    : null,
+              ),
+              ListTile(
+                leading: const Icon(Symbols.format_list_numbered_rounded),
+                title: Text(strings.actionQueue),
+                trailing: Row(
+                  mainAxisSize: .min,
+                  children: [
+                    for (final (move, icon, label) in [
+                      (
+                        QueueMove.top,
+                        Symbols.vertical_align_top_rounded,
+                        strings.queueTop,
+                      ),
+                      (
+                        QueueMove.up,
+                        Symbols.arrow_upward_rounded,
+                        strings.queueUp,
+                      ),
+                      (
+                        QueueMove.down,
+                        Symbols.arrow_downward_rounded,
+                        strings.queueDown,
+                      ),
+                      (
+                        QueueMove.bottom,
+                        Symbols.vertical_align_bottom_rounded,
+                        strings.queueBottom,
+                      ),
+                    ])
+                      IconButton.filledTonal(
+                        tooltip: label,
+                        onPressed: () {
+                          Navigator.pop(sheet);
+                          unawaited(actions.moveInQueue(ids, move));
+                        },
+                        icon: Icon(icon),
+                      ),
+                  ],
+                ),
+              ),
+              const Divider(),
+              tile(
+                Symbols.fact_check_rounded,
+                strings.actionVerify,
+                onlyTorrents ?? strings.actionVerifyHint,
+                onlyTorrents == null
+                    ? () => unawaited(actions.run(ids, VerifyItems.new))
+                    : null,
+              ),
+              tile(
+                Symbols.campaign_rounded,
+                strings.actionReannounce,
+                onlyTorrents ?? strings.actionReannounceHint,
+                onlyTorrents == null
+                    ? () => unawaited(actions.run(ids, ReannounceItems.new))
+                    : null,
+              ),
+              if (packages > 0 && torrents.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(
+                        child: FilledButton.tonal(
+                          onPressed: () {
+                            Navigator.pop(sheet);
+                            ref.read(selectionProvider.notifier).set(torrents);
+                          },
+                          child: Text(strings.onlyTorrents(torrents.length)),
+                        ),
+                      ),
+                      Expanded(
+                        child: FilledButton.tonal(
+                          onPressed: () {
+                            Navigator.pop(sheet);
+                            ref
+                                .read(selectionProvider.notifier)
+                                .set(ids.where((id) => !torrents.contains(id)));
+                          },
+                          child: Text(strings.onlyPackages(packages)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

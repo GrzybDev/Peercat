@@ -37,15 +37,19 @@ class ItemRow extends ConsumerWidget {
   /// [density] how much the row shows.
   /// [showServer] whether the server's monogram marks the row.
   /// [selected] whether the item is selected.
+  /// [selecting] whether the list is in selection mode.
   /// [removalAt] when a pending removal from the list is sent, if one is.
   /// [onTap] called when the row is tapped.
+  /// [onLongPress] called when the row is held.
   const new(
     this.id, {
     this.density = .standard,
     this.showServer = true,
     this.selected = false,
+    this.selecting = false,
     this.removalAt,
     this.onTap,
+    this.onLongPress,
     super.key,
   });
 
@@ -61,11 +65,17 @@ class ItemRow extends ConsumerWidget {
   /// Whether the item is selected.
   final bool selected;
 
+  /// Whether the list is in selection mode.
+  final bool selecting;
+
   /// When a pending removal from the list is sent, if one is.
   final DateTime? removalAt;
 
   /// Called when the row is tapped.
   final VoidCallback? onTap;
+
+  /// Called when the row is held.
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -169,6 +179,15 @@ class ItemRow extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: Spacing.phoneMargin),
       child: Row(
         children: [
+          MotionSize(
+            duration: Motion.toggle,
+            child: selecting
+                ? Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 12),
+                    child: _SelectionMark(selected: selected),
+                  )
+                : const SizedBox.shrink(),
+          ),
           AnimatedOpacity(
             opacity: removing ? 0.4 : 1,
             duration: motion(context, Motion.toggle),
@@ -233,7 +252,7 @@ class ItemRow extends ConsumerWidget {
     );
     return Semantics(
       selected: selected,
-      child: InkWell(onTap: onTap, child: row),
+      child: InkWell(onTap: onTap, onLongPress: onLongPress, child: row),
     );
   }
 
@@ -255,6 +274,38 @@ class ItemRow extends ConsumerWidget {
     },
     ...item.labels,
   ].join(' · ');
+}
+
+class _SelectionMark extends StatelessWidget {
+  const new({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = PeercatColors.of(context);
+    return AnimatedContainer(
+      duration: motion(context, Motion.toggle),
+      width: 26,
+      height: 26,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected ? colors.accent : colors.surface.withValues(alpha: 0),
+        border: Border.all(
+          color: selected ? colors.accent : colors.line2,
+          width: 2,
+        ),
+      ),
+      child: selected
+          ? Icon(
+              Symbols.check_rounded,
+              size: 18,
+              color: colors.onAccent,
+              weight: 700,
+            )
+          : null,
+    );
+  }
 }
 
 /// A countdown that ticks once a second until a moment, such as the end of a
