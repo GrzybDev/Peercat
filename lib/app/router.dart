@@ -5,7 +5,9 @@ import 'package:peercat/app/shell.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/motion.dart';
+import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/attention/attention_page.dart';
+import 'package:peercat/features/attention/captcha_page.dart';
 import 'package:peercat/features/dashboard/dashboard_page.dart';
 import 'package:peercat/features/servers/server_wizard.dart';
 import 'package:peercat/features/servers/servers_page.dart';
@@ -31,6 +33,15 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
           (state) => ServerPage(id: state.pathParameters['id']!),
         ),
         _drill('/attention', (_) => const AttentionPage()),
+        _drill(
+          '/captcha/:server/:id',
+          (state) => CaptchaPage(
+            id: ItemId(
+              state.pathParameters['server']!,
+              state.pathParameters['id']!,
+            ),
+          ),
+        ),
         _top(
           '/servers',
           (_) => const ServersPage(),
@@ -48,7 +59,7 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
 );
 
 // Pages that cover the bottom bar on a phone, as a task of their own.
-const _fullScreen = ['/servers/', '/add'];
+const _fullScreen = ['/servers/', '/add', '/captcha/'];
 
 /// A top destination; switching between them fades through.
 GoRoute _top(

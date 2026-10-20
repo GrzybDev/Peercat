@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderFamily;
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
@@ -170,6 +172,12 @@ class AttentionTile extends ConsumerWidget {
       case CaptchaEntry(:final captcha):
         return (
           (
+            strings.solve,
+            () => context.push(
+              '/captcha/${captcha.id.serverId}/${captcha.id.nativeId}',
+            ),
+          ),
+          (
             strings.skip,
             () => unawaited(
               actions.run([
@@ -177,7 +185,6 @@ class AttentionTile extends ConsumerWidget {
               ], (_) => SkipCaptcha(captcha.id, .single)),
             ),
           ),
-          null,
         );
       case DialogEntry(:final dialog):
         return (
@@ -514,3 +521,13 @@ class _DialogSheetState extends ConsumerState<_DialogSheet> {
     Navigator.pop(context);
   }
 }
+
+/// The captcha's entry in the attention queue while it waits.
+final ProviderFamily<CaptchaEntry?, ItemId> captchaEntryProvider =
+    Provider.family(
+      (ref, id) => ref
+          .watch(attentionProvider)
+          .whereType<CaptchaEntry>()
+          .where((entry) => entry.captcha.id == id)
+          .firstOrNull,
+    );

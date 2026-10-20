@@ -963,6 +963,11 @@
   "trackerUrl": "Announce address",
   "magnetCopied": "Magnet link copied",
   "attentionEmpty": "Nothing needs attention",
+  "captchaTitle": "Captcha code",
+  "captchaImage": "image",
+  "captchaHint": "Type the characters from the image. Letter case matters.",
+  "newImage": "New image",
+  "skipHost": "Skip everything from this host",
   "copy": "Copy",
   "createLabel": "Create the label “{name}”",
   "@createLabel": {
