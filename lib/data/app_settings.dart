@@ -210,6 +210,28 @@ enum IntakeKind {
   metalink,
 }
 
+/// The events Peercat can tell about in a notification.
+enum NoticeKind {
+  /// A download or a package finished.
+  finished,
+
+  /// An item stopped on an error, such as a full disk or a file gone from
+  /// its host.
+  error,
+
+  /// A tracker answers with an error; torrents only.
+  tracker,
+
+  /// A captcha waits to be solved; JDownloader only.
+  captcha,
+
+  /// JDownloader asks a question.
+  dialog,
+
+  /// The connection to a server was lost, or came back.
+  connection,
+}
+
 /// The user's choices for the app, kept on this device.
 @immutable
 final class const AppSettings({

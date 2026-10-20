@@ -32,7 +32,7 @@ void main() {
     await notifications.start(
       openLabel: 'Open Peercat',
       channelName: 'Downloads',
-      onOpen: () {},
+      onOpen: (_) {},
     );
     return notifications;
   }
@@ -47,12 +47,14 @@ void main() {
           id: 1,
           title: 'Download finished',
           body: 'alpha.iso',
+          route: '/transfers',
         );
       }
 
       expect(calls, ['initialize', 'requestNotificationsPermission', 'show']);
       final arguments = shown! as Map<Object?, Object?>;
       expect(arguments['title'], 'Download finished');
+      expect(arguments['payload'], '/transfers');
       expect(
         arguments['platformSpecifics'],
         allOf(
@@ -94,7 +96,7 @@ void main() {
       await notifications.start(
         openLabel: 'Open Peercat',
         channelName: 'Downloads',
-        onOpen: () {},
+        onOpen: (_) {},
       );
       await showing;
 

@@ -1,0 +1,151 @@
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:peercat/clients/download_client.dart';
+import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/item.dart';
+import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/notifications/notice_controller.dart';
+import 'package:peercat/features/sessions/client_factory.dart';
+import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/platform/app_visibility.dart';
+import 'package:peercat/platform/notifications/notification_service.dart';
+
+import '../sessions/fake_client.dart';
+
+final _nas = ServerProfile(
+  id: 'nas',
+  name: 'NAS',
+  connection: TransmissionConnection(
+    addresses: [Uri.parse('http://192.168.1.20:9091/transmission/rpc')],
+  ),
+);
+
+class _Profiles extends ProfilesNotifier {
+  @override
+  List<ServerProfile> build() => [_nas];
+}
+
+class _Settings extends SettingsNotifier {
+  new(this._initial);
+
+  final AppSettings _initial;
+
+  @override
+  AppSettings build() => _initial;
+}
+
+class _Notifications extends Fake implements NotificationService {
+  final shown = <(String, String, String?)>[];
+
+  @override
+  Future<void> show({
+    required int id,
+    required String title,
+    required String body,
+    String? route,
+  }) async => shown.add((title, body, route));
+}
+
+Snapshot _snapshot(List<DownloadItem> items) =>
+    Snapshot(items: items, stats: const ServerStats());
+
+void main() {
+  late FakeClient client;
+  late _Notifications notifications;
+  late bool inFront;
+
+  setUp(() {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    client = FakeClient();
+    notifications = _Notifications();
+    inFront = false;
+  });
+  tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+  ProviderContainer start(FakeAsync async) {
+    final start = DateTime(2026, 10, 20, 12);
+    final container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(_Profiles.new),
+        settingsProvider.overrideWith(
+          () => _Settings(const AppSettings(language: 'en')),
+        ),
+        appVisibilityProvider.overrideWithValue(ValueNotifier(false)),
+        clientFactoryProvider.overrideWithValue(
+          FakeClientFactory({'nas': client}),
+        ),
+        clockProvider.overrideWithValue(() => start.add(async.elapsed)),
+      ],
+      retry: (_, _) => null,
+    );
+    addTearDown(container.dispose);
+    container.listen(allSessionsProvider, (_, _) {});
+    NoticeController(container, notifications, inFront: () => inFront).start();
+    async.flushMicrotasks();
+    return container;
+  }
+
+  void poll(FakeAsync async, List<DownloadItem> items) {
+    client.results.add(_snapshot(items));
+    // The hidden refresh, then the batch's pause.
+    async.elapse(const Duration(seconds: 22));
+  }
+
+  final downloading = [
+    torrent('a', name: 'Alpha'),
+    torrent('b', name: 'Bravo'),
+  ];
+  final finished = [
+    torrent('a', name: 'Alpha', state: .seeding, progress: 1),
+    torrent('b', name: 'Bravo', state: .seeding, progress: 1),
+  ];
+
+  test('tells each event in a notification of its own', () {
+    fakeAsync((async) {
+      client.results.add(_snapshot(downloading));
+      start(async);
+      poll(async, finished);
+
+      expect(notifications.shown.map((n) => (n.$1, n.$2)), [
+        ('Download finished', 'Alpha · NAS'),
+        ('Download finished', 'Bravo · NAS'),
+      ]);
+    });
+  });
+
+  test('stays quiet while the user has Peercat in front', () {
+    fakeAsync((async) {
+      inFront = true;
+      client.results.add(_snapshot(downloading));
+      start(async);
+      poll(async, finished);
+
+      expect(notifications.shown, isEmpty);
+    });
+  });
+
+  test('tells a lost connection only once it lasts, then its return', () {
+    fakeAsync((async) {
+      client.results.add(_snapshot(downloading));
+      start(async);
+      client.results.add(const Unreachable('Connection refused'));
+      async.elapse(const Duration(seconds: 22));
+
+      expect(notifications.shown, isEmpty, reason: 'one failure is a blip');
+
+      client.connectFailure = const Unreachable('Connection refused');
+      async.elapse(const Duration(seconds: 22));
+      expect(notifications.shown.map((n) => n.$1), ['NAS does not answer']);
+
+      client.connectFailure = null;
+      async.elapse(const Duration(seconds: 22));
+      expect(notifications.shown.map((n) => n.$1), [
+        'NAS does not answer',
+        'NAS answers again',
+      ]);
+    });
+  });
+}

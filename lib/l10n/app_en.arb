@@ -26,6 +26,25 @@
       }
     }
   },
+  "noticeFinished": "Download finished",
+  "noticeLost": "{server} does not answer",
+  "@noticeLost": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeLostBody": "Peercat keeps trying to reach it.",
+  "noticeRestored": "{server} answers again",
+  "@noticeRestored": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeRestoredBody": "The connection is back.",
   "autostartTitle": "Start with Windows",
   "autostartSubtitle": "Peercat starts minimised to the tray.",
   "associationsSetDefault": "Set as default",

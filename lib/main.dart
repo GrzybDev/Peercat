@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,9 +8,9 @@ import 'package:peercat/app/providers.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/features/intake/intake_provider.dart';
+import 'package:peercat/features/notifications/notice_controller.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/tray/tray_controller.dart';
-import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/app_visibility.dart';
 import 'package:peercat/platform/desktop/autostart_service.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
@@ -20,12 +19,6 @@ import 'package:peercat/platform/system_channel.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
-  final strings = lookupAppLocalizations(
-    basicLocaleListResolution(
-      PlatformDispatcher.instance.locales,
-      AppLocalizations.supportedLocales,
-    ),
-  );
   final minimized = arguments.contains(AutostartService.minimizedFlag);
   // The first frame needs the theme, the language and the servers.
   final preferences = loadPreferences();
@@ -60,6 +53,12 @@ Future<void> main(List<String> arguments) async {
     // shares the platform thread that shows it.
     await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
   }
+  final strings = container.read(stringsProvider);
+  Future<void> open(String? route) async {
+    await desktop?.window.show();
+    if (route != null) unawaited(container.read(routerProvider).push(route));
+  }
+
   // Each step starts even when an earlier one fails.
   await Future.wait([
     if (desktop != null)
@@ -79,12 +78,16 @@ Future<void> main(List<String> arguments) async {
         darkTaskbar: desktop.system.darkTaskbar,
         quit: desktop.quit,
       ).start(),
-    Future.sync(
-      () => notifications.start(
+    Future.sync(() async {
+      await notifications.start(
         openLabel: strings.trayOpen,
         channelName: strings.notificationChannel,
-        onOpen: () => desktop?.window.show(),
-      ),
-    ),
+        onOpen: (route) => unawaited(open(route)),
+      );
+      NoticeController(container, notifications).start();
+      if (await notifications.launchRoute() case final route?) {
+        await open(route);
+      }
+    }),
   ]);
 }
