@@ -52,6 +52,10 @@ class Win32Window {
   // Returns the bounds of the client area.
   RECT GetClientArea();
 
+  // Gives the content the client area, or shrinks it to 0x0, which tells the
+  // engine that the app is hidden.
+  void SetContentVisible(bool visible);
+
  protected:
   // Handles the window's messages; subclasses extend it.
   virtual LRESULT MessageHandler(HWND window,

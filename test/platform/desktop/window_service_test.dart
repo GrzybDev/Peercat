@@ -84,26 +84,54 @@ void main() {
     expect(window.inTaskbar, isTrue);
     expect(service.mode.value, WindowMode.full);
   });
+
+  test('listens to the window only while it shows, so the system-wide '
+      'hooks behind the events are gone in the tray', () async {
+    final window = _FakeWindow();
+    final service = WindowService(
+      window,
+      firstFrameRasterized: Future.value(),
+      shown: false,
+    )..start();
+
+    expect(window.listeners, 0, reason: 'a hidden start lets go at once');
+
+    await service.show();
+    expect(window.listeners, 1);
+
+    service.hideToTray();
+    expect(window.listeners, 0);
+
+    await service.showCompact(anchor: _trayIcon, workArea: _workArea);
+    expect(window.listeners, 1, reason: 'the compact window hides on blur');
+  });
 }
 
 class _FakeWindow extends Fake implements Window {
   final calls = <String>[];
-  final _listeners = <FutureOr<void> Function(WindowEvent)>[];
+  final _listeners = <int, FutureOr<void> Function(WindowEvent)>{};
+  int _added = 0;
   Rectangle _bounds = _fullBounds;
   bool onTop = false;
   bool inTaskbar = true;
 
+  int get listeners => _listeners.length;
+
   void emit(WindowEvent event) {
-    for (final listener in _listeners) {
+    for (final listener in [..._listeners.values]) {
       unawaited(Future.sync(() => listener(event)));
     }
   }
 
   @override
   ListenerId addListener(FutureOr<void> Function(WindowEvent) callback) {
-    _listeners.add(callback);
-    return _listeners.length;
+    _listeners[++_added] = callback;
+    return _added;
   }
+
+  @override
+  bool removeListener(ListenerId listenerId) =>
+      _listeners.remove(listenerId) != null;
 
   @override
   set titleBarStyle(TitleBarStyle value) {}

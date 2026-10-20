@@ -24,7 +24,8 @@ class WindowService {
   /// [shown] whether the window starts shown rather than in the tray.
   new(Window window, {required this._firstFrameRasterized, bool shown = true})
     : _window = window,
-      visible = ValueNotifier(shown);
+      visible = ValueNotifier(shown),
+      shownOnce = ValueNotifier(shown);
 
   /// The compact window's size, in logical pixels.
   static const compactSize = Size(380, 600);
@@ -38,12 +39,17 @@ class WindowService {
   Rectangle? _fullBounds;
   bool _fullMaximized = false;
   DateTime? _compactHiddenAt;
+  ListenerId? _listener;
 
   /// Whether the window is maximised.
   final ValueNotifier<bool> maximized = ValueNotifier(false);
 
   /// Whether the window is shown rather than hidden in the tray.
   final ValueNotifier<bool> visible;
+
+  /// Whether the window has shown since Peercat started; started in the
+  /// tray, it has not until the user opens it.
+  final ValueNotifier<bool> shownOnce;
 
   /// Whether the window shows the full app or the compact tray window.
   final ValueNotifier<WindowMode> mode = ValueNotifier(.full);
@@ -62,24 +68,39 @@ class WindowService {
   /// Replaces the system title bar with the app's own and hands closing the
   /// window to [onCloseRequested].
   void start() {
-    _window
-      ..titleBarStyle = TitleBarStyle.hidden
-      ..addListener((event) {
-        switch (event) {
-          case WindowCloseRequestedEvent(:final request) when !_quitting:
-            request.cancel();
-            mode.value == .compact
-                ? hideToTray()
-                : (onCloseRequested ?? hideToTray)();
-          case WindowMaximizedEvent() || WindowRestoredEvent():
-            maximized.value = _window.isMaximized;
-          case WindowBlurredEvent() when mode.value == .compact:
-            _compactHiddenAt = DateTime.now();
-            hideToTray();
-          default:
-        }
-      });
+    _window.titleBarStyle = TitleBarStyle.hidden;
     maximized.value = _window.isMaximized;
+    // nativeapi hooks window events of every program as soon as it starts;
+    // they wake Peercat at each move of the mouse or a window elsewhere. The
+    // hooks go with the last listener, so a hidden start listens once to let
+    // go.
+    _listen();
+    if (!visible.value) _unlisten();
+  }
+
+  void _listen() {
+    _listener ??= _window.addListener((event) {
+      switch (event) {
+        case WindowCloseRequestedEvent(:final request) when !_quitting:
+          request.cancel();
+          mode.value == .compact
+              ? hideToTray()
+              : (onCloseRequested ?? hideToTray)();
+        case WindowMaximizedEvent() || WindowRestoredEvent():
+          maximized.value = _window.isMaximized;
+        case WindowBlurredEvent() when mode.value == .compact:
+          _compactHiddenAt = DateTime.now();
+          hideToTray();
+        default:
+      }
+    });
+  }
+
+  // Hidden, the window needs no events: the user can neither close nor
+  // resize it, and the tray brings it back.
+  void _unlisten() {
+    if (_listener case final listener?) _window.removeListener(listener);
+    _listener = null;
   }
 
   /// Brings the full window to the front, also from the tray or the compact
@@ -88,6 +109,7 @@ class WindowService {
     // Under --minimized a launch or a tray click can come before the first
     // frame, and a window shown then presents a surface never drawn to.
     await _firstFrameRasterized;
+    _listen();
     _leaveCompact();
     _window
       ..isVisibleInTaskbar = true
@@ -98,6 +120,7 @@ class WindowService {
       _window.maximize();
     }
     visible.value = true;
+    shownOnce.value = true;
   }
 
   /// Shows the compact window next to the tray icon.
@@ -109,6 +132,7 @@ class WindowService {
     required Rectangle workArea,
   }) async {
     await _firstFrameRasterized;
+    _listen();
     if (mode.value == .full) {
       _fullMaximized = _window.isMaximized;
       if (_fullMaximized) _window.unmaximize();
@@ -123,6 +147,7 @@ class WindowService {
       ..show()
       ..focus();
     visible.value = true;
+    shownOnce.value = true;
   }
 
   /// Hides the window to the tray when the user has it in front, otherwise
@@ -142,6 +167,7 @@ class WindowService {
       ..isVisibleInTaskbar = false;
     // Hidden, the window takes back its full size for the next show.
     _leaveCompact();
+    _unlisten();
     visible.value = false;
   }
 

@@ -8,6 +8,7 @@ import 'package:peercat/data/preferences.dart';
 import 'package:peercat/features/tray/tray_controller.dart';
 import 'package:peercat/platform/desktop/autostart_service.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
+import 'package:peercat/platform/desktop/process_hints.dart';
 
 /// Starting with the system, or null where the system offers none or on a
 /// phone.
@@ -31,8 +32,9 @@ class _Held extends Notifier<bool> {
 }
 
 /// Keeps the desktop integrations in step with the settings: the tray, the
-/// key combination that shows the window, starting with the system and the
-/// links and files Windows hands to Peercat.
+/// key combination that shows the window, starting with the system, the
+/// links and files the system hands to Peercat, and how much the hidden app
+/// matters to Windows.
 class DesktopController {
   /// Creates the controller.
   ///
@@ -59,6 +61,11 @@ class DesktopController {
         (_, hidden) =>
             _container.read(autostartProvider)?.setHidden(hidden: hidden),
       );
+    if (Platform.isWindows) {
+      void hint() => ProcessHints.apply(hidden: !_desktop.window.visible.value);
+      _desktop.window.visible.addListener(hint);
+      hint();
+    }
     // A development build would point the system at its build folder.
     if (Platform.isWindows && kReleaseMode) {
       _container.listen(

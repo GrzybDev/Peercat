@@ -207,15 +207,19 @@ Win32Window::MessageHandler(HWND hwnd,
       }
       return result;
     }
-    case WM_SIZE: {
-      RECT rect = GetClientArea();
-      if (child_content_ != nullptr) {
-        // Size and position the child window.
-        MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
-                   rect.bottom - rect.top, TRUE);
+    case WM_SIZE:
+      // A hidden window keeps its content at 0x0, see WM_SHOWWINDOW.
+      if (IsWindowVisible(hwnd)) {
+        SetContentVisible(true);
       }
       return 0;
-    }
+
+    case WM_SHOWWINDOW:
+      // The engine counts the content as visible while it has a size, and
+      // keeps drawing frames for it; at 0x0 the app learns it is hidden and
+      // stops them.
+      SetContentVisible(wparam != FALSE);
+      break;
 
     case WM_ACTIVATE:
       if (child_content_ != nullptr) {
@@ -257,6 +261,15 @@ void Win32Window::SetChildContent(HWND content) {
              frame.bottom - frame.top, true);
 
   SetFocus(child_content_);
+}
+
+void Win32Window::SetContentVisible(bool visible) {
+  if (child_content_ == nullptr) {
+    return;
+  }
+  RECT rect = visible ? GetClientArea() : RECT{};
+  MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
+             rect.bottom - rect.top, TRUE);
 }
 
 RECT Win32Window::GetClientArea() {

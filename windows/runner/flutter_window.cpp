@@ -57,6 +57,10 @@ bool FlutterWindow::OnCreate() {
     if (std::find(arguments.begin(), arguments.end(), "--minimized") ==
         arguments.end()) {
       this->Show();
+    } else {
+      // Drawn once for the first show, the content waits at 0x0 as if
+      // hidden, so the engine draws no more frames until then.
+      this->SetContentVisible(false);
     }
   });
 
