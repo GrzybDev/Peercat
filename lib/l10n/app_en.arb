@@ -1299,7 +1299,6 @@
   "packageNameHint": "JDownloader chooses it",
   "archivePassword": "Archive password",
   "archivePasswordHint": "None; JDownloader tries its password list",
-  "containerWaits": "The file's links go to JDownloader's link grabber and wait there to be looked over.",
   "startRightAway": "Start right away",
   "startRightAwayHint": "Off adds it without starting; the choice is remembered",
   "filesOverline": "Files · {chosen} of {count}",

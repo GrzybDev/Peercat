@@ -159,6 +159,7 @@ final class const AddChoices({
     ContainerGroup(:final file, :final type) => AddContainer(
       file.bytes,
       type,
+      destination: destination,
       startPaused: !start,
     ),
   };

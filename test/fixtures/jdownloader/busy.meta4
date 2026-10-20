@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metalink xmlns="urn:ietf:params:xml:ns:metalink">
+  <file name="busy-first.bin">
+    <size>65536</size>
+    <url>http://peercat-jd-files:8000/busy/busy-first.bin</url>
+  </file>
+  <file name="busy-second.bin">
+    <size>65536</size>
+    <url>http://peercat-jd-files:8000/busy/busy-second.bin</url>
+  </file>
+</metalink>

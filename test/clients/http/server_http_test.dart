@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -193,6 +194,45 @@ void main() {
       );
       expect(connections, hasLength(2));
     });
+  });
+
+  test('opens no more connections than allowed and queues the other '
+      'requests', () async {
+    final connections = <int>{};
+    var open = 0;
+    var most = 0;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0)
+      ..listen((request) async {
+        connections.add(request.connectionInfo!.remotePort);
+        most = max(most, ++open);
+        await request.drain<void>();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        open--;
+        request.response.write(_body);
+        await request.response.close();
+      });
+    final capped = ServerHttp(
+      baseUri: Uri.parse('http://127.0.0.1:${server.port}'),
+      maxConnections: 2,
+    );
+    addTearDown(() async {
+      capped.dio.close(force: true);
+      await server.close(force: true);
+    });
+
+    final answers = await Future.wait([
+      for (var i = 0; i < 5; i++)
+        capped.post(
+          '/rpc',
+          readOnly: true,
+          data: '{}',
+          options: Options(responseType: .plain),
+        ),
+    ]);
+
+    expect([for (final answer in answers) answer.data], everyElement(_body));
+    expect(most, 2);
+    expect(connections, hasLength(2));
   });
 
   test('sends a read once when the answer is not HTTP, as from another '

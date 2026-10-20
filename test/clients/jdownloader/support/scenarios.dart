@@ -183,8 +183,9 @@ Future<void> commandsScenario(JDownloaderClient client, ScenarioRun run) async {
     'add container',
     () => client.add(
       AddContainer(
-        File('test/fixtures/jdownloader/samples.meta4').readAsBytesSync(),
+        File('test/fixtures/jdownloader/busy.meta4').readAsBytesSync(),
         ContainerType.meta4,
+        destination: '/output/From busy container',
       ),
     ),
   );

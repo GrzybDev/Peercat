@@ -94,6 +94,20 @@ final class JDownloaderClient
   // takes up to a kilobyte.
   static const _page = 500;
   static const _freeSpaceAge = Duration(minutes: 1);
+  static const _crawlCheck = Duration(milliseconds: 500);
+  static const _crawlChecks = 20;
+
+  // The package list, its links and the toolbar are read again on a change
+  // of the structure or of the running packages, and else at this pace;
+  // between those reads only the running packages are read.
+  static const _frontSweep = Duration(seconds: 15);
+  static const _hiddenSweep = Duration(minutes: 5);
+  static const Map<String, Object?> _bundle = {
+    'aggregatedNumbers': true,
+    'jdState': true,
+    'captchasWaiting': true,
+    'downloadProgress': null,
+  };
   static const _listenTimeout = Duration(seconds: 35);
   static const _retryPause = Duration(seconds: 5);
   static const _relayPause = Duration(seconds: 30);
@@ -127,6 +141,10 @@ final class JDownloaderClient
   final JdTransport _transport;
   final DateTime Function() _clock;
   var _structure = -1;
+  var _packages = const <Map<String, Object?>>[];
+  var _toolbar = const <String, Object?>{};
+  var _running = const <int>{};
+  DateTime? _sweptAt;
   final _links = <int, List<HosterLink>>{};
   final _seenPackages = <int, String>{};
   final _packageOfLink = <int, int>{};
@@ -157,37 +175,81 @@ final class JDownloaderClient
   @override
   Future<Snapshot> poll({PollScope scope = .front}) async {
     final now = _clock();
-    final [status, counter, packages, captchas, dialogs] = await Future.wait([
-      _call('/toolbar/getStatus'),
+    final sweptAt = _sweptAt;
+    final due =
+        sweptAt == null ||
+        now.difference(sweptAt) >=
+            (scope == .hidden ? _hiddenSweep : _frontSweep);
+    final [bundle, counter, dialogs, read] = await Future.wait([
+      _call('/polling/poll', [_bundle]),
       _call('$_downloads/getStructureChangeCounter', [_structure]),
-      _call('$_downloads/queryPackages', [packageFields]),
-      _call('/captcha/list'),
       _call('/dialogs/list'),
+      // polling/poll counts a package's finished links, not its bytes, and
+      // lists only the links transferring now; JDownloader's own sum of a
+      // package, mirrors and disabled links included, comes from this read.
+      if (!due && _running.isNotEmpty)
+        _call('$_downloads/queryPackages', [
+          {
+            ...packageFields,
+            'packageUUIDs': [..._running],
+          },
+        ])
+      else
+        Future<Object?>.value(),
     ]);
+    final events = {
+      for (final event in _maps(bundle))
+        event['eventName']: switch (event['eventData']) {
+          final Map<Object?, Object?> data => data['data'],
+          _ => null,
+        },
+    };
+    final progress = _maps(events['downloadProgress']);
+    final running = {for (final package in progress) _uuidOf(package)};
     final restructured = counter is int && counter != -1;
-    final list = _maps(packages);
-    final changed = [
-      for (final package in list)
-        if (restructured || _hasChanged(package)) _uuidOf(package),
-    ];
-    if (changed.isNotEmpty) {
-      await _refreshLinks(restructured ? null : changed, now);
+    final sweep =
+        restructured ||
+        due ||
+        !const SetEquality<int>().equals(running, _running);
+    if (sweep) {
+      final [status, packages] = await Future.wait([
+        _call('/toolbar/getStatus'),
+        _call('$_downloads/queryPackages', [packageFields]),
+      ]);
+      _toolbar = status is Map<String, Object?> ? status : const {};
+      final list = _maps(packages);
+      final changed = [
+        for (final package in list)
+          if (restructured || _hasChanged(package)) _uuidOf(package),
+      ];
+      if (changed.isNotEmpty) {
+        await _refreshLinks(restructured ? null : changed, now);
+      }
+      if (restructured) _structure = counter;
+      _forgetPackagesBut({for (final package in list) _uuidOf(package)});
+      for (final package in list) {
+        _seenPackages[_uuidOf(package)] = jsonEncode(package);
+      }
+      _packages = list;
+      _sweptAt = now;
+    } else {
+      final fresh = {
+        for (final package in _maps(read)) _uuidOf(package): package,
+      };
+      _packages = [
+        for (final package in _packages) fresh[_uuidOf(package)] ?? package,
+      ];
+      _followTransfers(progress);
     }
-    if (restructured) _structure = counter;
-    _forgetPackagesBut({for (final package in list) _uuidOf(package)});
-    for (final package in list) {
-      _seenPackages[_uuidOf(package)] = jsonEncode(package);
-    }
-    final toolbar = status is Map<String, Object?>
-        ? status
-        : const <String, Object?>{};
-    final limit = toolbar['limitspeed'];
-    final downloadLimit = toolbar['limit'] == true && limit is int && limit > 0
+    _running = running;
+    final limit = _toolbar['limitspeed'];
+    final downloadLimit = _toolbar['limit'] == true && limit is int && limit > 0
         ? limit
         : null;
+    final totals = events['aggregatedNumbers'];
     return Snapshot(
       items: [
-        for (final package in list)
+        for (final package in _packages)
           packageOf(
             package,
             _links[_uuidOf(package)] ?? const [],
@@ -195,21 +257,21 @@ final class JDownloaderClient
           ),
       ],
       stats: ServerStats(
-        downloadRate: switch (toolbar['speed']) {
-          final int speed => speed,
+        downloadRate: switch (totals) {
+          {'downloadSpeed': final int speed} => speed,
           _ => 0,
         },
         downloadLimit: downloadLimit,
         normalDownloadLimit: downloadLimit,
         freeBytes: await _freeBytes(now),
-        downloadsState: toolbar['pause'] == true
+        downloadsState: _toolbar['pause'] == true
             ? .paused
-            : toolbar['state'] == 'RUNNING'
+            : events['jdState'] == 'RUNNING'
             ? .running
             : .stopped,
       ),
       attention: [
-        for (final job in _maps(captchas))
+        for (final job in _maps(events['captchasWaiting']))
           captchaOf(
             job,
             serverId: serverId,
@@ -219,6 +281,26 @@ final class JDownloaderClient
         ...await _dialogsOf(dialogs, now),
       ],
     );
+  }
+
+  // Keeps the links that transfer now at the bytes and speed of polling/poll
+  // until the next read of the list brings their states.
+  void _followTransfers(List<Map<String, Object?>> progress) {
+    for (final package in progress) {
+      final uuid = _uuidOf(package);
+      final links = _links[uuid];
+      if (links == null) continue;
+      final live = {
+        for (final link in _maps(package['links'])) _uuidOf(link): link,
+      };
+      _links[uuid] = [
+        for (final link in links)
+          if (live[_intOf(link.id)] case final json?)
+            withLiveProgress(link, json)
+          else
+            link,
+      ];
+    }
   }
 
   @override
@@ -412,20 +494,61 @@ final class JDownloaderClient
             'assignJobID': true,
           },
         ]);
-      case AddContainer(:final content, :final type):
-        // The links of a container always wait in the link grabber: adding
-        // a container takes neither a folder nor a start, which the review
-        // sets on its packages.
-        await _call('$_grabber/addContainer', [
+      case AddContainer(:final content, :final type, :final destination):
+        // Adding a container takes neither a folder nor a start, and its
+        // links carry no job id: the packages it makes are those that were
+        // not in the link grabber once earlier crawls were over, and they
+        // get both after its own.
+        final settle = destination != null || !request.startPaused;
+        if (settle) await _collected();
+        final before = settle ? await _grabberPackages() : null;
+        final job = await _call('$_grabber/addContainer', [
           type.name,
           'data:application/${type.name};base64,${base64.encode(content)}',
         ]);
+        if (before == null) break;
+        await _collected(job);
+        final added = (await _grabberPackages()).difference(before).toList();
+        if (added.isEmpty) break;
+        if (destination != null) {
+          await _call('$_grabber/setDownloadDirectory', [destination, added]);
+        }
+        if (!request.startPaused) {
+          await _call('$_grabber/moveToDownloadlist', [<int>[], added]);
+        }
       case AddMagnet():
         throw const Unsupported(.addMagnet);
       case AddTorrentFile():
         throw const Unsupported(.addTorrentFile);
     }
     return const AddResult();
+  }
+
+  Future<Set<int>> _grabberPackages() async => {
+    for (final package in _maps(
+      await _call('$_grabber/queryPackages', [<String, Object?>{}]),
+    ))
+      _uuidOf(package),
+  };
+
+  // The links of a crawl reach the link grabber's packages only after it,
+  // which is waited for a while at most; without a job, for every crawl.
+  Future<void> _collected([Object? job]) async {
+    final jobIds = [if (job case {'id': final int id}) id];
+    for (var check = 0; check < _crawlChecks; check++) {
+      // A crawl just asked for may not have begun yet.
+      if (job != null || check > 0) await Future<void>.delayed(_crawlCheck);
+      final [jobs, collecting] = await Future.wait([
+        _call('$_grabber/queryLinkCrawlerJobs', [
+          {'jobIds': jobIds},
+        ]),
+        _call('$_grabber/isCollecting'),
+      ]);
+      if (collecting != true &&
+          !_maps(jobs).any((job) => job['crawling'] == true)) {
+        return;
+      }
+    }
   }
 
   @override

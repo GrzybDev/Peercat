@@ -8,6 +8,7 @@ import 'package:peercat/app/app.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/add_request.dart';
+import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/domain/item.dart';
@@ -409,5 +410,54 @@ not-a-link ftp:/broken mailto:someone@example.org
     expect(rename.id, const ItemId('nas', 'new'));
     expect(rename.name, 'Invented (2026)');
     expect(newTrackers(groups.single, const []), ['http://a.example/announce']);
+  });
+
+  testWidgets('a link container goes to JDownloader with the chosen folder '
+      'and the choice to start it', (tester) async {
+    await _phone(tester);
+    final computer = FakeClient(
+      serverId: 'computer',
+      kind: .jdownloader,
+      capabilities: const {Capability.addLinks, Capability.addContainers},
+    )..results.add(const Snapshot(items: [], stats: ServerStats()));
+    final container = await pumpPeercat(
+      tester,
+      profiles: [
+        ServerProfile(
+          id: 'computer',
+          name: 'Computer',
+          connection: JDownloaderLocalConnection(
+            address: Uri.parse('http://192.168.1.30:3128'),
+          ),
+        ),
+      ],
+      factory: FakeClientFactory({'computer': computer}),
+    );
+    final metalink = Uint8List.fromList(utf8.encode('<metalink/>'));
+    unawaited(
+      container
+          .read(routerProvider)
+          .push(
+            '/add',
+            extra: AddIntake(
+              groups: parseFiles([
+                PickedFile(name: 'Holiday.meta4', bytes: metalink),
+              ]),
+            ),
+          ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '/output/Holiday');
+    await tester.pumpAndSettle();
+    expect(find.text('Start right away'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    final request = computer.added.single as AddContainer;
+    expect(request.content, metalink);
+    expect(request.type, ContainerType.meta4);
+    expect(request.destination, '/output/Holiday');
+    expect(request.startPaused, isFalse);
   });
 }

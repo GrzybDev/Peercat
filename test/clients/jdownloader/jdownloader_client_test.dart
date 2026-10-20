@@ -123,6 +123,18 @@ void main() {
       },
     );
 
+    test('reports no negative speed, which JDownloader sends for a package '
+        'without a connection yet', () {
+      final second = run.results['second poll']! as Snapshot;
+
+      expect([
+        for (final item in [...firstPoll().items, ...second.items]) ...[
+          item.downloadRate,
+          for (final link in links(item)) link.downloadRate,
+        ],
+      ], everyElement(isNonNegative));
+    });
+
     test('reports the speed, the state and the free space of the server', () {
       final stats = firstPoll().stats;
 
@@ -155,28 +167,45 @@ void main() {
       );
     });
 
-    test('fetches again only the links of packages that may have changed', () {
-      final linkQueries = [
-        for (final call in run.calls['second poll']!)
-          if (call.path == '/downloadsV2/queryLinks')
-            (call.params.single! as Map)['packageUUIDs'],
+    test('reads the packages, their links and the toolbar first, and '
+        'between those reads asks only for the progress bundle, the '
+        'structure counter, the dialogs and the running packages', () {
+      List<String> paths(String step) => [
+        for (final call in run.calls[step]!) call.path,
       ];
       final second = run.results['second poll']! as Snapshot;
 
-      expect(linkQueries, [
-        [
-          int.parse(item('Slow large').id.nativeId),
-          int.parse(item('Duplicate').id.nativeId),
-        ],
+      expect(
+        paths('first poll'),
+        containsAll([
+          '/polling/poll',
+          '/toolbar/getStatus',
+          '/downloadsV2/queryPackages',
+          '/downloadsV2/queryLinks',
+        ]),
+      );
+      expect(paths('second poll'), [
+        '/polling/poll',
+        '/downloadsV2/getStructureChangeCounter',
+        '/dialogs/list',
+        '/downloadsV2/queryPackages',
       ]);
+      final running = run.calls['second poll']!.last.params.single! as Map;
+      expect(
+        running['packageUUIDs'],
+        unorderedEquals([
+          for (final item in firstPoll().items)
+            if (item.state == ItemState.downloading)
+              int.parse(item.id.nativeId),
+        ]),
+      );
       expect(
         [for (final item in second.items) links(item).length],
         [for (final item in firstPoll().items) links(item).length],
       );
       expect(
-        run.calls['second poll'],
-        isNot(contains(predicate((call) => '$call'.contains('dialogs/get')))),
-        reason: 'known dialogs are not fetched again',
+        second.items.firstWhere((item) => item.name == 'Slow large').state,
+        ItemState.downloading,
       );
     });
 
@@ -298,10 +327,14 @@ void main() {
         [uuid('Notes archive')],
         -1,
       ]);
+      // At the top, the archive is followed by the first of the others.
+      final next = before().items.firstWhere(
+        (item) => item.name != 'Notes archive',
+      );
       expect(down.last, [
         '/downloadsV2/movePackages',
         [uuid('Notes archive')],
-        uuid('Finished and missing'),
+        uuid(next.name),
       ]);
       expect(sent('move to bottom').last, [
         '/downloadsV2/movePackages',
@@ -445,17 +478,50 @@ void main() {
       ]);
     });
 
-    test('adds a container as a data URL of its kind', () {
-      final content = File('test/fixtures/jdownloader/samples.meta4')
+    test('adds a container as a data URL of its kind once earlier crawls are '
+        'over and, after its own, moves the packages it made to the chosen '
+        'folder and the download list', () {
+      const folder = '/output/From busy container';
+      final content = File('test/fixtures/jdownloader/busy.meta4')
           .readAsBytesSync();
+      final calls = sent('add container');
+      final add = calls.indexWhere(
+        (call) => call.first == '/linkgrabberv2/addContainer',
+      );
+      final after = run.results['poll after']! as Snapshot;
 
-      expect(sent('add container'), [
+      expect(
+        {for (final call in calls.take(add - 1)) call.first},
+        {'/linkgrabberv2/queryLinkCrawlerJobs', '/linkgrabberv2/isCollecting'},
+      );
+      expect(calls.sublist(add - 1, add + 2), [
+        ['/linkgrabberv2/queryPackages', <String, Object?>{}],
         [
           '/linkgrabberv2/addContainer',
           'meta4',
           'data:application/meta4;base64,${base64.encode(content)}',
         ],
+        [
+          '/linkgrabberv2/queryLinkCrawlerJobs',
+          {'jobIds': hasLength(1)},
+        ],
       ]);
+      final [..., packages, directory, move] = calls;
+      expect(packages, ['/linkgrabberv2/queryPackages', <String, Object?>{}]);
+      expect(directory, [
+        '/linkgrabberv2/setDownloadDirectory',
+        folder,
+        hasLength(2),
+      ]);
+      expect(move, [
+        '/linkgrabberv2/moveToDownloadlist',
+        <int>[],
+        directory[2],
+      ]);
+      expect([
+        for (final item in after.items)
+          if (item.savePath == folder) item.name,
+      ], hasLength(2));
     });
 
     test('removes with the data through cleanup and without it plainly', () {
@@ -657,6 +723,171 @@ void main() {
 
       expect(snapshot.items, isEmpty);
       expect(snapshot.stats.freeBytes, isNull);
+    });
+
+    test('shows a running package at the figure JDownloader gives it, also '
+        'between the reads of the list, with mirrors and when a part ends and '
+        'the next one starts', () async {
+      const package = 1792600000100;
+      const parts = [1792600000101, 1792600000102, 1792600000103];
+      const mirror = 1792600000104;
+      const sizes = [550000000, 300000000, 150000000];
+      const total = 1000000000;
+      const speed = 400000;
+      var now = DateTime.utc(2026, 10, 22, 21);
+      final loaded = [550000000, 296000000, 0];
+      const mirrorLoaded = 140000000;
+      var active = 1;
+      // JDownloader counts each file once, at its furthest mirror.
+      int done() =>
+          loaded[0] +
+          loaded[1] +
+          (loaded[2] > mirrorLoaded ? loaded[2] : mirrorLoaded);
+      int eta() => (total - done()) ~/ speed;
+      Map<String, Object?> link(int index) => {
+        'packageUUID': package,
+        'uuid': parts[index],
+        'name': 'copperwing.part${index + 1}.rar',
+        'host': 'cloud.example.net',
+        'enabled': true,
+        'bytesTotal': sizes[index],
+        'bytesLoaded': loaded[index],
+        if (loaded[index] == sizes[index]) ...{
+          'finished': true,
+          'finishedDate': 1792590000000,
+          'status': 'Finished',
+          'advancedStatus': {
+            'FinalLinkState': {'label': 'Finished', 'id': 'FINISHED'},
+          },
+        } else if (index == active) ...{
+          'running': true,
+          'speed': speed,
+          'status': 'Download',
+          'advancedStatus': {
+            'PluginProgress': {
+              'current': loaded[index],
+              'total': sizes[index],
+              'label': 'Download',
+              'id': 'DOWNLOAD',
+            },
+          },
+        },
+      };
+      final device = _FakeTransport(
+        reachesDevice: true,
+        answer: (path, params) async => switch (path) {
+          '/downloadsV2/getStructureChangeCounter' =>
+            params.single == -1 ? 1792600000000 : -1,
+          '/polling/poll' => [
+            {
+              'eventName': 'downloadProgress',
+              'eventData': {
+                // As JDownloader sends it: only the link transferring now,
+                // "done" of the package counting its finished links and
+                // "eta" of a link being its finish date.
+                'data': [
+                  {
+                    'uuid': package,
+                    'done': active,
+                    'speed': speed,
+                    'eta': eta(),
+                    'links': [
+                      {
+                        'uuid': parts[active],
+                        'done': loaded[active],
+                        'speed': speed,
+                        'eta': -1,
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+          '/downloadsV2/queryPackages' => [
+            {
+              'uuid': package,
+              'name': 'Copperwing',
+              'running': true,
+              'enabled': true,
+              'bytesLoaded': done(),
+              'bytesTotal': total,
+              'speed': speed,
+              'eta': eta(),
+            },
+          ],
+          '/downloadsV2/queryLinks' => [
+            for (var i = 0; i < 3; i++) link(i),
+            {
+              'packageUUID': package,
+              'uuid': mirror,
+              'name': 'copperwing.part3.rar',
+              'host': 'mirror.example.org',
+              'enabled': true,
+              'bytesTotal': sizes[2],
+              'bytesLoaded': mirrorLoaded,
+              'status': 'Connection lost',
+              'advancedStatus': {
+                'FinalLinkState': {'label': 'Failed', 'id': 'FAILED'},
+              },
+            },
+          ],
+          '/toolbar/getStatus' => <String, Object?>{},
+          _ => <Object?>[],
+        },
+      );
+      final client = JDownloaderClient('desk', device, clock: () => now);
+
+      // Polls every 5 s; the list is read at 0 s and 15 s, and the second part
+      // ends just before the poll at 10 s.
+      final packages = <DownloadItem>[];
+      final figures = <int>[];
+      ItemDetails? details;
+      for (var poll = 0; poll < 5; poll++) {
+        packages.add((await client.poll()).items.single);
+        figures.add(done());
+        if (poll == 1) details = await client.details(packages.last.id);
+        now = now.add(const Duration(seconds: 5));
+        loaded[active] += 5 * speed;
+        if (loaded[active] >= sizes[active]) active++;
+      }
+
+      expect(figures, [986000000, 988000000, 990000000, 990000000, 990000000]);
+      expect([for (final item in packages) item.doneBytes], figures);
+      expect(
+        [for (final item in packages) item.progress],
+        [for (final bytes in figures) bytes / total],
+      );
+      expect(
+        (details! as PackageDetails).item.doneBytes,
+        packages[1].doneBytes,
+        reason: 'the details and the list show the same package',
+      );
+      List<HosterLink> links(DownloadItem item) =>
+          (item.extras as PackageExtras).links;
+      expect(
+        [
+          for (final (poll, item) in packages.indexed)
+            links(item)[poll < 2 ? 1 : 2].doneBytes,
+        ],
+        [296000000, 298000000, 0, 2000000, 4000000],
+        reason: 'the part that transfers shows its live bytes',
+      );
+      expect(
+        links(packages[2])[1].doneBytes,
+        298000000,
+        reason: 'a part that ended keeps its last bytes until the next read',
+      );
+      expect(
+        [for (final link in links(packages.last)) link.state],
+        [
+          ItemState.finished,
+          ItemState.finished,
+          ItemState.downloading,
+          ItemState.error,
+        ],
+      );
+      expect(links(packages.last)[2].downloadRate, speed);
     });
 
     test('decodes the captcha image, with or without "data:"', () async {

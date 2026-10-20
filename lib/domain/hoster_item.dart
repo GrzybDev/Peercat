@@ -97,6 +97,34 @@ final class const HosterLink({
   /// Creates a link.
   this;
 
+  /// Returns this link with newer progress.
+  ///
+  /// [doneBytes] the bytes already downloaded.
+  /// [downloadRate] the download speed.
+  HosterLink withProgress({
+    required int? doneBytes,
+    required int downloadRate,
+  }) => HosterLink(
+    id: id,
+    name: name,
+    state: state,
+    rawState: rawState,
+    statusText: statusText,
+    host: host,
+    url: url,
+    sizeBytes: sizeBytes,
+    doneBytes: doneBytes,
+    downloadRate: downloadRate,
+    eta: eta,
+    waitUntil: waitUntil,
+    enabled: enabled,
+    priority: priority,
+    availability: availability,
+    errorText: errorText,
+    addedAt: addedAt,
+    finishedAt: finishedAt,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is HosterLink &&

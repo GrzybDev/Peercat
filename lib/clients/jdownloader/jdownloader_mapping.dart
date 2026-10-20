@@ -69,7 +69,7 @@ HosterLink linkOf(
     url: json['url'] as String?,
     sizeBytes: bytesTotal,
     doneBytes: bytesTotal == null ? null : _int(json['bytesLoaded']),
-    downloadRate: _int(json['speed']) ?? 0,
+    downloadRate: _speed(json),
     eta: state == .downloading ? _seconds(json['eta']) : null,
     waitUntil: wait == null ? null : now.add(wait),
     enabled: json['enabled'] == true,
@@ -80,6 +80,18 @@ HosterLink linkOf(
     finishedAt: _date(json['finishedDate']),
   );
 }
+
+/// Returns a link with the bytes and speed that JDownloader's polling reports
+/// while the link transfers; it keeps its time left, as the polling's "eta"
+/// of a link is its finish date.
+///
+/// [link] the link as the last read of the list gave it.
+/// [json] the link's entry in the download progress of polling/poll.
+HosterLink withLiveProgress(HosterLink link, Map<String, Object?> json) =>
+    link.withProgress(
+      doneBytes: link.sizeBytes == null ? null : _int(json['done']),
+      downloadRate: _speed(json),
+    );
 
 /// Reads a package of the download list with its links.
 ///
@@ -112,7 +124,7 @@ DownloadItem packageOf(
         : (bytesLoaded / bytesTotal).clamp(0, 1).toDouble(),
     sizeBytes: bytesTotal,
     doneBytes: bytesTotal == null ? null : bytesLoaded,
-    downloadRate: _int(json['speed']) ?? 0,
+    downloadRate: _speed(json),
     eta: state == .downloading ? _seconds(json['eta']) : null,
     addedAt: added.isEmpty ? null : added.min,
     finishedAt: state == .finished && finished.isNotEmpty ? finished.max : null,
@@ -440,6 +452,9 @@ int? _positive(Object? value) {
   final number = _int(value);
   return number == null || number < 0 ? null : number;
 }
+
+// JDownloader sends -1 for a package or link that has no connection yet.
+int _speed(Map<String, Object?> json) => _positive(json['speed']) ?? 0;
 
 Duration? _seconds(Object? value) {
   final seconds = _int(value);

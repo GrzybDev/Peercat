@@ -367,10 +367,12 @@ final class MyJDownloaderSession {
     }
   }
 
+  // Two sockets carry a poll's calls without opening more on every tick.
   static ServerHttp _relayHttp() => ServerHttp(
     baseUri: myJDownloaderServer,
     timeout: const Duration(seconds: 20),
     idleTimeout: jdIdleTimeout,
+    maxConnections: 2,
   );
 }
 

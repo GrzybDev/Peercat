@@ -19,6 +19,8 @@ final class ServerHttp {
   /// [password] the password for HTTP authentication, if any.
   /// [pinnedCertificate] the SHA-256 fingerprint of a trusted self-signed
   /// certificate, if any.
+  /// [_maxConnections] how many connections may be open at once; more
+  /// requests wait for one to be free.
   new({
     required Uri baseUri,
     Duration timeout = const Duration(seconds: 15),
@@ -26,6 +28,7 @@ final class ServerHttp {
     String? username,
     String? password,
     String? pinnedCertificate,
+    this._maxConnections,
   }) : _pinnedCertificate = pinnedCertificate?.toLowerCase() {
     dio = Dio(
       BaseOptions(
@@ -47,6 +50,7 @@ final class ServerHttp {
   late final Dio dio;
 
   final Duration _idleTimeout;
+  final int? _maxConnections;
   final String? _pinnedCertificate;
   X509Certificate? _rejectedCertificate;
 
@@ -142,6 +146,7 @@ final class ServerHttp {
 
   HttpClient _createClient() => HttpClient()
     ..idleTimeout = _idleTimeout
+    ..maxConnectionsPerHost = _maxConnections
     ..badCertificateCallback = (certificate, host, port) {
       if (_pinnedCertificate == fingerprintOf(certificate)) return true;
       _rejectedCertificate = certificate;

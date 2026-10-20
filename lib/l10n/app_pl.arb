@@ -516,7 +516,6 @@
   "packageNameHint": "Wybierze ją JDownloader",
   "archivePassword": "Hasło archiwów",
   "archivePasswordHint": "Brak; JDownloader spróbuje swojej listy haseł",
-  "containerWaits": "Linki z pliku trafią do Kolekcjonera linków JDownloadera i tam poczekają na przejrzenie.",
   "startRightAway": "Rozpocznij od razu",
   "startRightAwayHint": "Wyłączone = dodaj bez uruchamiania; wybór jest zapamiętywany",
   "filesOverline": "Pliki · {chosen} z {count}",

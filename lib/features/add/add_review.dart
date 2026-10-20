@@ -632,7 +632,6 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
     final startDefault = ref.watch(
       settingsProvider.select((s) => s.startRightAway),
     );
-    final container = group is ContainerGroup;
     final head = <Widget>[
       _GroupHeader(group: group),
       if (group is TorrentGroup) ...[
@@ -653,14 +652,12 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
         selected: server.id,
         onSelected: (id) => _update(() => _draft.server = id),
       ),
-      if (!container) ...[
-        Overline(strings.targetFolder),
-        _FolderField(
-          server: server,
-          controller: _draft.folder,
-          onChanged: () => _draft.folderTouched = true,
-        ),
-      ],
+      Overline(strings.targetFolder),
+      _FolderField(
+        server: server,
+        controller: _draft.folder,
+        onChanged: () => _draft.folderTouched = true,
+      ),
       if (group is LinksGroup) ...[
         Overline(strings.packageOverline),
         GroupCard(
@@ -688,30 +685,24 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
           ],
         ),
       ],
-      if (!container && capabilities.contains(Capability.labels))
+      if (capabilities.contains(Capability.labels))
         _LabelsRow(
           server: server,
           labels: _draft.labels,
           onChanged: (labels) => _update(() => _draft.labels = labels),
         ),
-      if (container)
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: _Note(strings.containerWaits),
-        )
-      else
-        SwitchListTile(
-          contentPadding: const EdgeInsets.only(top: 8),
-          title: Text(strings.startRightAway),
-          subtitle: Text(strings.startRightAwayHint),
-          value: _draft.start ?? startDefault,
-          onChanged: (value) {
-            _update(() => _draft.start = value);
-            ref
-                .read(settingsProvider.notifier)
-                .update((s) => s.copyWith(startRightAway: value));
-          },
-        ),
+      SwitchListTile(
+        contentPadding: const EdgeInsets.only(top: 8),
+        title: Text(strings.startRightAway),
+        subtitle: Text(strings.startRightAwayHint),
+        value: _draft.start ?? startDefault,
+        onChanged: (value) {
+          _update(() => _draft.start = value);
+          ref
+              .read(settingsProvider.notifier)
+              .update((s) => s.copyWith(startRightAway: value));
+        },
+      ),
     ];
     final list = <Widget>[
       if (group case TorrentGroup(:final torrent))
