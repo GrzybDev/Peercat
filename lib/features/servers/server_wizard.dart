@@ -23,6 +23,7 @@ import 'package:peercat/data/secret_store.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/servers/connection_test.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
+import 'package:peercat/features/sessions/client_factory.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 /// Adds the sample servers, for trying Peercat without a server.
@@ -712,6 +713,7 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
       final signIn = await MyJDownloaderSession.signIn(
         email: email,
         password: password,
+        appKey: peercatAppKey,
       );
       if (!mounted) return;
       final devices = signIn.devices.where((device) => device.type == 'jd');

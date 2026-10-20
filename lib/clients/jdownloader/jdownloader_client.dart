@@ -39,17 +39,24 @@ final class JDownloaderClient
   /// [serverId] the id of the server profile.
   /// [connection] the account's device.
   /// [secrets] the account's stored secrets.
+  /// [appKey] the key Peercat identifies itself with, from
+  /// [myJDownloaderAppKey].
   /// [onSecretsChanged] receives the secrets of each renewed session, to
   /// store them.
   factory myJDownloader({
     required String serverId,
     required MyJDownloaderConnection connection,
     required MyJDownloaderSecrets secrets,
+    required String appKey,
     void Function(MyJDownloaderSecrets secrets)? onSecretsChanged,
   }) => JDownloaderClient(
     serverId,
     MyJDownloaderTransport(
-      MyJDownloaderSession(secrets, onSecretsChanged: onSecretsChanged),
+      MyJDownloaderSession(
+        secrets,
+        appKey: appKey,
+        onSecretsChanged: onSecretsChanged,
+      ),
       connection.deviceId,
       preferDirect: connection.preferDirect,
     ),

@@ -9,6 +9,7 @@ import 'package:peercat/clients/jdownloader/jdownloader_client.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_mapping.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_transport.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_secrets.dart';
+import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
 import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
@@ -18,6 +19,8 @@ import 'package:peercat/domain/server.dart';
 import '../http/connection_failures.dart';
 import 'support/recorded_api.dart';
 import 'support/scenarios.dart';
+
+final String _appKey = myJDownloaderAppKey(version: '1.0.0', os: 'windows');
 
 void main() {
   group('against recorded JDownloader answers', () {
@@ -622,6 +625,7 @@ void main() {
           regainToken: 'e5f6a7b8',
           serverToken: Uint8List(32),
         ),
+        appKey: _appKey,
       ),
     ),
   ]) {

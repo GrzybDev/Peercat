@@ -10,6 +10,8 @@ import 'package:peercat/clients/jdownloader/my_jdownloader_transport.dart';
 import '../http/connection_failures.dart';
 import 'support/fake_my_jdownloader.dart';
 
+final String _appKey = myJDownloaderAppKey(version: '1.0.0', os: 'windows');
+
 void main() {
   late FakeMyJDownloader server;
   late MyJDownloaderSession session;
@@ -38,9 +40,14 @@ void main() {
     final signIn = await MyJDownloaderSession.signIn(
       email: 'cat@example.org',
       password: 'claws',
+      appKey: _appKey,
       relay: server.http(),
     );
-    session = MyJDownloaderSession(signIn.secrets, relay: server.http());
+    session = MyJDownloaderSession(
+      signIn.secrets,
+      appKey: _appKey,
+      relay: server.http(),
+    );
     reachable = {'http://192.168.1.10:41234'};
     slow = {};
     broken = [];

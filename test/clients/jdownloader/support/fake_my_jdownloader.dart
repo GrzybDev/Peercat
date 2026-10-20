@@ -54,6 +54,12 @@ final class FakeMyJDownloader implements HttpClientAdapter {
   /// Every path called, with `/my/` server calls and `/t_` device calls.
   final calls = <String>[];
 
+  /// Every server call's path and query as sent, signature included.
+  final queries = <String>[];
+
+  /// The app key of the current session, as the server decoded it.
+  String? appKey;
+
   /// The origin of every call, to tell the relay from direct connections.
   final origins = <String>[];
 
@@ -113,6 +119,7 @@ final class FakeMyJDownloader implements HttpClientAdapter {
 
   ResponseBody _server(Uri uri) {
     final query = uri.query;
+    queries.add('${uri.path}?$query');
     final signed = query.substring(0, query.lastIndexOf('&signature='));
     final params = uri.queryParameters;
     final rid = int.parse(params['rid']!);
@@ -141,6 +148,7 @@ final class FakeMyJDownloader implements HttpClientAdapter {
         final previous = uri.path == '/my/connect'
             ? _loginSecret
             : _serverToken;
+        appKey = params['appkey'];
         session = (++_issued).toRadixString(16).padLeft(40, '0');
         _regain = 'feed${_issued.toRadixString(16).padLeft(36, '0')}';
         _serverToken = sessionKeyOf(previous, session!);
@@ -148,6 +156,11 @@ final class FakeMyJDownloader implements HttpClientAdapter {
         answer
           ..['sessiontoken'] = session
           ..['regaintoken'] = _regain;
+      case '/my/getsessioninfo':
+        // The relay keeps app keys in lower case.
+        answer
+          ..['sessionToken'] = params['queryToken']
+          ..['appKey'] = appKey?.toLowerCase();
       case '/my/listdevices':
         answer['list'] = [
           {'id': deviceId, 'type': 'jd', 'name': 'JDownloader@desk'},

@@ -1,10 +1,21 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart' show appBuildName;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:peercat/clients/demo/demo_client.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_client.dart';
+import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
 import 'package:peercat/clients/transmission/transmission_client.dart';
 import 'package:peercat/data/secret_store.dart';
 import 'package:peercat/domain/server.dart';
+
+/// The key this build identifies itself with to My.JDownloader, with the
+/// version from pubspec.yaml.
+final String peercatAppKey = myJDownloaderAppKey(
+  version: appBuildName!,
+  os: Platform.operatingSystem,
+);
 
 /// Connecting needs a password that is not kept.
 final class PasswordNeeded implements Exception {
@@ -66,6 +77,7 @@ final class StoredSecretsClientFactory implements ClientFactory {
           serverId: id,
           connection: connection,
           secrets: secrets,
+          appKey: peercatAppKey,
           onSecretsChanged: (renewed) =>
               _secrets.setMyJDownloader(id, renewed).ignore(),
         );

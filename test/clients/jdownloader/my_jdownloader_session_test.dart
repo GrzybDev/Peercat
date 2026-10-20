@@ -7,6 +7,8 @@ import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
 
 import 'support/fake_my_jdownloader.dart';
 
+final String _appKey = myJDownloaderAppKey(version: '1.0.0', os: 'windows');
+
 const _email = 'Cat.Tester@Example.org';
 const _password = 'claws-42';
 
@@ -24,11 +26,13 @@ void main() {
     final signIn = await MyJDownloaderSession.signIn(
       email: _email,
       password: _password,
+      appKey: _appKey,
       keepLoginSecret: keepLoginSecret,
       relay: server.http(),
     );
     return MyJDownloaderSession(
       signIn.secrets,
+      appKey: _appKey,
       relay: server.http(),
       onSecretsChanged: onSecretsChanged,
     );
@@ -45,6 +49,7 @@ void main() {
       final signIn = await MyJDownloaderSession.signIn(
         email: _email,
         password: _password,
+        appKey: _appKey,
         relay: server.http(),
       );
 
@@ -62,10 +67,42 @@ void main() {
       expect(signIn.devices.single.name, 'JDownloader@desk');
     });
 
+    test('names Peercat, its version and system in a query signed exactly '
+        'as sent, and reads the name back as the server keeps it', () async {
+      final signIn = await MyJDownloaderSession.signIn(
+        email: _email,
+        password: _password,
+        appKey: _appKey,
+        relay: server.http(),
+      );
+      final connect = server.queries.first;
+      final rid = Uri.parse(connect).queryParameters['rid'];
+      final signed =
+          '/my/connect?email=cat.tester%40example.org'
+          '&appkey=Peercat%2F1.0.0%20(Windows)&rid=$rid';
+      final signature = signatureOf(loginSecretOf(_email, _password), signed);
+
+      expect(connect, '$signed&signature=$signature');
+      expect(server.appKey, 'Peercat/1.0.0 (Windows)');
+
+      final session = MyJDownloaderSession(
+        signIn.secrets,
+        appKey: _appKey,
+        relay: server.http(),
+      );
+      server.sessionExpired = true;
+      expect(await session.appKeyOnServer(), 'peercat/1.0.0 (windows)');
+      expect(
+        server.queries.where((query) => query.startsWith('/my/reconnect?')),
+        [startsWith('/my/reconnect?appkey=Peercat%2F1.0.0%20(Windows)&')],
+      );
+    });
+
     test('in tokens-only mode drops the login secret', () async {
       final signIn = await MyJDownloaderSession.signIn(
         email: _email,
         password: _password,
+        appKey: _appKey,
         keepLoginSecret: false,
         relay: server.http(),
       );
@@ -81,6 +118,7 @@ void main() {
         MyJDownloaderSession.signIn(
           email: _email,
           password: _password,
+          appKey: _appKey,
           relay: wrong.http(),
         ),
         throwsA(isA<Unauthorized>()),
@@ -94,6 +132,7 @@ void main() {
         MyJDownloaderSession.signIn(
           email: _email,
           password: _password,
+          appKey: _appKey,
           relay: server.http(),
         ),
         throwsA(
@@ -296,7 +335,11 @@ void main() {
     final session = await signedIn();
     final restored = MyJDownloaderSecrets.fromJson(session.secrets.toJson());
 
-    final resumed = MyJDownloaderSession(restored, relay: server.http());
+    final resumed = MyJDownloaderSession(
+      restored,
+      appKey: _appKey,
+      relay: server.http(),
+    );
 
     expect(await ping(resumed), isTrue);
     expect(restored.deviceToken, session.secrets.deviceToken);

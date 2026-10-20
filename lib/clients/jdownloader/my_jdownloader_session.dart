@@ -4,15 +4,26 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:meta/meta.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/http/server_http.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_transport.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_crypto.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_secrets.dart';
 
-/// The key Peercat identifies itself with to My.JDownloader, until AppWork
-/// issues a dedicated one.
-const myJDownloaderAppKey = 'peercat_1.0.0';
+/// The key Peercat identifies itself with to My.JDownloader, such as
+/// `Peercat/1.0.0 (Windows)`; the device sees it as the session's app.
+///
+/// [version] Peercat's version.
+/// [os] the operating system, as `Platform.operatingSystem` names it.
+String myJDownloaderAppKey({required String version, required String os}) =>
+    'Peercat/$version (${_systemNames[os] ?? os})';
+
+const _systemNames = {
+  'windows': 'Windows',
+  'linux': 'Linux',
+  'android': 'Android',
+};
 
 /// The address of the My.JDownloader server.
 final myJDownloaderServer = Uri.https('api.jdownloader.org');
@@ -51,24 +62,33 @@ final class MyJDownloaderSession {
   /// Resumes a session from stored secrets.
   ///
   /// [secrets] the stored secrets.
+  /// [appKey] the key Peercat identifies itself with, from
+  /// [myJDownloaderAppKey].
   /// [onSecretsChanged] receives the secrets of each renewed session, to
   /// store them.
   /// [relay] the connection to the server, by default [myJDownloaderServer].
-  new(MyJDownloaderSecrets secrets, {this.onSecretsChanged, ServerHttp? relay})
-    : _secrets = secrets,
-      relay = relay ?? _relayHttp();
+  new(
+    MyJDownloaderSecrets secrets, {
+    required this.appKey,
+    this.onSecretsChanged,
+    ServerHttp? relay,
+  }) : _secrets = secrets,
+       relay = relay ?? _relayHttp();
 
   /// Signs in with the account's password, which is used only here, and lists
   /// the account's devices.
   ///
   /// [email] the account's e-mail address.
   /// [password] the account's password.
+  /// [appKey] the key Peercat identifies itself with, from
+  /// [myJDownloaderAppKey].
   /// [keepLoginSecret] whether the secrets can sign in again without the
   /// password when the session cannot be renewed.
   /// [relay] the connection to the server, by default [myJDownloaderServer].
   static Future<MyJDownloaderSignIn> signIn({
     required String email,
     required String password,
+    required String appKey,
     bool keepLoginSecret = true,
     ServerHttp? relay,
   }) async {
@@ -78,7 +98,7 @@ final class MyJDownloaderSession {
     final ids = RequestIds();
     try {
       final secrets = _sessionOf(
-        await _connect(http, ids, normalizedEmail, login),
+        await _connect(http, ids, normalizedEmail, login, appKey),
         login,
         email: normalizedEmail,
         loginSecret: keepLoginSecret ? login : null,
@@ -96,6 +116,9 @@ final class MyJDownloaderSession {
   /// The connection to the server.
   final ServerHttp relay;
 
+  /// The key Peercat identifies itself with.
+  final String appKey;
+
   /// Receives the secrets of each renewed session, to store them.
   final void Function(MyJDownloaderSecrets secrets)? onSecretsChanged;
 
@@ -105,6 +128,17 @@ final class MyJDownloaderSession {
 
   /// The current secrets.
   MyJDownloaderSecrets get secrets => _secrets;
+
+  /// The app key the server holds for this session, in lower case as the
+  /// server keeps it, which the device sees.
+  @visibleForTesting
+  Future<String?> appKeyOnServer() => _withSession((secrets) async {
+    final json = await _callServer(relay, _ids, '/my/getsessioninfo', {
+      'sessiontoken': secrets.sessionToken,
+      'queryToken': secrets.sessionToken,
+    }, secrets.serverToken);
+    return json['appKey'] as String?;
+  });
 
   /// Calls a method of a device, encrypted end to end with the device's key.
   ///
@@ -179,7 +213,7 @@ final class MyJDownloaderSession {
   Future<MyJDownloaderSecrets?> _reconnected(MyJDownloaderSecrets old) async {
     try {
       final json = await _callServer(relay, _ids, '/my/reconnect', {
-        'appkey': myJDownloaderAppKey,
+        'appkey': appKey,
         'sessiontoken': old.sessionToken,
         'regaintoken': old.regainToken,
       }, old.serverToken);
@@ -197,7 +231,7 @@ final class MyJDownloaderSession {
     if (login == null) throw const Unauthorized();
     try {
       return _renewedOf(
-        await _connect(relay, _ids, old.email, login),
+        await _connect(relay, _ids, old.email, login, appKey),
         login,
         old,
       );
@@ -231,9 +265,10 @@ final class MyJDownloaderSession {
     RequestIds ids,
     String email,
     Uint8List loginSecret,
+    String appKey,
   ) => _callServer(http, ids, '/my/connect', {
     'email': email,
-    'appkey': myJDownloaderAppKey,
+    'appkey': appKey,
   }, loginSecret);
 
   static MyJDownloaderSecrets _renewedOf(
@@ -280,8 +315,10 @@ final class MyJDownloaderSession {
   ) async {
     final id = ids.next();
     final pairs = [
+      // A space goes as %20: not every decoder reads form encoding's `+` as
+      // one, and the app key has spaces.
       for (final MapEntry(key: name, :value) in query.entries)
-        '$name=${Uri.encodeQueryComponent(value)}',
+        '$name=${Uri.encodeComponent(value)}',
       'rid=$id',
     ];
     final pathAndQuery = '$path?${pairs.join('&')}';
