@@ -7,12 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
+import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/add_request.dart';
+import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/add/add_input.dart';
 import 'package:peercat/features/add/add_targets.dart';
@@ -21,7 +23,7 @@ import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
-/// Sends groups to servers.
+/// Sends groups to servers and remembers the folders used.
 final class AddSender {
   /// Creates the sender.
   ///
@@ -31,7 +33,7 @@ final class AddSender {
   /// The reference of the widget that sends.
   final WidgetRef ref;
 
-  /// The server a group goes to.
+  /// The server a group goes to unless the user picks another.
   ///
   /// [ref] the reference of a building widget.
   /// [group] the group.
@@ -51,9 +53,14 @@ final class AddSender {
     AddGroup group,
     ServerProfile server,
     AddChoices choices,
-  ) => ref
-      .read(sessionProvider(server.id).notifier)
-      .add(choices.requestFor(group));
+  ) async {
+    final session = ref.read(sessionProvider(server.id).notifier);
+    final result = await session.add(choices.requestFor(group));
+    if (choices.destination case final folder?) {
+      ref.read(folderHistoryProvider.notifier).remember(server.id, folder);
+    }
+    return result;
+  }
 }
 
 /// Each group reviewed in turn, then sent to its server; a group no server
@@ -146,7 +153,11 @@ class _AddReviewState extends ConsumerState<AddReview> {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final draft = _draft;
-    final server = AddSender.defaultServer(ref, draft.group);
+    final targets = ref.watch(addTargetsProvider(neededFor(draft.group)));
+    final settings = ref.watch(settingsProvider);
+    final server =
+        targets.where((profile) => profile.id == draft.server).firstOrNull ??
+        defaultTarget(targets, settings, draft.group);
     final many = _drafts.length > 1;
     final Widget body;
     final Widget actions;
@@ -154,7 +165,13 @@ class _AddReviewState extends ConsumerState<AddReview> {
       body = _NoServer(group: draft.group);
       actions = const SizedBox.shrink();
     } else {
-      body = _GroupForm(key: ObjectKey(draft), draft: draft, server: server);
+      body = _GroupForm(
+        key: ObjectKey(draft),
+        draft: draft,
+        server: server,
+        targets: targets,
+        onChanged: () => setState(() {}),
+      );
       final next = _nextLabel(strings);
       actions = Row(
         spacing: 8,
@@ -269,11 +286,17 @@ final class _Draft {
   new(this.group);
 
   final AddGroup group;
+  String? server;
   final folder = TextEditingController();
   bool? start;
+  Set<String> labels = const {};
+  bool folderTouched = false;
 
-  AddChoices choices({bool startDefault = true}) =>
-      AddChoices(destination: _text(folder), start: start ?? startDefault);
+  AddChoices choices({bool startDefault = true}) => AddChoices(
+    destination: _text(folder),
+    start: start ?? startDefault,
+    labels: labels,
+  );
 
   static String? _text(TextEditingController controller) {
     final value = controller.text.trim();
@@ -318,10 +341,18 @@ IconData _iconOf(AddGroup group) => switch (group) {
 };
 
 class _GroupForm extends ConsumerStatefulWidget {
-  const new({required this.draft, required this.server, super.key});
+  const new({
+    required this.draft,
+    required this.server,
+    required this.targets,
+    required this.onChanged,
+    super.key,
+  });
 
   final _Draft draft;
   final ServerProfile server;
+  final List<ServerProfile> targets;
+  final VoidCallback onChanged;
 
   @override
   ConsumerState<_GroupForm> createState() => _GroupFormState();
@@ -331,23 +362,67 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
   _Draft get _draft => widget.draft;
 
   @override
+  void initState() {
+    super.initState();
+    _fillFolder();
+  }
+
+  @override
+  void didUpdateWidget(_GroupForm old) {
+    super.didUpdateWidget(old);
+    if (old.server.id != widget.server.id) _fillFolder();
+  }
+
+  // The folder follows the server until the user types one.
+  void _fillFolder() {
+    if (_draft.folderTouched) return;
+    final settings = ref.read(settingsProvider);
+    _draft.folder.text = settings.destination == .lastUsed
+        ? ref.read(folderHistoryProvider)[widget.server.id]?.firstOrNull ?? ''
+        : '';
+  }
+
+  void _update(VoidCallback change) {
+    setState(change);
+    widget.onChanged();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final server = widget.server;
+    final info = ref.watch(sessionProvider(server.id).select((s) => s.info));
+    final capabilities = addCapabilitiesOf(server, info);
     final startDefault = ref.watch(
       settingsProvider.select((s) => s.startRightAway),
     );
     final head = <Widget>[_GroupHeader(group: _draft.group)];
     final settings = <Widget>[
+      Overline(strings.serverOverline),
+      _ServerTiles(
+        targets: widget.targets,
+        selected: server.id,
+        onSelected: (id) => _update(() => _draft.server = id),
+      ),
       Overline(strings.targetFolder),
-      _FolderField(server: server, controller: _draft.folder),
+      _FolderField(
+        server: server,
+        controller: _draft.folder,
+        onChanged: () => _draft.folderTouched = true,
+      ),
+      if (capabilities.contains(Capability.labels))
+        _LabelsRow(
+          server: server,
+          labels: _draft.labels,
+          onChanged: (labels) => _update(() => _draft.labels = labels),
+        ),
       SwitchListTile(
         contentPadding: const EdgeInsets.only(top: 8),
         title: Text(strings.startRightAway),
         subtitle: Text(strings.startRightAwayHint),
         value: _draft.start ?? startDefault,
         onChanged: (value) {
-          setState(() => _draft.start = value);
+          _update(() => _draft.start = value);
           ref
               .read(settingsProvider.notifier)
               .update((s) => s.copyWith(startRightAway: value));
@@ -424,31 +499,308 @@ class _GroupHeader extends StatelessWidget {
       .firstOrNull;
 }
 
+/// The servers that take a group, as tiles with their free space.
+class _ServerTiles extends StatelessWidget {
+  const new({
+    required this.targets,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<ServerProfile> targets;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final perRow = constraints.maxWidth >= 480 ? 3 : 2;
+      final width = (constraints.maxWidth - 8 * (perRow - 1)) / perRow;
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final profile in targets)
+            SizedBox(
+              width: width,
+              child: _ServerTile(
+                profile: profile,
+                selected: profile.id == selected,
+                onTap: () => onSelected(profile.id),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+class _ServerTile extends ConsumerWidget {
+  const new({
+    required this.profile,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ServerProfile profile;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final detail = serverDetail(context, ref, profile);
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? colors.accentSoft : colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.tile),
+          side: BorderSide(
+            color: selected ? colors.accent : colors.line,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        clipBehavior: .antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+            child: Column(
+              spacing: 4,
+              children: [
+                Monogram(profile, size: 24),
+                Text(
+                  profile.name,
+                  maxLines: 1,
+                  overflow: .ellipsis,
+                  style: text.titleSmall!.copyWith(
+                    color: selected ? colors.accentText : colors.ink,
+                  ),
+                ),
+                Text(
+                  detail,
+                  maxLines: 1,
+                  overflow: .ellipsis,
+                  style: text.bodySmall!.copyWith(color: colors.muted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A server's free space, or how its connection stands while it has none.
+///
+/// [context] a context with the app's texts.
+/// [ref] the reference of a building widget.
+/// [profile] the server.
+String serverDetail(
+  BuildContext context,
+  WidgetRef ref,
+  ServerProfile profile,
+) {
+  final strings = AppLocalizations.of(context);
+  final (phase, free) = ref.watch(
+    sessionProvider(profile.id).select((s) => (s.phase, s.stats.freeBytes)),
+  );
+  if (free != null) return strings.freeSpace(Formats.of(context).bytes(free));
+  return switch (phase) {
+    .connected => strings.statusConnected,
+    .connecting => strings.statusConnecting,
+    _ => strings.statusRetrying,
+  };
+}
+
 class _FolderField extends ConsumerWidget {
-  const new({required this.server, required this.controller});
+  const new({
+    required this.server,
+    required this.controller,
+    required this.onChanged,
+  });
 
   final ServerProfile server;
   final TextEditingController controller;
+  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final text = Theme.of(context).textTheme;
+    final history = ref.watch(
+      folderHistoryProvider.select((all) => all[server.id] ?? const []),
+    );
+    final items = ref.watch(sessionProvider(server.id).select((s) => s.items));
+    final suggestions = folderSuggestions(history, items.values);
     final free = ref.watch(
       sessionProvider(server.id).select((s) => s.stats.freeBytes),
     );
-    return TextField(
-      controller: controller,
-      style: PeercatTypography.mono.copyWith(color: colors.ink, fontSize: 14),
-      decoration: InputDecoration(
-        prefixIcon: const Icon(Symbols.folder_rounded),
-        hintText: strings.serverDefaultFolder,
-        suffixText: free == null
-            ? null
-            : strings.freeSpace(Formats.of(context).bytes(free)),
-        suffixStyle: text.labelMedium!.copyWith(color: colors.goodText),
-      ),
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: 8,
+      children: [
+        TextField(
+          controller: controller,
+          onChanged: (_) => onChanged(),
+          style: PeercatTypography.mono.copyWith(
+            color: colors.ink,
+            fontSize: 14,
+          ),
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Symbols.folder_rounded),
+            hintText: strings.serverDefaultFolder,
+            suffixText: free == null
+                ? null
+                : strings.freeSpace(Formats.of(context).bytes(free)),
+            suffixStyle: text.labelMedium!.copyWith(color: colors.goodText),
+          ),
+        ),
+        if (suggestions.isNotEmpty)
+          SizedBox(
+            height: 36,
+            child: ListView(
+              scrollDirection: .horizontal,
+              children: [
+                for (final (path, count) in suggestions.take(12))
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ActionChip(
+                      avatar: Icon(
+                        history.contains(path)
+                            ? Symbols.history_rounded
+                            : Symbols.folder_rounded,
+                      ),
+                      tooltip: path,
+                      label: Text(
+                        count > 1 ? '${_leaf(path)}  $count×' : _leaf(path),
+                      ),
+                      onPressed: () {
+                        controller.text = path;
+                        onChanged();
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  static String _leaf(String path) {
+    final parts = path.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty);
+    return parts.lastOrNull ?? path;
+  }
+}
+
+class _LabelsRow extends ConsumerStatefulWidget {
+  const new({
+    required this.server,
+    required this.labels,
+    required this.onChanged,
+  });
+
+  final ServerProfile server;
+  final Set<String> labels;
+  final ValueChanged<Set<String>> onChanged;
+
+  @override
+  ConsumerState<_LabelsRow> createState() => _LabelsRowState();
+}
+
+class _LabelsRowState extends ConsumerState<_LabelsRow> {
+  final _controller = TextEditingController();
+  var _typing = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _add(String value) {
+    final label = value.trim();
+    setState(() {
+      _controller.clear();
+      _typing = false;
+    });
+    if (label.isNotEmpty) widget.onChanged({...widget.labels, label});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final items = ref.watch(
+      sessionProvider(widget.server.id).select((s) => s.items),
+    );
+    final counts = <String, int>{};
+    for (final item in items.values) {
+      for (final label in item.labels) {
+        counts[label] = (counts[label] ?? 0) + 1;
+      }
+    }
+    final known =
+        counts.keys.where((label) => !widget.labels.contains(label)).toList()
+          ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        Overline(strings.factLabels),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: .center,
+          children: [
+            for (final label in widget.labels)
+              InputChip(
+                selected: true,
+                showCheckmark: false,
+                label: Text(label),
+                onDeleted: () =>
+                    widget.onChanged(widget.labels.toSet()..remove(label)),
+              ),
+            if (!_typing)
+              ActionChip(
+                avatar: const Icon(Symbols.add_rounded),
+                label: Text(strings.labelsAdd),
+                onPressed: () => setState(() => _typing = true),
+              ),
+          ],
+        ),
+        if (_typing) ...[
+          const SizedBox(height: 8),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            onSubmitted: _add,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Symbols.sell_rounded),
+              hintText: strings.labelHint,
+            ),
+          ),
+          if (known.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final label in known.take(6))
+                    ActionChip(
+                      label: Text('$label  ${counts[label]}×'),
+                      onPressed: () => _add(label),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ],
     );
   }
 }

@@ -1251,6 +1251,7 @@
       }
     }
   },
+  "serverOverline": "Server",
   "targetFolder": "Destination folder",
   "serverDefaultFolder": "The server's default folder",
   "startRightAway": "Start right away",

@@ -503,6 +503,7 @@
   "groupTorrent": "Torrent",
   "whatMagnet": "linków magnet",
   "addAndNext": "Dodaj, dalej: {next}",
+  "serverOverline": "Serwer",
   "targetFolder": "Folder docelowy",
   "serverDefaultFolder": "Domyślny folder serwera",
   "startRightAway": "Rozpocznij od razu",

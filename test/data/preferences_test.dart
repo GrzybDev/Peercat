@@ -174,4 +174,32 @@ void main() {
     expect(container.read(settingsProvider).theme, ThemeChoice.system);
     expect(container.read(settingsProvider).addRightAway, isFalse);
   });
+
+  test('the folders chosen when adding are kept per server, newest first, '
+      'without repeats and at most eight', () async {
+    final first = await _launch();
+    final history = first.read(folderHistoryProvider.notifier);
+    for (var i = 0; i < 9; i++) {
+      history.remember('nas', '/data/$i');
+    }
+    history
+      ..remember('nas', '/data/5')
+      ..remember('seedbox', '/home/seed');
+    await pumpEventQueue();
+
+    final next = await _launch(await _stored());
+    expect(next.read(folderHistoryProvider), {
+      'nas': [
+        '/data/5',
+        '/data/8',
+        '/data/7',
+        '/data/6',
+        '/data/4',
+        '/data/3',
+        '/data/2',
+        '/data/1',
+      ],
+      'seedbox': ['/home/seed'],
+    });
+  });
 }

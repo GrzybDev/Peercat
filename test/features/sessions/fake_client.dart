@@ -131,6 +131,7 @@ final class FakeClientFactory implements ClientFactory {
 /// [labels] the labels.
 /// [finishedAt] when it finished.
 /// [errorText] the error the server reports.
+/// [savePath] the folder on the server.
 DownloadItem torrent(
   String hash, {
   String serverId = 'nas',
@@ -142,6 +143,7 @@ DownloadItem torrent(
   Set<String> labels = const {},
   DateTime? finishedAt,
   String? errorText,
+  String? savePath,
 }) => DownloadItem(
   id: ItemId(serverId, hash),
   name: name ?? hash,
@@ -155,6 +157,7 @@ DownloadItem torrent(
   labels: labels,
   finishedAt: finishedAt,
   errorText: errorText,
+  savePath: savePath,
   extras: TorrentExtras(
     infoHash: hash,
     serverNumber: 1,

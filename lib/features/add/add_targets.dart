@@ -5,6 +5,7 @@ import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/capability.dart';
+import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/add/add_input.dart';
 import 'package:peercat/features/sessions/session.dart';
@@ -42,8 +43,8 @@ final ProviderFamily<List<ServerProfile>, Capability> addTargetsProvider =
       ];
     });
 
-/// The server a group goes to: the one chosen for its kind, else the only
-/// one or the first that takes it.
+/// The server a group goes to unless the user picks another: the one chosen
+/// for its kind, else the only one or the first that takes it.
 ///
 /// [targets] the servers that take the group.
 /// [settings] the settings with the chosen servers.
@@ -58,6 +59,29 @@ ServerProfile? defaultTarget(
       targets.firstOrNull;
 }
 
+/// The folders offered for a server: those last used from Peercat, then
+/// the ones its items use most, with how many items each holds.
+///
+/// [history] the folders last used, newest first.
+/// [items] the server's items.
+List<(String, int)> folderSuggestions(
+  List<String> history,
+  Iterable<DownloadItem> items,
+) {
+  final counts = <String, int>{};
+  for (final item in items) {
+    if (item.savePath case final path? when path.isNotEmpty) {
+      counts[path] = (counts[path] ?? 0) + 1;
+    }
+  }
+  final frequent = counts.keys
+      .whereNot(history.contains)
+      .sorted((a, b) => counts[b]!.compareTo(counts[a]!));
+  return [
+    for (final path in [...history, ...frequent]) (path, counts[path] ?? 0),
+  ];
+}
+
 /// The choices of the review step for one group.
 final class const AddChoices({
   /// The folder to download to, or null for the server's default.
@@ -65,6 +89,9 @@ final class const AddChoices({
 
   /// Whether the item starts at once.
   final bool start = true,
+
+  /// The labels the item gets.
+  final Set<String> labels = const {},
 }) {
   /// Creates the choices.
   this;
@@ -77,6 +104,7 @@ final class const AddChoices({
       link,
       destination: destination,
       startPaused: !start,
+      labels: labels,
     ),
   };
 }

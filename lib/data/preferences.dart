@@ -194,3 +194,50 @@ class LastVisitNotifier extends Notifier<DateTime?> {
         .setInt(PreferenceKeys.lastVisit, moment.millisecondsSinceEpoch),
   );
 }
+
+/// The folders each server's added items went to, the last used first.
+final folderHistoryProvider =
+    NotifierProvider<FolderHistoryNotifier, Map<String, List<String>>>(
+      FolderHistoryNotifier.new,
+    );
+
+/// Remembers the folders chosen when adding, per server.
+class FolderHistoryNotifier extends Notifier<Map<String, List<String>>> {
+  static const _kept = 8;
+
+  @override
+  Map<String, List<String>> build() {
+    final stored = ref
+        .watch(preferencesProvider)
+        .getString(PreferenceKeys.folders);
+    if (stored == null) return const {};
+    try {
+      return {
+        for (final MapEntry(:key, :value)
+            in (jsonDecode(stored) as Map<String, Object?>).entries)
+          if (value is List<Object?>) key: [...value.whereType<String>()],
+      };
+    } on FormatException {
+      return const {};
+    }
+  }
+
+  /// Puts a folder first in a server's history.
+  ///
+  /// [serverId] the server profile's id.
+  /// [folder] the folder.
+  void remember(String serverId, String folder) {
+    state = {
+      ...state,
+      serverId: [
+        folder,
+        ...?state[serverId]?.where((known) => known != folder),
+      ].take(_kept).toList(),
+    };
+    unawaited(
+      ref
+          .read(preferencesProvider)
+          .setString(PreferenceKeys.folders, jsonEncode(state)),
+    );
+  }
+}
