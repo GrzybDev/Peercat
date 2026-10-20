@@ -662,6 +662,38 @@
       }
     }
   },
+  "sortAndView": "Sort and view",
+  "noLabel": "no label",
+  "sortBy": "Sort by",
+  "sortAttention": "Needs attention",
+  "sortName": "Name",
+  "sortProgress": "Progress",
+  "sortDownload": "Download",
+  "sortUpload": "Upload",
+  "sortEta": "Time left",
+  "sortRatio": "Ratio",
+  "sortSize": "Size",
+  "sortAdded": "Added",
+  "sortQueue": "Queue position",
+  "descending": "Descending",
+  "descendingHint": "most important first",
+  "ascending": "Ascending",
+  "rowDensity": "Row density",
+  "densityCompact": "Compact",
+  "densityStandard": "Standard",
+  "densityDetailed": "Detailed",
+  "densityLines": "{count, plural, =1{1 line} other{{count} lines}}",
+  "@densityLines": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "group": "Group",
+  "groupNone": "No groups",
+  "groupServer": "Server",
+  "groupLabel": "Label",
   "emptyList": "No transfers yet",
   "emptyListBody": "Added torrents and links appear here."
 }

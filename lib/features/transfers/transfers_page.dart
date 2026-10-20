@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/transfers/filter_sheet.dart';
 import 'package:peercat/features/transfers/transfer_list.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/l10n/app_localizations.dart';
@@ -39,6 +43,13 @@ class TransfersPage extends ConsumerWidget {
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: strings.sortAndView,
+            onPressed: () => unawaited(showSortSheet(context)),
+            icon: const Icon(Symbols.sort_rounded),
+          ),
+        ],
       ),
     );
   }
