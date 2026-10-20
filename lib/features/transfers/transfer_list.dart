@@ -23,6 +23,23 @@ import 'package:peercat/features/transfers/item_row.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
+/// The item whose details the desktop panel shows.
+final focusedItemProvider = NotifierProvider<FocusedItemNotifier, ItemId?>(
+  FocusedItemNotifier.new,
+);
+
+/// Chooses the item of the desktop details panel.
+class FocusedItemNotifier extends Notifier<ItemId?> {
+  @override
+  ItemId? build() => null;
+
+  /// The item shown, if any.
+  ItemId? get focused => state;
+
+  /// Shows an item's details, or none.
+  set focused(ItemId? id) => state = id;
+}
+
 /// The search field with the filter button and its count.
 class SearchRow extends ConsumerStatefulWidget {
   /// Creates the row.
@@ -316,6 +333,7 @@ class TransferList extends ConsumerWidget {
     final listing = ref.watch(listingProvider(scope));
     final density = ref.watch(settingsProvider.select((s) => s.density));
     final removals = ref.watch(pendingRemovalsProvider);
+    final focused = ref.watch(focusedItemProvider);
     final servers = ref.watch(profilesProvider.select((p) => p.length));
     final desktop = AppLayout.of(context).isDesktop;
     final rows = listing.rows;
@@ -336,6 +354,7 @@ class TransferList extends ConsumerWidget {
               id: id,
               density: density,
               showServer: scope == null && servers > 1,
+              selected: desktop && focused == id,
               removalAt: removals[id],
               desktop: desktop,
             ),
@@ -348,11 +367,12 @@ class TransferList extends ConsumerWidget {
   }
 }
 
-class _ListRow extends StatelessWidget {
+class _ListRow extends ConsumerWidget {
   const new({
     required this.id,
     required this.density,
     required this.showServer,
+    required this.selected,
     required this.removalAt,
     required this.desktop,
     super.key,
@@ -361,11 +381,12 @@ class _ListRow extends StatelessWidget {
   final ItemId id;
   final Density density;
   final bool showServer;
+  final bool selected;
   final DateTime? removalAt;
   final bool desktop;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = PeercatColors.of(context);
     Widget row(VoidCallback? open) => Column(
       children: [
@@ -373,8 +394,15 @@ class _ListRow extends StatelessWidget {
           id,
           density: density,
           showServer: showServer,
+          selected: selected,
           removalAt: removalAt,
-          onTap: open,
+          onTap: () {
+            if (desktop) {
+              ref.read(focusedItemProvider.notifier).focused = id;
+            } else {
+              open?.call();
+            }
+          },
         ),
         Divider(height: 1, thickness: 1, color: colors.line),
       ],

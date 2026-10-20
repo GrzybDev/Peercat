@@ -27,15 +27,20 @@ final FutureProviderFamily<ItemDetails, ItemId> detailsProvider = FutureProvider
       return await ref.read(sessionProvider(id.serverId).notifier).details(id);
     });
 
-/// The details of an item on a page of their own.
+/// The details of an item: a page on a phone, a panel beside or under the
+/// list on a desktop.
 class DetailsPage extends ConsumerWidget {
   /// Creates the details.
   ///
   /// [id] the item.
-  const new({required this.id, super.key});
+  /// [embedded] whether they sit in a desktop panel rather than on a page.
+  const new({required this.id, this.embedded = false, super.key});
 
   /// The item.
   final ItemId id;
+
+  /// Whether they sit in a desktop panel rather than on a page.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,35 +51,43 @@ class DetailsPage extends ConsumerWidget {
     );
     final details = ref.watch(detailsProvider(id)).value;
     if (item == null) {
-      return Scaffold(appBar: AppBar(), body: const SizedBox.shrink());
+      return Scaffold(
+        appBar: embedded ? null : AppBar(),
+        body: const SizedBox.shrink(),
+      );
     }
     final torrent = item.extras is TorrentExtras;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: strings.close,
-          onPressed: () => Navigator.maybePop(context),
-          icon: const Icon(Symbols.expand_more_rounded),
-        ),
-        actions: [
-          if (item.extras case TorrentExtras() when details is TorrentDetails)
-            IconButton(
-              tooltip: strings.actionCopyMagnet,
-              onPressed: () => DetailsActions(ref, context).copyMagnet(details),
-              icon: const Icon(Symbols.share_rounded),
+      appBar: embedded
+          ? null
+          : AppBar(
+              leading: IconButton(
+                tooltip: strings.close,
+                onPressed: () => Navigator.maybePop(context),
+                icon: const Icon(Symbols.expand_more_rounded),
+              ),
+              actions: [
+                if (item.extras case TorrentExtras()
+                    when details is TorrentDetails)
+                  IconButton(
+                    tooltip: strings.actionCopyMagnet,
+                    onPressed: () =>
+                        DetailsActions(ref, context).copyMagnet(details),
+                    icon: const Icon(Symbols.share_rounded),
+                  ),
+                IconButton(
+                  tooltip: strings.actionMore,
+                  onPressed: () =>
+                      DetailsActions(ref, context).more(item, details),
+                  icon: const Icon(Symbols.more_vert_rounded),
+                ),
+              ],
             ),
-          IconButton(
-            tooltip: strings.actionMore,
-            onPressed: () => DetailsActions(ref, context).more(item, details),
-            icon: const Icon(Symbols.more_vert_rounded),
-          ),
-        ],
-      ),
       body: Column(
         crossAxisAlignment: .stretch,
         children: [
-          _Header(item: item),
+          _Header(item: item, details: details, embedded: embedded),
           Expanded(
             child: torrent
                 ? TorrentOverview(item: item, details: details)
@@ -87,9 +100,15 @@ class DetailsPage extends ConsumerWidget {
 }
 
 class _Header extends ConsumerWidget {
-  const new({required this.item});
+  const new({
+    required this.item,
+    required this.details,
+    required this.embedded,
+  });
 
   final DownloadItem item;
+  final ItemDetails? details;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -109,7 +128,12 @@ class _Header extends ConsumerWidget {
     );
     final meta = text.bodySmall!.copyWith(color: colors.muted);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Spacing.phoneMargin, 0, 16, 10),
+      padding: EdgeInsets.fromLTRB(
+        Spacing.phoneMargin,
+        embedded ? 14 : 0,
+        16,
+        10,
+      ),
       child: Row(
         crossAxisAlignment: .start,
         spacing: 12,
@@ -187,6 +211,12 @@ class _Header extends ConsumerWidget {
               ],
             ),
           ),
+          if (embedded)
+            IconButton(
+              tooltip: AppLocalizations.of(context).actionMore,
+              onPressed: () => DetailsActions(ref, context).more(item, details),
+              icon: const Icon(Symbols.more_vert_rounded),
+            ),
         ],
       ),
     );

@@ -36,12 +36,14 @@ class ItemRow extends ConsumerWidget {
   /// [id] the item.
   /// [density] how much the row shows.
   /// [showServer] whether the server's monogram marks the row.
+  /// [selected] whether the item is selected.
   /// [removalAt] when a pending removal from the list is sent, if one is.
   /// [onTap] called when the row is tapped.
   const new(
     this.id, {
     this.density = .standard,
     this.showServer = true,
+    this.selected = false,
     this.removalAt,
     this.onTap,
     super.key,
@@ -55,6 +57,9 @@ class ItemRow extends ConsumerWidget {
 
   /// Whether the server's monogram marks the row.
   final bool showServer;
+
+  /// Whether the item is selected.
+  final bool selected;
 
   /// When a pending removal from the list is sent, if one is.
   final DateTime? removalAt;
@@ -157,8 +162,10 @@ class ItemRow extends ConsumerWidget {
                 Text(speed, style: small.copyWith(color: colors.muted)),
             ],
           );
-    final row = Container(
+    final row = AnimatedContainer(
+      duration: motion(context, Motion.toggle),
       height: rowExtent(density),
+      color: selected ? colors.accentSoft : colors.surface.withValues(alpha: 0),
       padding: const EdgeInsets.symmetric(horizontal: Spacing.phoneMargin),
       child: Row(
         children: [
@@ -224,7 +231,10 @@ class ItemRow extends ConsumerWidget {
         ],
       ),
     );
-    return InkWell(onTap: onTap, child: row);
+    return Semantics(
+      selected: selected,
+      child: InkWell(onTap: onTap, child: row),
+    );
   }
 
   int _secondsLeft(DateTime now) =>

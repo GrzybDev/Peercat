@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/layout.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/monogram.dart';
+import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/turtle_icon.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/data/preferences.dart';
@@ -15,6 +17,7 @@ import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/dashboard/speed_figure.dart';
+import 'package:peercat/features/details/details_page.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/filter_sheet.dart';
@@ -151,8 +154,8 @@ class ServerPage extends ConsumerWidget {
   }
 }
 
-/// The list with its header.
-class _TransfersFrame extends StatelessWidget {
+/// The list with its header and, on a desktop, the details panel beside it.
+class _TransfersFrame extends ConsumerWidget {
   const new({required this.scope, required this.appBar, required this.header});
 
   final String? scope;
@@ -160,17 +163,53 @@ class _TransfersFrame extends StatelessWidget {
   final List<Widget> header;
 
   @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final layout = AppLayout.of(context);
+    final focused = ref.watch(focusedItemProvider);
+    final colors = PeercatColors.of(context);
+    final list = Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        ...header,
+        Divider(height: 1, thickness: 1, color: colors.line),
+        Expanded(child: TransferList(scope: scope)),
+      ],
+    );
+    final body = layout.isDesktop
+        ? Row(
+            crossAxisAlignment: .stretch,
+            children: [
+              SizedBox(width: layout == .wide ? 460 : 400, child: list),
+              VerticalDivider(width: 1, thickness: 1, color: colors.line),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: motion(context, Motion.toggle),
+                  child: focused == null
+                      ? const _NoFocus()
+                      : DetailsPage(
+                          key: ValueKey(focused),
+                          id: focused,
+                          embedded: true,
+                        ),
+                ),
+              ),
+            ],
+          )
+        : list;
+    return Scaffold(appBar: appBar, body: body);
+  }
+}
+
+class _NoFocus extends StatelessWidget {
+  const new();
+
+  @override
   Widget build(BuildContext context) {
     final colors = PeercatColors.of(context);
-    return Scaffold(
-      appBar: appBar,
-      body: Column(
-        crossAxisAlignment: .stretch,
-        children: [
-          ...header,
-          Divider(height: 1, thickness: 1, color: colors.line),
-          Expanded(child: TransferList(scope: scope)),
-        ],
+    return ColoredBox(
+      color: colors.bg,
+      child: Center(
+        child: Icon(Symbols.swap_vert_rounded, size: 64, color: colors.line2),
       ),
     );
   }
