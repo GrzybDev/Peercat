@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/domain/intake_item.dart';
 
 /// Talks to Peercat's own code in the platform runner: the links and files
 /// that later launches or the system hand over, and the system settings that
@@ -9,7 +11,7 @@ import 'package:flutter/services.dart';
 class SystemChannel {
   static const _channel = MethodChannel('dev.grzyb.peercat/system');
 
-  void Function(List<String> arguments)? _onLaunch;
+  void Function(List<IntakeItem> items)? _onIntake;
 
   /// Whether Windows asks for reduced motion ("Animation effects" off), which
   /// its Flutter engine does not report; false until the runner answers.
@@ -32,21 +34,32 @@ class SystemChannel {
     _apply(await _channel.invokeMapMethod<String, Object?>('settings'));
   }
 
-  /// Starts receiving launches; the runner holds those that arrive earlier
-  /// until then.
+  /// Starts receiving what the system hands over; the runner holds what
+  /// arrives earlier until then.
   ///
-  /// [onLaunch] called with the arguments of each launch: links, paths of
-  /// files and options.
-  Future<void> receiveLaunches(void Function(List<String> arguments) onLaunch) {
-    _onLaunch = onLaunch;
+  /// [onIntake] called with the links and files of each later launch, also
+  /// with none, and with what another app opens or shares with Peercat.
+  Future<void> receiveIntake(void Function(List<IntakeItem> items) onIntake) {
+    _onIntake = onIntake;
     _channel.setMethodCallHandler(_handle);
     return _channel.invokeMethod<void>('ready');
   }
 
+  /// Offers Peercat to other apps for the kinds of links and files that are
+  /// switched on, and for nothing else.
+  ///
+  /// [kinds] the kinds switched on.
+  Future<void> offerKinds(Iterable<IntakeKind> kinds) => _channel
+      .invokeMethod<void>('offerKinds', [for (final kind in kinds) kind.name]);
+
   Future<void> _handle(MethodCall call) async {
     switch (call.method) {
       case 'launch':
-        _onLaunch?.call(List<String>.from(call.arguments as List<Object?>));
+        _onIntake?.call(
+          IntakeItem.parseAll(List<String>.from(call.arguments as List)),
+        );
+      case 'share':
+        _onIntake?.call([SharedText(call.arguments as String)]);
       case 'settings':
         _apply(
           Map<String, Object?>.from(call.arguments as Map<Object?, Object?>),

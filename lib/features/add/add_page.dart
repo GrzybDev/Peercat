@@ -411,6 +411,8 @@ Future<List<AddGroup>> groupsOfIntake(List<IntakeItem> items) async {
     switch (item) {
       case MagnetLink(:final uri):
         groups.add(MagnetGroup(uri));
+      case SharedText(:final text):
+        groups.addAll(parseText(text));
       case TorrentFile(:final path) || ContainerFile(:final path):
         try {
           final bytes = await File(path).readAsBytes();

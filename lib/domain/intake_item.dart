@@ -85,6 +85,17 @@ final class TorrentFile extends IntakeItem {
   final String path;
 }
 
+/// Text another app shared with Peercat, such as a message with links.
+final class SharedText extends IntakeItem {
+  /// Wraps shared text.
+  ///
+  /// [text] the text.
+  const new(this.text);
+
+  /// The text.
+  final String text;
+}
+
 /// A JDownloader link container on this computer.
 final class ContainerFile extends IntakeItem {
   /// Wraps the path of a link container.

@@ -370,6 +370,27 @@ not-a-link ftp:/broken mailto:someone@example.org
     expect(clients['seedbox']!.added.single, isA<AddMagnet>());
   });
 
+  testWidgets('text another app shares opens what it holds, such as a '
+      'magnet link in a message', (tester) async {
+    await _phone(tester);
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      factory: FakeClientFactory(_clients()),
+    );
+    await tester.pumpAndSettle();
+
+    container.read(intakeProvider.notifier).addAll([
+      const SharedText(
+        'Look at this one: magnet:?xt=urn:btih:$_hash&dn=Alpha ok?',
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('SEND TO SERVER'), findsOneWidget);
+    expect(find.text('Alpha'), findsOneWidget);
+  });
+
   testWidgets('a torrent file is reviewed with its files, and the unticked '
       'ones and a new name reach the server', (tester) async {
     await _phone(tester);

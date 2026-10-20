@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:peercat/app/app.dart';
 import 'package:peercat/app/desktop_controller.dart';
 import 'package:peercat/app/providers.dart';
+import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/features/intake/intake_provider.dart';
@@ -67,14 +68,23 @@ Future<void> main(List<String> arguments) async {
 
   // Each step starts even when an earlier one fails.
   await Future.wait([
-    if (desktop != null)
+    Future.sync(
+      () => system.receiveIntake((items) {
+        container.read(intakeProvider.notifier).addAll(items);
+        unawaited(desktop?.window.show());
+      }),
+    ),
+    if (Platform.isAndroid)
       Future.sync(
-        () => system.receiveLaunches((laterArguments) {
-          container
-              .read(intakeProvider.notifier)
-              .addAll(IntakeItem.parseAll(laterArguments));
-          unawaited(desktop.window.show());
-        }),
+        () => container.listen(
+          settingsProvider.select((s) => s.disabledIntake),
+          (_, disabled) => unawaited(
+            system.offerKinds(
+              IntakeKind.values.where((kind) => !disabled.contains(kind)),
+            ),
+          ),
+          fireImmediately: true,
+        ),
       ),
     if (desktop != null) DesktopController(container, desktop).start(),
     Future.sync(() async {
