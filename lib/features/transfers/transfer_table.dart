@@ -88,7 +88,7 @@ final tableTargetsProvider = Provider<List<ItemId>>((ref) {
 });
 
 /// The transfers as a dense table: columns to choose and sort by,
-/// selection by click, Ctrl and Shift, and keys.
+/// selection by click, Ctrl and Shift, keys and a context menu.
 class TransferTable extends ConsumerStatefulWidget {
   /// Creates the table.
   ///
@@ -105,6 +105,7 @@ class TransferTable extends ConsumerStatefulWidget {
 class _TransferTableState extends ConsumerState<TransferTable> {
   final _horizontal = ScrollController();
   final _vertical = ScrollController();
+  final _menu = MenuController();
   final _focus = FocusNode(debugLabel: 'transfer table');
   ItemId? _anchor;
 
@@ -173,6 +174,16 @@ class _TransferTableState extends ConsumerState<TransferTable> {
     }
   }
 
+  void _openMenu(ItemId id, Offset global) {
+    if (!ref.read(tableTargetsProvider).contains(id)) {
+      ref.read(selectionProvider.notifier).clear();
+      ref.read(focusedItemProvider.notifier).focused = id;
+      _anchor = id;
+    }
+    final box = context.findRenderObject()! as RenderBox;
+    _menu.open(position: box.globalToLocal(global));
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
@@ -199,66 +210,72 @@ class _TransferTableState extends ConsumerState<TransferTable> {
       child: Focus(
         focusNode: _focus,
         autofocus: true,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final fixed = columns
-                .where((c) => c != .name)
-                .fold<double>(0, (sum, c) => sum + _widthOf(c));
-            final nameWidth = max(
-              _widthOf(.name),
-              constraints.maxWidth - fixed - 16,
-            );
-            double widthOf(TableColumn c) =>
-                c == .name ? nameWidth : _widthOf(c);
-            final total = fixed + nameWidth + 16;
-            return Scrollbar(
-              controller: _horizontal,
-              child: SingleChildScrollView(
+        child: MenuAnchor(
+          controller: _menu,
+          menuChildren: actions.menu(),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final fixed = columns
+                  .where((c) => c != .name)
+                  .fold<double>(0, (sum, c) => sum + _widthOf(c));
+              final nameWidth = max(
+                _widthOf(.name),
+                constraints.maxWidth - fixed - 16,
+              );
+              double widthOf(TableColumn c) =>
+                  c == .name ? nameWidth : _widthOf(c);
+              final total = fixed + nameWidth + 16;
+              return Scrollbar(
                 controller: _horizontal,
-                scrollDirection: .horizontal,
-                child: SizedBox(
-                  width: total,
-                  child: Column(
-                    children: [
-                      _Header(
-                        columns: columns,
-                        widthOf: widthOf,
-                        sort: sort,
-                        descending: descending,
-                      ),
-                      Divider(height: 1, thickness: 1, color: colors.line),
-                      Expanded(
-                        child: ids.isEmpty
-                            ? Center(
-                                child: Text(
-                                  listing.total == 0
-                                      ? strings.emptyListBody
-                                      : strings.noMatches,
-                                  style: TextStyle(color: colors.muted),
-                                ),
-                              )
-                            : Scrollbar(
-                                controller: _vertical,
-                                child: ListView.builder(
+                child: SingleChildScrollView(
+                  controller: _horizontal,
+                  scrollDirection: .horizontal,
+                  child: SizedBox(
+                    width: total,
+                    child: Column(
+                      children: [
+                        _Header(
+                          columns: columns,
+                          widthOf: widthOf,
+                          sort: sort,
+                          descending: descending,
+                        ),
+                        Divider(height: 1, thickness: 1, color: colors.line),
+                        Expanded(
+                          child: ids.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    listing.total == 0
+                                        ? strings.emptyListBody
+                                        : strings.noMatches,
+                                    style: TextStyle(color: colors.muted),
+                                  ),
+                                )
+                              : Scrollbar(
                                   controller: _vertical,
-                                  itemExtent: Sizes.tableRow,
-                                  itemCount: ids.length,
-                                  itemBuilder: (context, index) => _Row(
-                                    id: ids[index],
-                                    columns: columns,
-                                    widthOf: widthOf,
-                                    selected: targets.contains(ids[index]),
-                                    onTap: () => _click(ids[index]),
+                                  child: ListView.builder(
+                                    controller: _vertical,
+                                    itemExtent: Sizes.tableRow,
+                                    itemCount: ids.length,
+                                    itemBuilder: (context, index) => _Row(
+                                      id: ids[index],
+                                      columns: columns,
+                                      widthOf: widthOf,
+                                      selected: targets.contains(ids[index]),
+                                      onTap: () => _click(ids[index]),
+                                      onMenu: (position) =>
+                                          _openMenu(ids[index], position),
+                                    ),
                                   ),
                                 ),
-                              ),
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -349,6 +366,7 @@ class _Row extends ConsumerWidget {
     required this.widthOf,
     required this.selected,
     required this.onTap,
+    required this.onMenu,
   });
 
   final ItemId id;
@@ -356,6 +374,7 @@ class _Row extends ConsumerWidget {
   final double Function(TableColumn column) widthOf;
   final bool selected;
   final VoidCallback onTap;
+  final ValueChanged<Offset> onMenu;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -518,6 +537,7 @@ class _Row extends ConsumerWidget {
         color: selected ? colors.accentSoft : Colors.transparent,
         child: InkWell(
           onTap: onTap,
+          onSecondaryTapDown: (details) => onMenu(details.globalPosition),
           child: Row(
             children: [
               const SizedBox(width: 8),
@@ -540,8 +560,8 @@ class _Row extends ConsumerWidget {
       Text(value, textAlign: .end, maxLines: 1, overflow: .clip, style: style);
 }
 
-/// The commands of the table's selection as shortcuts, offered only where
-/// every chosen server can do them.
+/// The commands of the table's selection, as menu entries with their keys
+/// and as shortcuts, offered only where every chosen server can do them.
 final class TableActions {
   /// Creates the actions.
   ///
@@ -589,6 +609,10 @@ final class TableActions {
     if (_can(.reannounce)) {
       unawaited(_items.run(_targets, ReannounceItems.new));
     }
+  }
+
+  void _verify() {
+    if (_can(.verify)) unawaited(_items.run(_targets, VerifyItems.new));
   }
 
   void _single(Capability capability, Future<void> Function(DownloadItem) act) {
@@ -665,6 +689,142 @@ final class TableActions {
       _removeWithData,
     ),
   ];
+
+  /// The context menu.
+  List<Widget> menu() {
+    final strings = AppLocalizations.of(context);
+    final single = _targets.length == 1;
+    Widget item(
+      IconData icon,
+      String label,
+      Capability capability,
+      VoidCallback action, {
+      SingleActivator? shortcut,
+      bool enabled = true,
+    }) => MenuItemButton(
+      leadingIcon: Icon(icon, size: 18),
+      shortcut: shortcut,
+      onPressed: enabled && _can(capability) ? action : null,
+      child: Text(label),
+    );
+    return [
+      item(
+        Symbols.play_arrow_rounded,
+        strings.actionResume,
+        .startStop,
+        start,
+        shortcut: const SingleActivator(LogicalKeyboardKey.f3),
+      ),
+      item(
+        Symbols.fast_forward_rounded,
+        strings.actionForceStart,
+        .forceStart,
+        () => start(force: true),
+        shortcut: const SingleActivator(LogicalKeyboardKey.f3, shift: true),
+      ),
+      item(
+        Symbols.pause_rounded,
+        strings.actionPause,
+        .startStop,
+        pause,
+        shortcut: const SingleActivator(LogicalKeyboardKey.f4),
+      ),
+      const Divider(height: 8),
+      SubmenuButton(
+        leadingIcon: const Icon(Symbols.format_list_numbered_rounded, size: 18),
+        menuChildren: [
+          for (final (move, icon, label, shortcut) in [
+            (
+              QueueMove.top,
+              Symbols.vertical_align_top_rounded,
+              strings.queueTop,
+              const SingleActivator(
+                LogicalKeyboardKey.digit1,
+                control: true,
+                shift: true,
+              ),
+            ),
+            (
+              QueueMove.up,
+              Symbols.arrow_upward_rounded,
+              strings.queueUp,
+              const SingleActivator(LogicalKeyboardKey.digit1, control: true),
+            ),
+            (
+              QueueMove.down,
+              Symbols.arrow_downward_rounded,
+              strings.queueDown,
+              const SingleActivator(LogicalKeyboardKey.digit2, control: true),
+            ),
+            (
+              QueueMove.bottom,
+              Symbols.vertical_align_bottom_rounded,
+              strings.queueBottom,
+              const SingleActivator(
+                LogicalKeyboardKey.digit2,
+                control: true,
+                shift: true,
+              ),
+            ),
+          ])
+            item(
+              icon,
+              label,
+              .queueMove,
+              () => queue(move),
+              shortcut: shortcut,
+            ),
+        ],
+        child: Text(strings.queue),
+      ),
+      item(
+        Symbols.campaign_rounded,
+        strings.actionReannounce,
+        .reannounce,
+        _reannounce,
+        shortcut: const SingleActivator(LogicalKeyboardKey.keyR, control: true),
+      ),
+      item(Symbols.fact_check_rounded, strings.actionVerify, .verify, _verify),
+      item(
+        Symbols.drive_file_move_rounded,
+        strings.actionMove,
+        .setLocation,
+        () => _single(.setLocation, DetailsActions(ref, context).move),
+        shortcut: const SingleActivator(LogicalKeyboardKey.f6),
+        enabled: single,
+      ),
+      item(
+        Symbols.sell_rounded,
+        strings.actionLabels,
+        .labels,
+        _labels,
+        shortcut: const SingleActivator(LogicalKeyboardKey.f7),
+      ),
+      item(
+        Symbols.edit_rounded,
+        strings.actionRename,
+        .rename,
+        () => _single(.rename, DetailsActions(ref, context).rename),
+        shortcut: const SingleActivator(LogicalKeyboardKey.f2),
+        enabled: single,
+      ),
+      const Divider(height: 8),
+      item(
+        Symbols.playlist_remove_rounded,
+        strings.actionRemoveFromList,
+        .remove,
+        removeFromList,
+        shortcut: const SingleActivator(LogicalKeyboardKey.delete),
+      ),
+      item(
+        Symbols.delete_forever_rounded,
+        strings.actionRemoveWithData,
+        .removeWithData,
+        _removeWithData,
+        shortcut: const SingleActivator(LogicalKeyboardKey.delete, shift: true),
+      ),
+    ];
+  }
 }
 
 /// The filters as a list beside the table, each value with how many items

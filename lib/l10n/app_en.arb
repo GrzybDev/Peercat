@@ -1599,6 +1599,7 @@
   "detailsPanel": "Details panel",
   "filterAll": "All",
   "noMatches": "Nothing matches the filters",
+  "queue": "Queue",
   "viewList": "List",
   "viewTable": "Table"
 }

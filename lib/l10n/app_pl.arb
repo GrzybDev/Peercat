@@ -703,6 +703,7 @@
   "detailsPanel": "Panel informacji",
   "filterAll": "Wszystkie",
   "noMatches": "Nic nie pasuje do filtrów",
+  "queue": "Kolejka",
   "viewList": "Lista",
   "viewTable": "Tabela"
 }
