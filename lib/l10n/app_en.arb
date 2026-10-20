@@ -252,7 +252,6 @@
       }
     }
   },
-  "addressInvalid": "This is not an address",
   "fieldUser": "User",
   "fieldPassword": "Password",
   "passwordKept": "Kept; type to change",
@@ -303,7 +302,6 @@
   },
   "probeTlsPlain": "Plain HTTP, without encryption",
   "probeTlsUntrustedTitle": "TLS: self-signed certificate",
-  "probeTlsUntrustedIssuer": "The issuer is not on the list of trusted ones.",
   "probeTlsUntrustedBody": "The connection is encrypted, but it cannot be confirmed that this is the right server. Compare the fingerprint with the server's settings.",
   "validUntil": "valid until {date}",
   "@validUntil": {
@@ -403,7 +401,6 @@
   "stateVerifying": "Verifying data",
   "stateWaitingForHost": "Waiting for the host",
   "stateCaptcha": "Captcha",
-  "stateDecision": "Needs a decision",
   "stateExtracting": "Extracting",
   "stateFinished": "Finished",
   "stateError": "Error",
@@ -656,5 +653,15 @@
         "type": "String"
       }
     }
-  }
+  },
+  "itemCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@itemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyList": "No transfers yet",
+  "emptyListBody": "Added torrents and links appear here."
 }

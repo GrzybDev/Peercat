@@ -87,7 +87,6 @@
   "removeAddress": "Usuń adres",
   "webInterfaceDetected": "Rozpoznano interfejs WWW; RPC: {path}",
   "rpcAddress": "RPC: {address}",
-  "addressInvalid": "To nie jest adres",
   "fieldUser": "Użytkownik",
   "fieldPassword": "Hasło",
   "passwordKept": "Zapisane; wpisz, aby zmienić",
@@ -108,7 +107,6 @@
   "probeTlsTrusted": "Zaufany certyfikat · {ms} ms",
   "probeTlsPlain": "Zwykłe HTTP, bez szyfrowania",
   "probeTlsUntrustedTitle": "TLS: certyfikat z podpisem własnym",
-  "probeTlsUntrustedIssuer": "Wystawcy nie ma na liście zaufanych.",
   "probeTlsUntrustedBody": "Połączenie jest szyfrowane, ale nie da się potwierdzić, że to właściwy serwer. Porównaj odcisk z ustawieniami serwera.",
   "validUntil": "ważny do {date}",
   "trustCertificate": "Zaufaj temu certyfikatowi",
@@ -160,7 +158,6 @@
   "stateVerifying": "Weryfikacja danych",
   "stateWaitingForHost": "Oczekiwanie na hosting",
   "stateCaptcha": "Captcha",
-  "stateDecision": "Wymaga decyzji",
   "stateExtracting": "Rozpakowywanie",
   "stateFinished": "Ukończony",
   "stateError": "Błąd",
@@ -234,5 +231,8 @@
   "limitValue": "limit {value}",
   "dropHint": "Upuść plik .torrent, .dlc, .nzb albo link; wklej",
   "nothingActive": "Teraz nic się nie przesyła",
-  "dataFrom": "dane sprzed {ago}"
+  "dataFrom": "dane sprzed {ago}",
+  "itemCount": "{count, plural, =1{1 pozycja} few{{count} pozycje} many{{count} pozycji} other{{count} pozycji}}",
+  "emptyList": "Na razie nie ma transferów",
+  "emptyListBody": "Dodane torrenty i linki pojawią się tutaj."
 }

@@ -8,6 +8,7 @@ import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/features/dashboard/dashboard_page.dart';
 import 'package:peercat/features/servers/server_wizard.dart';
 import 'package:peercat/features/servers/servers_page.dart';
+import 'package:peercat/features/transfers/transfers_page.dart';
 
 /// Creates the app's routes.
 ///
@@ -23,6 +24,7 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
       ),
       routes: [
         _top('/', (_) => const DashboardPage()),
+        _top('/transfers', (_) => const TransfersPage()),
         _top(
           '/servers',
           (_) => const ServersPage(),
