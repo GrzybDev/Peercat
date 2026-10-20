@@ -15,12 +15,14 @@ import 'package:peercat/core/format.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/capability.dart';
+import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/add/add_input.dart';
 import 'package:peercat/features/add/add_targets.dart';
 import 'package:peercat/features/dashboard/first_run.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/transfers/item_presentation.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 /// Sends groups to servers and remembers the folders used.
@@ -49,15 +51,20 @@ final class AddSender {
   /// [group] the group.
   /// [server] the server.
   /// [choices] the choices of the review.
+  /// [name] the name to give the added item, if it differs.
   Future<AddResult> send(
     AddGroup group,
     ServerProfile server,
-    AddChoices choices,
-  ) async {
+    AddChoices choices, {
+    String? name,
+  }) async {
     final session = ref.read(sessionProvider(server.id).notifier);
     final result = await session.add(choices.requestFor(group));
     if (choices.destination case final folder?) {
       ref.read(folderHistoryProvider.notifier).remember(server.id, folder);
+    }
+    if (result case AddResult(:final id?, duplicate: false) when name != null) {
+      await session.execute(RenameItem(id, name));
     }
     return result;
   }
@@ -140,6 +147,7 @@ class _AddReviewState extends ConsumerState<AddReview> {
         draft.group,
         server,
         draft.choices(startDefault: ref.read(settingsProvider).startRightAway),
+        name: draft.renamed,
       );
       if (mounted) _next();
     } on ClientFailure catch (failure) {
@@ -159,6 +167,10 @@ class _AddReviewState extends ConsumerState<AddReview> {
         targets.where((profile) => profile.id == draft.server).firstOrNull ??
         defaultTarget(targets, settings, draft.group);
     final many = _drafts.length > 1;
+    final width = switch (draft.group) {
+      TorrentGroup() => 1180.0,
+      _ => 640.0,
+    };
     final Widget body;
     final Widget actions;
     if (server == null) {
@@ -183,7 +195,9 @@ class _AddReviewState extends ConsumerState<AddReview> {
             ),
           Expanded(
             child: FilledButton(
-              onPressed: _sending ? null : () => unawaited(_add(server)),
+              onPressed: _sending || !draft.ready
+                  ? null
+                  : () => unawaited(_add(server)),
               child: _sending
                   ? const SizedBox.square(
                       dimension: 20,
@@ -223,7 +237,7 @@ class _AddReviewState extends ConsumerState<AddReview> {
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
+          constraints: BoxConstraints(maxWidth: width),
           child: AnimatedSwitcher(
             duration: motion(context, Motion.toggle * 2),
             child: KeyedSubtree(
@@ -239,7 +253,7 @@ class _AddReviewState extends ConsumerState<AddReview> {
               child: Center(
                 heightFactor: 1,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
+                  constraints: BoxConstraints(maxWidth: width),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                     child: Column(
@@ -248,7 +262,16 @@ class _AddReviewState extends ConsumerState<AddReview> {
                       children: [
                         if (_failure case final failure?)
                           _FailureNote(failureText(strings, failure)),
-                        actions,
+                        // Beside a list, the buttons sit under the choices.
+                        LayoutBuilder(
+                          builder: (context, constraints) =>
+                              constraints.maxWidth >= splitReviewWidth
+                              ? Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: SizedBox(width: 364, child: actions),
+                                )
+                              : actions,
+                        ),
                       ],
                     ),
                   ),
@@ -269,33 +292,56 @@ class _AddReviewState extends ConsumerState<AddReview> {
 /// [strings] the texts of the user's language.
 /// [group] the group.
 String groupName(AppLocalizations strings, AddGroup group) => switch (group) {
-  MagnetGroup() => strings.groupTorrent,
+  MagnetGroup() || TorrentGroup() => strings.groupTorrent,
 };
 
 /// What a group is, in the case that follows a negation: "no server takes
-/// magnet links".
+/// .torrent files".
 ///
 /// [strings] the texts of the user's language.
 /// [group] the group.
 String groupWhat(AppLocalizations strings, AddGroup group) => switch (group) {
   MagnetGroup() => strings.whatMagnet,
+  TorrentGroup() => strings.whatTorrent,
 };
 
 /// One group's choices while it is reviewed.
 final class _Draft {
-  new(this.group);
+  new(this.group) {
+    if (group case TorrentGroup(:final torrent)) {
+      name.text = torrent.name;
+    }
+  }
 
   final AddGroup group;
   String? server;
+  final name = TextEditingController();
   final folder = TextEditingController();
   bool? start;
   Set<String> labels = const {};
+  Set<int> unwanted = const {};
   bool folderTouched = false;
+
+  bool get ready => switch (group) {
+    TorrentGroup(:final torrent) => unwanted.length < torrent.files.length,
+    _ => true,
+  };
+
+  String? get renamed {
+    final value = name.text.trim();
+    return switch (group) {
+      TorrentGroup(:final torrent)
+          when value.isNotEmpty && value != torrent.name =>
+        value,
+      _ => null,
+    };
+  }
 
   AddChoices choices({bool startDefault = true}) => AddChoices(
     destination: _text(folder),
     start: start ?? startDefault,
     labels: labels,
+    unwantedFiles: unwanted,
   );
 
   static String? _text(TextEditingController controller) {
@@ -304,6 +350,7 @@ final class _Draft {
   }
 
   void dispose() {
+    name.dispose();
     folder.dispose();
   }
 }
@@ -338,7 +385,11 @@ String _withProgram(AppLocalizations strings, ServerProfile profile) =>
 
 IconData _iconOf(AddGroup group) => switch (group) {
   MagnetGroup() => Symbols.link_rounded,
+  TorrentGroup() => Symbols.description_rounded,
 };
+
+/// The width from which the review shows its choices beside the list.
+const splitReviewWidth = 880.0;
 
 class _GroupForm extends ConsumerStatefulWidget {
   const new({
@@ -390,13 +441,26 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
+    final group = _draft.group;
     final server = widget.server;
     final info = ref.watch(sessionProvider(server.id).select((s) => s.info));
     final capabilities = addCapabilitiesOf(server, info);
     final startDefault = ref.watch(
       settingsProvider.select((s) => s.startRightAway),
     );
-    final head = <Widget>[_GroupHeader(group: _draft.group)];
+    final head = <Widget>[
+      _GroupHeader(group: group),
+      if (group is TorrentGroup) ...[
+        Overline(strings.saveAs),
+        TextField(
+          controller: _draft.name,
+          onChanged: (_) => widget.onChanged(),
+          decoration: const InputDecoration(
+            suffixIcon: Icon(Symbols.edit_rounded),
+          ),
+        ),
+      ],
+    ];
     final settings = <Widget>[
       Overline(strings.serverOverline),
       _ServerTiles(
@@ -429,15 +493,112 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
         },
       ),
     ];
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          sliver: SliverList.list(children: [...head, ...settings]),
+    final list = <Widget>[
+      if (group case TorrentGroup(:final torrent))
+        ..._files(
+          context,
+          torrent.files.length,
+          (index) {
+            final file = torrent.files[index];
+            // Every path of a torrent with folders starts with its own.
+            final parts = file.path.split('/').skip(1).toList();
+            return _CheckRow(
+              checked: !_draft.unwanted.contains(file.index),
+              icon: fileIconOf(file.path),
+              title: parts.lastOrNull ?? file.path,
+              subtitle: [
+                if (parts.length > 1)
+                  parts.sublist(0, parts.length - 1).join('/'),
+                Formats.of(context).bytes(file.sizeBytes),
+              ].join(' · '),
+              onChanged: (wanted) => _update(
+                () => _draft.unwanted = wanted
+                    ? (_draft.unwanted.toSet()..remove(file.index))
+                    : {..._draft.unwanted, file.index},
+              ),
+            );
+          },
+          chosen: torrent.files.length - _draft.unwanted.length,
+          onAll: () {
+            _update(() => _draft.unwanted = const {});
+          },
+          title: strings.filesOverline,
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: 16)),
-      ],
+    ];
+    const end = SliverToBoxAdapter(child: SizedBox(height: 16));
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (list.isEmpty || constraints.maxWidth < splitReviewWidth) {
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                sliver: SliverList.list(children: [...head, ...settings]),
+              ),
+              ...list,
+              end,
+            ],
+          );
+        }
+        // Wide windows keep the choices beside the long list of files.
+        return Row(
+          crossAxisAlignment: .start,
+          children: [
+            Expanded(
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    sliver: SliverList.list(children: head),
+                  ),
+                  ...list,
+                  end,
+                ],
+              ),
+            ),
+            SizedBox(
+              width: 380,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(8, 4, 16, 16),
+                children: settings,
+              ),
+            ),
+          ],
+        );
+      },
     );
+  }
+
+  List<Widget> _files(
+    BuildContext context,
+    int count,
+    Widget Function(int index) row, {
+    required int chosen,
+    required VoidCallback onAll,
+    required String Function(int chosen, int count) title,
+  }) {
+    final strings = AppLocalizations.of(context);
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: SliverToBoxAdapter(
+          child: Overline(
+            title(chosen, count),
+            trailing: chosen < count
+                ? TextButton(onPressed: onAll, child: Text(strings.selectAll))
+                : null,
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: SliverFixedExtentList.builder(
+          itemExtent: 58,
+          itemCount: count,
+          itemBuilder: (context, index) => row(index),
+        ),
+      ),
+    ];
   }
 }
 
@@ -451,10 +612,22 @@ class _GroupHeader extends StatelessWidget {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final text = Theme.of(context).textTheme;
+    final formats = Formats.of(context);
     final (kicker, title) = switch (group) {
       MagnetGroup(:final link, :final name) => (
         strings.intakeMagnet,
         name ?? _hashOf(link) ?? '$link',
+      ),
+      TorrentGroup(:final torrent) => (
+        strings.intakeTorrent,
+        [
+          formats.bytes(torrent.files.fold(0, (sum, f) => sum + f.sizeBytes)),
+          strings.fileCount(torrent.files.length),
+          if (torrent.isPrivate)
+            strings.privateTorrent
+          else
+            strings.publicTorrent,
+        ].join(' · '),
       ),
     };
     return Padding(
@@ -805,6 +978,61 @@ class _LabelsRowState extends ConsumerState<_LabelsRow> {
   }
 }
 
+class _CheckRow extends StatelessWidget {
+  const new({
+    required this.checked,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onChanged,
+  });
+
+  final bool checked;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: () => onChanged(!checked),
+      borderRadius: BorderRadius.circular(Radii.field),
+      child: Row(
+        spacing: 10,
+        children: [
+          Checkbox(value: checked, onChanged: (value) => onChanged(value!)),
+          Icon(icon, size: 20, color: colors.muted),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: .center,
+              crossAxisAlignment: .start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: .ellipsis,
+                  style: text.bodyMedium!.copyWith(
+                    color: checked ? colors.ink : colors.muted,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: .ellipsis,
+                  style: text.bodySmall!.copyWith(color: colors.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Note extends StatelessWidget {
   const new(this.text);
 
@@ -877,11 +1105,21 @@ class _NoServer extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final profiles = ref.watch(profilesProvider);
     final program = switch (group) {
-      MagnetGroup() => strings.noServerTorrents,
+      MagnetGroup() || TorrentGroup() => strings.noServerTorrents,
     };
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       children: [
+        if (group case TorrentGroup(:final file))
+          GroupCard(
+            children: [
+              ListTile(
+                leading: const Icon(Symbols.draft_rounded),
+                title: Text(file.name),
+                subtitle: Text(Formats.of(context).bytes(file.bytes.length)),
+              ),
+            ],
+          ),
         const SizedBox(height: 16),
         const Center(
           child: ServerConstellation(nodeIcon: Symbols.question_mark_rounded),

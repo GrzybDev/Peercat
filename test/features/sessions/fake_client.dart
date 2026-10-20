@@ -35,6 +35,9 @@ final class FakeClient implements DownloadClient {
   /// The add requests so far.
   final added = <AddRequest>[];
 
+  /// What adding answers.
+  AddResult addResult = const AddResult();
+
   /// The calls so far, by name.
   final calls = <String>[];
 
@@ -95,7 +98,7 @@ final class FakeClient implements DownloadClient {
   Future<AddResult> add(AddRequest request) async {
     calls.add('add');
     added.add(request);
-    return const AddResult();
+    return addResult;
   }
 
   @override

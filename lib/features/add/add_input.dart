@@ -1,5 +1,31 @@
+import 'dart:typed_data';
+
 import 'package:meta/meta.dart';
+import 'package:peercat/clients/torrent_file/torrent_metainfo.dart';
 import 'package:peercat/data/app_settings.dart';
+
+/// A file chosen for adding, with its contents.
+@immutable
+final class const PickedFile({
+  /// The file's name.
+  required final String name,
+
+  /// The file's contents.
+  required final Uint8List bytes,
+}) {
+  /// Creates the file.
+  this;
+
+  /// The torrent the file describes, or null when it is no torrent.
+  TorrentMetainfo? get torrent {
+    if (!name.toLowerCase().endsWith('.torrent')) return null;
+    try {
+      return TorrentMetainfo.parse(bytes);
+    } on InvalidTorrentFile {
+      return null;
+    }
+  }
+}
 
 /// One thing to add, reviewed and sent on its own.
 @immutable
@@ -25,6 +51,24 @@ final class MagnetGroup extends AddGroup {
 
   @override
   IntakeKind get kind => .magnet;
+}
+
+/// A torrent from a `.torrent` file read on this device.
+final class TorrentGroup extends AddGroup {
+  /// Creates the group.
+  ///
+  /// [file] the file.
+  /// [torrent] what the file describes.
+  const new(this.file, this.torrent);
+
+  /// The file.
+  final PickedFile file;
+
+  /// What the file describes.
+  final TorrentMetainfo torrent;
+
+  @override
+  IntakeKind get kind => .torrent;
 }
 
 final _hash = RegExp(r'^([0-9a-fA-F]{40}|[A-Z2-7]{32})$');
@@ -55,3 +99,11 @@ List<AddGroup> parseText(String text) {
   }
   return groups;
 }
+
+/// Turns chosen files into groups, skipping those Peercat cannot add.
+///
+/// [files] the files.
+List<AddGroup> parseFiles(Iterable<PickedFile> files) => [
+  for (final file in files)
+    if (file.torrent case final torrent?) TorrentGroup(file, torrent),
+];

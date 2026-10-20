@@ -1,17 +1,35 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/app.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/add_request.dart';
+import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/add/add_input.dart';
+import 'package:peercat/features/add/add_review.dart';
 import 'package:peercat/features/add/add_targets.dart';
 
 import '../../support/app_harness.dart';
 import '../sessions/fake_client.dart';
 
 const _hash = '5c0f2e4a9d1b7f3368e2a4c90b1d6e7f8a2c4e61';
+
+// An invented two-file torrent, bencoded by hand.
+final _torrentBytes = Uint8List.fromList(
+  utf8.encode(
+    [
+      'd8:announce25:http://a.example/announce',
+      '4:infod5:filesld6:lengthi3000e4:pathl9:movie.mkveed',
+      '6:lengthi500e4:pathl10:extras.mkveee4:name8:Invented',
+      '12:piece lengthi16384e6:pieces20:${'B' * 20}e',
+      'e',
+    ].join(),
+  ),
+);
 
 final _servers = [
   ServerProfile(
@@ -80,6 +98,16 @@ not-a-link ftp:/broken mailto:someone@example.org
         isA<MagnetGroup>().having((g) => g.name, 'name', 'Alpha'),
       );
       expect(groups, hasLength(3), reason: 'other links are no torrents');
+    });
+
+    test('reads torrent files and skips files it cannot add', () {
+      final groups = parseFiles([
+        PickedFile(name: 'Invented.torrent', bytes: _torrentBytes),
+        PickedFile(name: 'broken.torrent', bytes: Uint8List.fromList([1, 2])),
+        PickedFile(name: 'photo.jpg', bytes: Uint8List(4)),
+      ]);
+
+      expect((groups.single as TorrentGroup).torrent.name, 'Invented');
     });
   });
 
@@ -167,5 +195,55 @@ not-a-link ftp:/broken mailto:someone@example.org
     expect(find.textContaining('Transmission'), findsOneWidget);
     expect(find.text('Add server'), findsOneWidget);
     expect(find.text('Nothing was sent anywhere.'), findsOneWidget);
+  });
+
+  testWidgets('a torrent file is reviewed with its files, and the unticked '
+      'ones and a new name reach the server', (tester) async {
+    await _phone(tester);
+    final clients = _clients();
+    final nas = clients['nas']!
+      ..addResult = const AddResult(id: ItemId('nas', 'new'));
+    final container = await pumpPeercat(
+      tester,
+      profiles: [_servers.first],
+      factory: FakeClientFactory(clients),
+    );
+    final groups = parseFiles([
+      PickedFile(name: 'Invented.torrent', bytes: _torrentBytes),
+    ]);
+    container
+        .read(routerProvider)
+        .routerDelegate
+        .navigatorKey
+        .currentState!
+        .push(
+          MaterialPageRoute<void>(
+            builder: (context) => AddReview(
+              groups: groups,
+              onBack: () => Navigator.pop(context),
+              onDone: () => Navigator.pop(context),
+            ),
+          ),
+        );
+    await tester.pumpAndSettle();
+
+    expect(find.text('FILES · 2 OF 2'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Invented'),
+      'Invented (2026)',
+    );
+    await tester.ensureVisible(find.text('extras.mkv'));
+    await tester.tap(find.text('extras.mkv'));
+    await tester.pumpAndSettle();
+    expect(find.text('FILES · 1 OF 2'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    final request = nas.added.single as AddTorrentFile;
+    expect(request.metainfo, _torrentBytes);
+    expect(request.unwantedFiles, {1});
+    final rename = nas.commands.whereType<RenameItem>().single;
+    expect(rename.id, const ItemId('nas', 'new'));
+    expect(rename.name, 'Invented (2026)');
   });
 }

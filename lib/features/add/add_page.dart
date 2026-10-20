@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
+import 'package:peercat/app/widgets/choice_tiles.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
@@ -15,9 +17,21 @@ import 'package:peercat/features/add/add_input.dart';
 import 'package:peercat/features/add/add_review.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
+/// Lets the user choose `.torrent` files to add.
+Future<List<PickedFile>> pickFiles() async {
+  final files = await FilePicker.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: const ['torrent'],
+  );
+  return [
+    for (final file in files)
+      PickedFile(name: file.name, bytes: await file.readAsBytes()),
+  ];
+}
+
 /// The one entry for adding: a field that takes a magnet link, a hash or a
-/// whole message; it recognises the groups and sends each to the server
-/// that takes it.
+/// whole message, plus files; it recognises the groups and sends each to the
+/// server that takes it.
 class AddPage extends ConsumerStatefulWidget {
   /// Creates the page.
   const new({super.key});
@@ -26,8 +40,12 @@ class AddPage extends ConsumerStatefulWidget {
   ConsumerState<AddPage> createState() => _AddPageState();
 }
 
+enum _Source { paste, file }
+
 class _AddPageState extends ConsumerState<AddPage> {
   final _text = TextEditingController();
+  final _files = <PickedFile>[];
+  List<AddGroup> _fileGroups = const [];
   List<AddGroup> _groups = const [];
   List<AddGroup>? _reviewing;
 
@@ -43,13 +61,27 @@ class _AddPageState extends ConsumerState<AddPage> {
     super.dispose();
   }
 
-  void _parse() => setState(() => _groups = parseText(_text.text));
+  void _parse() =>
+      setState(() => _groups = [...parseText(_text.text), ..._fileGroups]);
+
+  // Files are read once as they change, not at every key typed.
+  void _filesChanged() {
+    _fileGroups = parseFiles(_files);
+    _parse();
+  }
 
   Future<void> _paste() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text;
     if (text == null || text.isEmpty) return;
     _text.text = _text.text.isEmpty ? text : '${_text.text}\n$text';
+  }
+
+  Future<void> _pick() async {
+    final files = await pickFiles();
+    if (files.isEmpty) return;
+    _files.addAll(files);
+    _filesChanged();
   }
 
   void _close() => context.canPop() ? context.pop() : context.go('/');
@@ -111,9 +143,55 @@ class _AddPageState extends ConsumerState<AddPage> {
                         crossAxisAlignment: .stretch,
                         children: [
                           Overline(strings.recognised),
-                          GroupCard(children: [_GroupSummary(groups: groups)]),
+                          GroupCard(
+                            children: [
+                              for (final group in _summaries(groups))
+                                _GroupSummary(groups: group),
+                            ],
+                          ),
                         ],
                       ),
+              ),
+              if (_files.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final file in _files)
+                        InputChip(
+                          avatar: const Icon(Symbols.draft_rounded),
+                          label: Text(file.name),
+                          onDeleted: () {
+                            _files.remove(file);
+                            _filesChanged();
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              Overline(strings.otherSources),
+              ChoiceTiles<_Source>(
+                selected: null,
+                onSelected: (source) => unawaited(switch (source) {
+                  .paste => _paste(),
+                  .file => _pick(),
+                }),
+                choices: [
+                  Choice(
+                    value: .paste,
+                    icon: Symbols.content_paste_rounded,
+                    title: strings.pasteLinks,
+                    subtitle: strings.pasteHint,
+                  ),
+                  Choice(
+                    value: .file,
+                    icon: Symbols.upload_file_rounded,
+                    title: strings.addFile,
+                    subtitle: strings.addFileHint,
+                  ),
+                ],
               ),
             ],
           ),
@@ -141,6 +219,16 @@ class _AddPageState extends ConsumerState<AddPage> {
       ),
     );
   }
+
+  // Magnet links count together on the summary; each is still sent alone.
+  static List<List<AddGroup>> _summaries(List<AddGroup> groups) {
+    final magnets = groups.whereType<MagnetGroup>().toList();
+    return [
+      if (magnets.isNotEmpty) magnets,
+      for (final group in groups)
+        if (group is! MagnetGroup) [group],
+    ];
+  }
 }
 
 class _GroupSummary extends ConsumerWidget {
@@ -160,6 +248,11 @@ class _GroupSummary extends ConsumerWidget {
         strings.magnetCount(groups.length),
         [for (final group in groups.cast<MagnetGroup>()) ?group.name]
             .join(', '),
+      ),
+      TorrentGroup(:final file, :final torrent) => (
+        Symbols.description_rounded,
+        file.name,
+        torrent.name,
       ),
     };
     final server = AddSender.defaultServer(ref, first);

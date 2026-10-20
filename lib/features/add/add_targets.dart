@@ -15,6 +15,7 @@ import 'package:peercat/features/sessions/session.dart';
 /// [group] the group to add.
 Capability neededFor(AddGroup group) => switch (group) {
   MagnetGroup() => .addMagnet,
+  TorrentGroup() => .addTorrentFile,
 };
 
 /// What a server can add: what it reported, or before it answers, what its
@@ -92,6 +93,9 @@ final class const AddChoices({
 
   /// The labels the item gets.
   final Set<String> labels = const {},
+
+  /// The indexes of a torrent's files not to download.
+  final Set<int> unwantedFiles = const {},
 }) {
   /// Creates the choices.
   this;
@@ -102,6 +106,13 @@ final class const AddChoices({
   AddRequest requestFor(AddGroup group) => switch (group) {
     MagnetGroup(:final link) => AddMagnet(
       link,
+      destination: destination,
+      startPaused: !start,
+      labels: labels,
+    ),
+    TorrentGroup(:final file) => AddTorrentFile(
+      file.bytes,
+      unwantedFiles: unwantedFiles,
       destination: destination,
       startPaused: !start,
       labels: labels,

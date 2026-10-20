@@ -621,7 +621,7 @@
   "pasteLinks": "Paste",
   "pasteHint": "magnet or links",
   "addFile": "File",
-  "addFileHint": ".torrent, .dlc, .nzb",
+  "addFileHint": ".torrent",
   "customizeDashboard": "Customise the dashboard",
   "search": "Search",
   "pauseAll": "Pause everything",
@@ -1210,6 +1210,7 @@
   "verify": "Verify",
   "addHint": "Magnet link, hash or a whole message",
   "recognised": "Recognised",
+  "otherSources": "Other sources",
   "reviewGroups": "{count, plural, =1{Next: review} other{Next: review {count} groups}}",
   "@reviewGroups": {
     "placeholders": {
@@ -1243,6 +1244,10 @@
   "@whatMagnet": {
     "description": "Follows a negation: no server takes magnet links."
   },
+  "whatTorrent": ".torrent files",
+  "@whatTorrent": {
+    "description": "Follows a negation: no server takes .torrent files."
+  },
   "addAndNext": "Add, next: {next}",
   "@addAndNext": {
     "placeholders": {
@@ -1251,11 +1256,25 @@
       }
     }
   },
+  "publicTorrent": "public torrent",
+  "privateTorrent": "private torrent",
+  "saveAs": "Save as",
   "serverOverline": "Server",
   "targetFolder": "Destination folder",
   "serverDefaultFolder": "The server's default folder",
   "startRightAway": "Start right away",
   "startRightAwayHint": "Off adds it without starting; the choice is remembered",
+  "filesOverline": "Files · {chosen} of {count}",
+  "@filesOverline": {
+    "placeholders": {
+      "chosen": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "noServerTitle": "No server takes {what}",
   "@noServerTitle": {
     "placeholders": {
