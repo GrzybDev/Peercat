@@ -14,6 +14,7 @@ import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/features/dashboard/customize_sheet.dart';
+import 'package:peercat/features/settings/settings_sections.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 /// A part of the settings, a page of its own on a phone and an entry of the
@@ -21,6 +22,12 @@ import 'package:peercat/l10n/app_localizations.dart';
 enum SettingsSection {
   /// Theme, language, dashboard, numbers and dates.
   appearance(Symbols.palette_rounded),
+
+  /// How often servers are asked.
+  refresh(Symbols.sync_rounded),
+
+  /// What adding asks and where things go.
+  adding(Symbols.add_link_rounded),
 
   /// Peercat itself.
   about(Symbols.info_rounded);
@@ -35,6 +42,8 @@ enum SettingsSection {
   /// [strings] the texts of the user's language.
   String title(AppLocalizations strings) => switch (this) {
     .appearance => strings.settingsAppearance,
+    .refresh => strings.settingsRefresh,
+    .adding => strings.settingsAdding,
     .about => strings.settingsAbout,
   };
 }
@@ -86,7 +95,7 @@ class SettingsPage extends ConsumerWidget {
                   _SectionLink(
                     icon: section.icon,
                     title: section.title(strings),
-                    subtitle: _hint(strings, section),
+                    subtitle: _hint(strings, ref, section),
                     onTap: () => context.go('/settings/${section.name}'),
                   ),
             ],
@@ -96,11 +105,20 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 
-  static String _hint(AppLocalizations strings, SettingsSection section) =>
-      switch (section) {
-        .about => strings.aboutHint,
-        .appearance => '',
-      };
+  static String _hint(
+    AppLocalizations strings,
+    WidgetRef ref,
+    SettingsSection section,
+  ) {
+    final settings = ref.watch(settingsProvider);
+    return switch (section) {
+      .refresh => strings.refreshHint(settings.refresh.inSeconds),
+      .adding =>
+        settings.addRightAway ? strings.addingRightAway : strings.addingReview,
+      .about => strings.aboutHint,
+      .appearance => '',
+    };
+  }
 }
 
 class _SectionLink extends StatelessWidget {
@@ -243,6 +261,8 @@ class SectionBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (section) {
     .appearance => const AppearanceSettings(),
+    .refresh => const RefreshSettings(),
+    .adding => const AddingSettings(),
     .about => const AboutSettings(),
   };
 }

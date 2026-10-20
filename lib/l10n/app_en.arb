@@ -1483,11 +1483,23 @@
   "customLimit": "Custom…",
   "megabytesPerSecond": "MB/s",
   "settingsAppearance": "Appearance",
+  "settingsRefresh": "Refreshing",
+  "settingsAdding": "Adding",
   "settingsAbout": "About",
   "settingsApp": "App",
   "settingsLook": "Theme",
   "settingsNumbers": "Numbers and dates",
   "serversHint": "order, colours and connections",
+  "refreshHint": "every {seconds} s on screen",
+  "@refreshHint": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "addingRightAway": "right away with the defaults",
+  "addingReview": "review before adding",
   "aboutHint": "licence and components",
   "themeSystem": "System",
   "themeSystemHint": "as the device",
@@ -1532,5 +1544,26 @@
   "sectionServersHint": "cards in a row",
   "sectionFinishedHint": "what finished while Peercat was away",
   "sectionQuickAddHint": "a field for a link",
+  "refreshOnScreen": "On screen",
+  "refreshFreshest": "freshest",
+  "refreshRecommended": "recommended",
+  "refreshThrifty": "thrifty",
+  "refreshHidden": "Hidden window",
+  "refreshPause": "Pause",
+  "refreshPauseHint": "until the window shows",
+  "refreshNote": "Details are fetched only for the open tab, and between full lists servers send only what changed.",
+  "startRightAwaySetting": "the starting state of the switch in the review",
+  "defaultServer": "Default server",
+  "defaultTorrents": "Torrents: magnet links and .torrent files",
+  "defaultTorrentsHint": "“Ask” shows the server tiles",
+  "defaultLinks": "File hosts, containers and .nzb",
+  "defaultLinksHint": "links and link files for JDownloader",
+  "folderLastUsed": "Last used",
+  "folderLastUsedHint": "on that server",
+  "folderServerDefault": "Server's default",
+  "folderServerDefaultHint": "from the server's settings",
+  "noServerForKind": "No added server takes these yet.",
+  "onlyServer": "the only one that takes them",
+  "ask": "Ask",
   "quickAddHint": "Paste a magnet link or an address"
 }

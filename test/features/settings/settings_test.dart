@@ -48,6 +48,32 @@ void main() {
     expect(find.text('Settings'), findsNothing);
   });
 
+  testWidgets('a default server for torrents covers magnet links and files, '
+      'and asking again clears it', (tester) async {
+    await _phone(tester);
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      factory: FakeClientFactory({
+        'nas': FakeClient(),
+        'seedbox': FakeClient(serverId: 'seedbox'),
+      }),
+    );
+    container.read(routerProvider).go('/settings/adding');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Seedbox'));
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).defaultServers, {
+      IntakeKind.magnet: 'seedbox',
+      IntakeKind.torrent: 'seedbox',
+    });
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Ask'));
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).defaultServers, isEmpty);
+  });
+
   testWidgets('the dashboard sections can be hidden and put back to the '
       'defaults', (tester) async {
     await _phone(tester);
