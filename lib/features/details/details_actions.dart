@@ -49,6 +49,7 @@ final class DetailsActions {
     final torrent = item.extras is TorrentExtras;
     final ids = [item.id];
     final can = _items.can;
+    final local = _items.localTarget(item);
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -85,6 +86,19 @@ final class DetailsActions {
                 ),
                 subtitle: Text(item.name, maxLines: 1, overflow: .ellipsis),
               ),
+              if (local != null) ...[
+                action(
+                  Symbols.open_in_new_rounded,
+                  strings.actionOpen,
+                  () => unawaited(_items.openLocal(item)),
+                  subtitle: local,
+                ),
+                action(
+                  Symbols.folder_open_rounded,
+                  strings.actionOpenFolder,
+                  () => unawaited(_items.openLocal(item, reveal: true)),
+                ),
+              ],
               action(
                 Symbols.fast_forward_rounded,
                 strings.actionForceStart,

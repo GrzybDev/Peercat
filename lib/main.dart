@@ -14,6 +14,7 @@ import 'package:peercat/features/tray/tray_controller.dart';
 import 'package:peercat/platform/app_visibility.dart';
 import 'package:peercat/platform/desktop/autostart_service.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
+import 'package:peercat/platform/desktop/file_opener.dart';
 import 'package:peercat/platform/notifications/notification_service.dart';
 import 'package:peercat/platform/system_channel.dart';
 
@@ -32,6 +33,8 @@ Future<void> main(List<String> arguments) async {
           overrides: [
             notificationServiceProvider.overrideWithValue(notifications),
             desktopServicesProvider.overrideWithValue(desktop),
+            if (Platform.isWindows || Platform.isLinux)
+              fileOpenerProvider.overrideWithValue(FileOpener()),
             preferencesProvider.overrideWithValue(await preferences),
             appVisibilityProvider.overrideWithValue(
               AppVisibility(window: desktop?.window.visible),

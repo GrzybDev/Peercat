@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -108,9 +109,11 @@ class _TransferTableState extends ConsumerState<TransferTable> {
   final _menu = MenuController();
   final _focus = FocusNode(debugLabel: 'transfer table');
   ItemId? _anchor;
+  (ItemId, Timer)? _lastClick;
 
   @override
   void dispose() {
+    _lastClick?.$2.cancel();
     _horizontal.dispose();
     _vertical.dispose();
     _focus.dispose();
@@ -120,6 +123,21 @@ class _TransferTableState extends ConsumerState<TransferTable> {
   List<ItemId> get _ids => ref.read(listingProvider(widget.scope)).ids.toList();
 
   void _click(ItemId id) {
+    // A second click on the same row opens its file, as in file managers; a
+    // double-tap recogniser would hold every single click back instead. A
+    // timer, not the wall clock, ends the wait, so it keeps the app's time.
+    final last = _lastClick;
+    last?.$2.cancel();
+    _lastClick = null;
+    if (last?.$1 == id) {
+      final actions = ItemActions(ref, context);
+      final items = actions.itemsOf([id]);
+      if (items case [final item] when actions.localTarget(item) != null) {
+        unawaited(actions.openLocal(item));
+      }
+      return;
+    }
+    _lastClick = (id, Timer(kDoubleTapTimeout, () => _lastClick = null));
     final keys = HardwareKeyboard.instance;
     final selection = ref.read(selectionProvider.notifier);
     final focused = ref.read(focusedItemProvider.notifier);
@@ -598,6 +616,17 @@ final class TableActions {
     if (_can(.startStop)) unawaited(_items.pause(_targets));
   }
 
+  /// Opens the file or folder of the one chosen item on this computer, or
+  /// shows it in the file manager.
+  ///
+  /// [reveal] whether to show it in the file manager.
+  void openLocal({bool reveal = false}) {
+    final items = _items.itemsOf(_targets);
+    if (items case [final item]) {
+      unawaited(_items.openLocal(item, reveal: reveal));
+    }
+  }
+
   /// Moves the chosen items in their queues.
   ///
   /// [move] where to.
@@ -640,6 +669,7 @@ final class TableActions {
 
   /// The keys of the commands.
   List<(ShortcutActivator, VoidCallback)> get shortcuts => [
+    (const SingleActivator(LogicalKeyboardKey.enter), openLocal),
     (const SingleActivator(LogicalKeyboardKey.f3), start),
     (
       const SingleActivator(LogicalKeyboardKey.f3, shift: true),
@@ -707,7 +737,23 @@ final class TableActions {
       onPressed: enabled && _can(capability) ? action : null,
       child: Text(label),
     );
+    final local = switch (_items.itemsOf(_targets)) {
+      [final one] => _items.localTarget(one) != null,
+      _ => false,
+    };
     return [
+      MenuItemButton(
+        leadingIcon: const Icon(Symbols.open_in_new_rounded, size: 18),
+        shortcut: const SingleActivator(LogicalKeyboardKey.enter),
+        onPressed: local ? openLocal : null,
+        child: Text(strings.actionOpen),
+      ),
+      MenuItemButton(
+        leadingIcon: const Icon(Symbols.folder_open_rounded, size: 18),
+        onPressed: local ? () => openLocal(reveal: true) : null,
+        child: Text(strings.actionOpenFolder),
+      ),
+      const Divider(height: 8),
       item(
         Symbols.play_arrow_rounded,
         strings.actionResume,

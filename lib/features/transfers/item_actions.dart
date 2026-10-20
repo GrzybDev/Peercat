@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
@@ -18,10 +20,13 @@ import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
+import 'package:peercat/domain/local_paths.dart';
+import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat/platform/desktop/file_opener.dart';
 
 /// Carries out commands on chosen items of any servers: one call per
 /// server, and a message when a server refuses.
@@ -146,6 +151,49 @@ final class ItemActions {
   Future<void> moveInQueue(Iterable<ItemId> ids, QueueMove move) =>
       run(ids, (group) => MoveInQueue(group, move));
 
+  /// Where an item's file or folder is on this computer, or null on a phone
+  /// or when its server's paths are not mapped.
+  ///
+  /// [item] the item.
+  String? localTarget(DownloadItem item) {
+    if (ref.read(fileOpenerProvider) == null) return null;
+    final server = _serverOf(item);
+    return server == null
+        ? null
+        : localTargetOf(server, item, separator: Platform.pathSeparator);
+  }
+
+  /// Opens an item's file or folder on this computer, or shows it in the
+  /// file manager; says why when it cannot.
+  ///
+  /// [item] the item.
+  /// [reveal] whether to show it in the file manager instead.
+  Future<void> openLocal(DownloadItem item, {bool reveal = false}) async {
+    final strings = AppLocalizations.of(context);
+    final files = ref.read(fileOpenerProvider);
+    final target = localTarget(item);
+    if (files == null) return;
+    if (target == null) {
+      final server = _serverOf(item);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(strings.openNotMapped(server?.name ?? '')),
+            action: SnackBarAction(
+              label: strings.openSetUp,
+              onPressed: () => context.go('/settings/computer'),
+            ),
+          ),
+        );
+      return;
+    }
+    final opened = reveal
+        ? await files.reveal(target)
+        : await files.open(target);
+    if (!opened && context.mounted) _message(strings.openMissing(target));
+  }
+
   /// Copies the text to the clipboard and says so.
   ///
   /// [text] the text.
@@ -154,6 +202,10 @@ final class ItemActions {
     await Clipboard.setData(ClipboardData(text: text));
     if (context.mounted) _message(message);
   }
+
+  ServerProfile? _serverOf(DownloadItem item) => ref
+      .read(profilesProvider)
+      .firstWhereOrNull((profile) => profile.id == item.id.serverId);
 
   void _message(String text, {VoidCallback? undo}) {
     final strings = AppLocalizations.of(context);

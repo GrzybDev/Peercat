@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout, kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +12,7 @@ import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
+import 'package:peercat/platform/desktop/file_opener.dart';
 
 import '../../support/app_harness.dart';
 import '../sessions/fake_client.dart';
@@ -87,7 +91,7 @@ void main() {
       'chosen item at once', (tester) async {
     final (client, _) = await _open(tester);
 
-    await tester.tap(find.text('Alpha'));
+    await tester.tap(find.text('Alpha').first);
     await tester.pump();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
     await tester.tap(find.text('Charlie'));
@@ -130,4 +134,95 @@ void main() {
     );
     await tester.pumpAndSettle(const Duration(seconds: 6));
   });
+
+  testWidgets('a mapped item opens from the menu, by Enter or a double '
+      'click, and shows in its folder', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1440, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final files = _Files();
+    final client = FakeClient(capabilities: const {Capability.startStop})
+      ..results.add(
+        Snapshot(
+          items: [
+            torrent('a', name: 'Alpha', progress: 1, savePath: '/mnt/data/iso'),
+            torrent('b', name: 'Bravo', savePath: '/srv/elsewhere'),
+          ],
+          stats: const ServerStats(),
+        ),
+      );
+    await pumpPeercat(
+      tester,
+      profiles: [
+        _nas.copyWith(
+          pathMappings: const [
+            PathMapping(remote: '/mnt/data', local: '/media/nas'),
+          ],
+        ),
+      ],
+      settings: const AppSettings(
+        startScreen: .transfers,
+        transfersView: .table,
+        sort: .name,
+        descending: false,
+      ),
+      factory: FakeClientFactory({'nas': client}),
+      overrides: [fileOpenerProvider.overrideWithValue(files)],
+    );
+    await tester.pumpAndSettle();
+    final separator = Platform.pathSeparator;
+    final alpha = '/media/nas${separator}iso${separator}Alpha';
+
+    await tester.tap(find.text('Alpha').first);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('Alpha').first);
+    await tester.pumpAndSettle();
+    expect(files.calls, ['open $alpha']);
+
+    await tester.tap(find.text('Alpha').first);
+    await tester.pump(kDoubleTapTimeout);
+    await tester.tap(find.text('Alpha').first);
+    await tester.pumpAndSettle();
+    expect(files.calls, ['open $alpha'], reason: 'slower clicks only select');
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(files.calls.last, 'open $alpha');
+
+    await tester.tap(find.text('Alpha').first, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open folder'));
+    await tester.pumpAndSettle();
+    expect(files.calls.last, 'reveal $alpha');
+
+    await tester.tap(find.text('Bravo').first, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<MenuItemButton>(
+            find.widgetWithText(MenuItemButton, 'Open folder'),
+          )
+          .onPressed,
+      isNull,
+      reason: 'no mapping covers /srv',
+    );
+  });
+}
+
+class _Files extends Fake implements FileOpener {
+  final calls = <String>[];
+
+  @override
+  Future<bool> open(String path) async {
+    calls.add('open $path');
+    return true;
+  }
+
+  @override
+  Future<bool> reveal(String path) async {
+    calls.add('reveal $path');
+    return true;
+  }
 }

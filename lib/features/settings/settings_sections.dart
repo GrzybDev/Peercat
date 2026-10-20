@@ -16,6 +16,7 @@ import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/add/add_targets.dart';
+import 'package:peercat/features/settings/path_mapping_settings.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
 import 'package:peercat/platform/desktop/windows_associations.dart';
@@ -515,7 +516,8 @@ class _KindCard extends ConsumerWidget {
   }
 }
 
-/// F11.6: starting with the system and what closing the window does.
+/// Starting with the system, what closing the window does and where this
+/// computer finds the servers' folders.
 class ComputerSettings extends ConsumerStatefulWidget {
   /// Creates the part.
   const new({super.key});
@@ -557,6 +559,7 @@ class _ComputerSettingsState extends ConsumerState<ComputerSettings> {
               .read(settingsProvider.notifier)
               .update((s) => s.copyWith(closeAction: action)),
         ),
+        const PathMappingSettings(),
       ],
     );
   }

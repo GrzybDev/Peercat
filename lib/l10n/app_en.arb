@@ -1001,6 +1001,40 @@
   "actionReannounceHint": "Asks the trackers for new peers",
   "actionLabels": "Labels…",
   "actionRename": "Rename…",
+  "actionOpen": "Open",
+  "actionOpenFolder": "Open folder",
+  "openNotMapped": "No path mapping says where {server} keeps its files on this computer.",
+  "@openNotMapped": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "openSetUp": "Set up",
+  "openMissing": "Not found on this computer: {path}",
+  "@openMissing": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "pathMappings": "Path mapping",
+  "onServer": "On the server",
+  "onThisComputer": "On this computer",
+  "mappingCheck": "Check",
+  "mappingAvailable": "available",
+  "mappingUnavailable": "unreachable",
+  "mappingSameDisk": "same disk",
+  "mappingNotApplicable": "not mapped",
+  "addMapping": "Add mapping",
+  "editMapping": "Change mapping",
+  "mappingRemote": "Folder on the server",
+  "mappingLocal": "The same folder on this computer",
+  "pathMappingsNote": "A mapping turns a path on the server into a folder on this computer, so “Open”, “Open folder” and a double click work for a NAS too. A server on this computer needs none.",
+  "choose": "Choose…",
+  "remove": "Remove",
   "actionCopyMagnet": "Copy the magnet link",
   "actionRemoveFromList": "Remove from the list",
   "actionRemoveFromListHint": "The files stay on the server; it can be undone",
