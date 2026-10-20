@@ -18,4 +18,11 @@ class IntakeNotifier extends Notifier<List<IntakeItem>> {
     if (items.isEmpty) return;
     state = [...state, ...items];
   }
+
+  /// Hands out the received links and files and forgets them.
+  List<IntakeItem> take() {
+    final items = state;
+    state = const [];
+    return items;
+  }
 }

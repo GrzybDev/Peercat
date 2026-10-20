@@ -34,7 +34,7 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
           // A task of its own: it rises over the screen it was opened from.
           pageBuilder: (context, state) => CustomTransitionPage(
             key: state.pageKey,
-            child: const AddPage(),
+            child: AddPage(intake: state.extra as AddIntake?),
             transitionDuration: motion(context, Motion.sheetIn),
             reverseTransitionDuration: motion(context, Motion.sheetOut),
             transitionsBuilder: (context, animation, secondary, child) =>

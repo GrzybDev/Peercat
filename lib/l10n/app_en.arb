@@ -1213,6 +1213,16 @@
   "otherSources": "Other sources",
   "textList": "List .txt",
   "textListHint": "links, one per line",
+  "addRightAway": "Add right away with the defaults",
+  "addRightAwayHint": "Skips the review; server and folder from the adding settings",
+  "addGroups": "{count, plural, =1{Add} other{Add {count} groups}}",
+  "@addGroups": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "reviewGroups": "{count, plural, =1{Next: review} other{Next: review {count} groups}}",
   "@reviewGroups": {
     "placeholders": {
@@ -1231,6 +1241,14 @@
   },
   "hostingLinkCount": "{count, plural, =1{1 file-host link} other{{count} file-host links}}",
   "@hostingLinkCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addedCount": "Added to download: {count}",
+  "@addedCount": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -1383,5 +1401,32 @@
     }
   },
   "noServersYet": "No server has been added yet.",
-  "nothingSent": "Nothing was sent anywhere."
+  "nothingSent": "Nothing was sent anywhere.",
+  "addLinkTitle": "Add a link",
+  "addFileTitle": "Add a file",
+  "alwaysSendMagnet": "Always send magnet links here",
+  "alwaysSendTorrent": "Always send .torrent files here",
+  "alwaysSendLinks": "Always send file-host links here",
+  "alwaysSendFiles": "Always send .{type} files here",
+  "@alwaysSendFiles": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "alwaysSendHint": "The next ones go straight to the review; change it in File and link associations",
+  "sendToServer": "Send to server",
+  "refusedBy": "{program} does not take {what}",
+  "@refusedBy": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      },
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "nextReview": "Next: review"
 }

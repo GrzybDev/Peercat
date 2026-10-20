@@ -6,7 +6,7 @@ import 'package:peercat/clients/torrent_file/torrent_metainfo.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/domain/intake_item.dart';
 
-/// A file chosen for adding, with its contents.
+/// A file chosen or received for adding, with its contents.
 @immutable
 final class const PickedFile({
   /// The file's name.
@@ -149,7 +149,8 @@ List<AddGroup> parseText(String text) {
   return [...groups, if (links.isNotEmpty) LinksGroup(links)];
 }
 
-/// Turns chosen files into groups, skipping those Peercat cannot add.
+/// Turns chosen or received files into groups, skipping those Peercat
+/// cannot add.
 ///
 /// [files] the files.
 List<AddGroup> parseFiles(Iterable<PickedFile> files) => [

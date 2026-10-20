@@ -6,6 +6,7 @@ import 'package:peercat/app/theme/peercat_theme.dart';
 import 'package:peercat/app/window_title_bar.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/features/add/intake_listener.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/app_visibility.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
@@ -64,14 +65,16 @@ class PeercatApp extends ConsumerWidget {
         valueListenable: visibility,
         builder: (context, visible, child) =>
             TickerMode(enabled: visible, child: child!),
-        child: desktop == null
-            ? child
-            : Column(
-                children: [
-                  WindowTitleBar(window: desktop.window),
-                  Expanded(child: child!),
-                ],
-              ),
+        child: IntakeListener(
+          child: desktop == null
+              ? child!
+              : Column(
+                  children: [
+                    WindowTitleBar(window: desktop.window),
+                    Expanded(child: child!),
+                  ],
+                ),
+        ),
       ),
     );
   }

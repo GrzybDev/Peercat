@@ -72,6 +72,35 @@ final class AddSender {
     }
     return result;
   }
+
+  /// Adds a group without the review, with the default folder and start.
+  ///
+  /// [group] the group.
+  /// [server] the chosen server's id, or null for the default one.
+  ///
+  /// Returns whether it was added; a group that no server takes, that is
+  /// already there or that fails needs the review.
+  Future<bool> sendWithDefaults(AddGroup group, {String? server}) async {
+    final settings = ref.read(settingsProvider);
+    final targets = ref.read(addTargetsProvider(neededFor(group)));
+    final target =
+        targets.where((profile) => profile.id == server).firstOrNull ??
+        defaultTarget(targets, settings, group);
+    if (target == null) return false;
+    final folder = settings.destination == .lastUsed
+        ? ref.read(folderHistoryProvider)[target.id]?.firstOrNull
+        : null;
+    try {
+      final result = await send(
+        group,
+        target,
+        AddChoices(destination: folder, start: settings.startRightAway),
+      );
+      return !result.duplicate;
+    } on ClientFailure {
+      return false;
+    }
+  }
 }
 
 /// Each group reviewed in turn, then sent to its server; a group no server
@@ -80,20 +109,25 @@ class AddReview extends ConsumerStatefulWidget {
   /// Creates the review.
   ///
   /// [groups] the groups, in order.
-  /// [onBack] goes back to the input.
+  /// [server] the server chosen before the review, if any.
+  /// [onBack] goes back to the input, if there is one.
   /// [onDone] closes the review once every group is handled.
   const new({
     required this.groups,
-    required this.onBack,
     required this.onDone,
+    this.server,
+    this.onBack,
     super.key,
   });
 
   /// The groups, in order.
   final List<AddGroup> groups;
 
-  /// Goes back to the input.
-  final VoidCallback onBack;
+  /// The server chosen before the review, if any.
+  final String? server;
+
+  /// Goes back to the input, if there is one.
+  final VoidCallback? onBack;
 
   /// Closes the review once every group is handled.
   final VoidCallback onDone;
@@ -104,7 +138,7 @@ class AddReview extends ConsumerStatefulWidget {
 
 class _AddReviewState extends ConsumerState<AddReview> {
   late final List<_Draft> _drafts = [
-    for (final group in widget.groups) _Draft(group),
+    for (final group in widget.groups) _Draft(group, server: widget.server),
   ];
   final _handled = <int>{};
   var _index = 0;
@@ -241,12 +275,15 @@ class _AddReviewState extends ConsumerState<AddReview> {
     }
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: strings.back,
-          onPressed: widget.onBack,
-          icon: const Icon(Symbols.arrow_back_rounded),
-        ),
-        titleSpacing: 0,
+        leading: widget.onBack == null
+            ? null
+            : IconButton(
+                tooltip: strings.back,
+                onPressed: widget.onBack,
+                icon: const Icon(Symbols.arrow_back_rounded),
+              ),
+        automaticallyImplyLeading: false,
+        titleSpacing: widget.onBack == null ? 16 : 0,
         title: _Title(
           title: strings.reviewTitle,
           subtitle: [
@@ -357,7 +394,7 @@ String groupWhat(AppLocalizations strings, AddGroup group) => switch (group) {
 
 /// One group's choices while it is reviewed.
 final class _Draft {
-  new(this.group) {
+  new(this.group, {this.server}) {
     if (group case TorrentGroup(:final torrent)) {
       name.text = torrent.name;
     }
@@ -1614,6 +1651,198 @@ class _NoServer extends ConsumerWidget {
         const SizedBox(height: 16),
         Center(child: _Note(strings.nothingSent)),
       ],
+    );
+  }
+}
+
+/// Asks which server a file or link from the system goes to, with the
+/// servers that cannot take it shown and why.
+///
+/// [context] a context under the app's navigator.
+/// [group] the group to send.
+///
+/// Returns the chosen server's id, or null when the user cancels.
+Future<String?> chooseTarget(BuildContext context, AddGroup group) =>
+    showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _TargetChooser(group: group),
+    );
+
+class _TargetChooser extends ConsumerStatefulWidget {
+  const new({required this.group});
+
+  final AddGroup group;
+
+  @override
+  ConsumerState<_TargetChooser> createState() => _TargetChooserState();
+}
+
+class _TargetChooserState extends ConsumerState<_TargetChooser> {
+  String? _selected;
+  var _always = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final group = widget.group;
+    final profiles = ref.watch(profilesProvider);
+    final targets = ref.watch(addTargetsProvider(neededFor(group)));
+    final selected =
+        _selected ??
+        defaultTarget(targets, ref.watch(settingsProvider), group)?.id;
+    final (title, always) = switch (group) {
+      MagnetGroup() => (strings.addLinkTitle, strings.alwaysSendMagnet),
+      TorrentGroup() => (strings.addFileTitle, strings.alwaysSendTorrent),
+      LinksGroup() => (strings.addLinkTitle, strings.alwaysSendLinks),
+      ContainerGroup(:final type) => (
+        strings.addFileTitle,
+        strings.alwaysSendFiles(type.name),
+      ),
+    };
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Column(
+          crossAxisAlignment: .stretch,
+          children: [
+            Text(title, style: text.headlineSmall),
+            const SizedBox(height: 12),
+            _GroupHeader(group: group),
+            Overline(strings.sendToServer),
+            Column(
+              spacing: 8,
+              children: [
+                for (final profile in profiles)
+                  _TargetRow(
+                    profile: profile,
+                    refused: targets.contains(profile)
+                        ? null
+                        : strings.refusedBy(
+                            programName(strings, profile.connection.kind),
+                            groupWhat(strings, group),
+                          ),
+                    selected: profile.id == selected,
+                    onTap: () => setState(() => _selected = profile.id),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(always),
+              subtitle: Text(
+                strings.alwaysSendHint,
+                style: text.bodySmall!.copyWith(color: colors.muted),
+              ),
+              value: _always,
+              onChanged: (value) => setState(() => _always = value),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              spacing: 8,
+              children: [
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(strings.cancel),
+                ),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: selected == null
+                        ? null
+                        : () {
+                            if (_always) {
+                              ref
+                                  .read(settingsProvider.notifier)
+                                  .update(
+                                    (s) => s.copyWith(
+                                      defaultServers: {
+                                        ...s.defaultServers,
+                                        group.kind: selected,
+                                      },
+                                    ),
+                                  );
+                            }
+                            Navigator.pop(context, selected);
+                          },
+                    child: Text(strings.nextReview),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TargetRow extends ConsumerWidget {
+  const new({
+    required this.profile,
+    required this.refused,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ServerProfile profile;
+  final String? refused;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final refused = this.refused;
+    final detail = refused ?? serverDetail(context, ref, profile);
+    return Opacity(
+      opacity: refused == null ? 1 : 0.55,
+      child: Material(
+        color: selected ? colors.accentSoft : colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.tile),
+          side: BorderSide(color: selected ? colors.accent : colors.line),
+        ),
+        clipBehavior: .antiAlias,
+        child: InkWell(
+          onTap: refused == null ? onTap : null,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              spacing: 12,
+              children: [
+                Monogram(profile, size: 24),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: .start,
+                    children: [
+                      Text(profile.name, style: text.titleSmall),
+                      Text(
+                        detail,
+                        style: text.bodySmall!.copyWith(color: colors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  refused != null
+                      ? Symbols.block_rounded
+                      : selected
+                      ? Symbols.check_circle_rounded
+                      : Symbols.radio_button_unchecked_rounded,
+                  fill: selected ? 1 : 0,
+                  color: selected ? colors.accent : colors.muted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

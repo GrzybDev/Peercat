@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
@@ -14,10 +16,23 @@ import 'package:peercat/app/widgets/choice_tiles.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
+import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/features/add/add_input.dart';
 import 'package:peercat/features/add/add_review.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+
+/// What the system handed over, ready for the review.
+final class const AddIntake({
+  /// The groups to review.
+  required final List<AddGroup> groups,
+
+  /// The server already chosen for them, if any.
+  final String? server,
+}) {
+  /// Creates the intake.
+  this;
+}
 
 final List<String> _pickable = [
   'torrent',
@@ -46,7 +61,12 @@ Future<List<PickedFile>> pickFiles({List<String>? extensions}) async {
 /// and sends each to the server that takes it.
 class AddPage extends ConsumerStatefulWidget {
   /// Creates the page.
-  const new({super.key});
+  ///
+  /// [intake] what the system handed over, reviewed at once.
+  const new({this.intake, super.key});
+
+  /// What the system handed over, reviewed at once.
+  final AddIntake? intake;
 
   @override
   ConsumerState<AddPage> createState() => _AddPageState();
@@ -59,7 +79,7 @@ class _AddPageState extends ConsumerState<AddPage> {
   final _files = <PickedFile>[];
   List<AddGroup> _fileGroups = const [];
   List<AddGroup> _groups = const [];
-  List<AddGroup>? _reviewing;
+  late List<AddGroup>? _reviewing = widget.intake?.groups;
 
   @override
   void initState() {
@@ -102,14 +122,17 @@ class _AddPageState extends ConsumerState<AddPage> {
   Widget build(BuildContext context) {
     final reviewing = _reviewing;
     if (reviewing != null) {
+      final intake = widget.intake;
       return AddReview(
         groups: reviewing,
-        onBack: () => setState(() => _reviewing = null),
+        server: intake?.server,
+        onBack: intake == null ? () => setState(() => _reviewing = null) : null,
         onDone: _close,
       );
     }
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
+    final rightAway = ref.watch(settingsProvider.select((s) => s.addRightAway));
     final groups = _groups;
     return Scaffold(
       appBar: AppBar(
@@ -212,6 +235,17 @@ class _AddPageState extends ConsumerState<AddPage> {
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Symbols.bolt_rounded),
+                title: Text(strings.addRightAway),
+                subtitle: Text(strings.addRightAwayHint),
+                value: rightAway,
+                onChanged: (value) => ref
+                    .read(settingsProvider.notifier)
+                    .update((s) => s.copyWith(addRightAway: value)),
+              ),
             ],
           ),
         ),
@@ -228,8 +262,14 @@ class _AddPageState extends ConsumerState<AddPage> {
                 child: FilledButton(
                   onPressed: groups.isEmpty
                       ? null
+                      : rightAway
+                      ? () => unawaited(_addRightAway(groups))
                       : () => setState(() => _reviewing = groups),
-                  child: Text(strings.reviewGroups(groups.length)),
+                  child: Text(
+                    rightAway
+                        ? strings.addGroups(groups.length)
+                        : strings.reviewGroups(groups.length),
+                  ),
                 ),
               ),
             ),
@@ -237,6 +277,29 @@ class _AddPageState extends ConsumerState<AddPage> {
         ),
       ),
     );
+  }
+
+  // Groups that cannot go without the review stay for it.
+  Future<void> _addRightAway(List<AddGroup> groups) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final strings = AppLocalizations.of(context);
+    final sender = AddSender(ref);
+    final left = <AddGroup>[];
+    for (final group in groups) {
+      if (!await sender.sendWithDefaults(group)) left.add(group);
+    }
+    if (!mounted) return;
+    final added = groups.length - left.length;
+    if (added > 0) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(strings.addedCount(added))),
+      );
+    }
+    if (left.isEmpty) {
+      _close();
+    } else {
+      setState(() => _reviewing = left);
+    }
   }
 
   // Magnet links count together on the summary; each is still sent alone.
@@ -330,4 +393,27 @@ class _GroupSummary extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The groups of what the system handed over, with files read.
+///
+/// [items] links and files from the system.
+Future<List<AddGroup>> groupsOfIntake(List<IntakeItem> items) async {
+  final groups = <AddGroup>[];
+  for (final item in items) {
+    switch (item) {
+      case MagnetLink(:final uri):
+        groups.add(MagnetGroup(uri));
+      case TorrentFile(:final path) || ContainerFile(:final path):
+        try {
+          final bytes = await File(path).readAsBytes();
+          groups.addAll(
+            parseFiles([PickedFile(name: p.basename(path), bytes: bytes)]),
+          );
+        } on FileSystemException {
+          // A file gone before it was read has nothing left to add.
+        }
+    }
+  }
+  return groups;
 }

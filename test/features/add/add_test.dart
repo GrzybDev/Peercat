@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -8,13 +9,14 @@ import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/add/add_input.dart';
 import 'package:peercat/features/add/add_page.dart';
-import 'package:peercat/features/add/add_review.dart';
 import 'package:peercat/features/add/add_targets.dart';
 import 'package:peercat/features/details/details_page.dart';
+import 'package:peercat/features/intake/intake_provider.dart';
 
 import '../../support/app_harness.dart';
 import '../sessions/fake_client.dart';
@@ -295,8 +297,8 @@ not-a-link ftp:/broken mailto:someone@example.org
     expect(container.read(routerProvider).state.uri.path, '/');
   });
 
-  testWidgets('file-host links no server takes explain which program would '
-      'and send nothing', (tester) async {
+  testWidgets('a file no server takes explains which program would and sends '
+      'nothing', (tester) async {
     await _phone(tester);
     final clients = _clients();
     final container = await pumpPeercat(
@@ -304,6 +306,16 @@ not-a-link ftp:/broken mailto:someone@example.org
       profiles: _servers,
       factory: FakeClientFactory(clients),
     );
+    container.read(intakeProvider.notifier).addAll([
+      const ContainerFile('missing.nzb', .nzb),
+    ]);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Review and add'),
+      findsNothing,
+      reason: 'a file that cannot be read has nothing to add',
+    );
+
     container.read(routerProvider).go('/add');
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'https://a.example/1');
@@ -315,6 +327,46 @@ not-a-link ftp:/broken mailto:someone@example.org
     expect(find.textContaining('JDownloader 2'), findsOneWidget);
     expect(find.text('Add server'), findsOneWidget);
     expect(clients['nas']!.added, isEmpty);
+  });
+
+  testWidgets('a magnet link from the system asks for the server when two '
+      'take it, and can keep the choice for the next ones', (tester) async {
+    await _phone(tester);
+    final clients = _clients();
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      factory: FakeClientFactory(clients),
+    );
+    await tester.pumpAndSettle();
+
+    container.read(intakeProvider.notifier).addAll([
+      MagnetLink(Uri.parse('magnet:?xt=urn:btih:$_hash&dn=Alpha')),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('SEND TO SERVER'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Seedbox'),
+      ),
+    );
+    await tester.tap(find.text('Always send magnet links here'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next: review'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Review and add'), findsOneWidget);
+    expect(find.textContaining('Seedbox (Transmission)'), findsOneWidget);
+    expect(container.read(settingsProvider).defaultServers, {
+      IntakeKind.magnet: 'seedbox',
+    });
+    expect(container.read(intakeProvider), isEmpty);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(clients['seedbox']!.added.single, isA<AddMagnet>());
   });
 
   testWidgets('a torrent file is reviewed with its files, and the unticked '
@@ -331,20 +383,11 @@ not-a-link ftp:/broken mailto:someone@example.org
     final groups = parseFiles([
       PickedFile(name: 'Invented.torrent', bytes: _torrentBytes),
     ]);
-    container
-        .read(routerProvider)
-        .routerDelegate
-        .navigatorKey
-        .currentState!
-        .push(
-          MaterialPageRoute<void>(
-            builder: (context) => AddReview(
-              groups: groups,
-              onBack: () => Navigator.pop(context),
-              onDone: () => Navigator.pop(context),
-            ),
-          ),
-        );
+    unawaited(
+      container
+          .read(routerProvider)
+          .push('/add', extra: AddIntake(groups: groups)),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('FILES · 2 OF 2'), findsOneWidget);
