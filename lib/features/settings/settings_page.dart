@@ -13,12 +13,13 @@ import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/features/dashboard/customize_sheet.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 /// A part of the settings, a page of its own on a phone and an entry of the
 /// side list on a desktop.
 enum SettingsSection {
-  /// Theme, language, numbers and dates.
+  /// Theme, language, dashboard, numbers and dates.
   appearance(Symbols.palette_rounded),
 
   /// Peercat itself.
@@ -246,7 +247,7 @@ class SectionBody extends StatelessWidget {
   };
 }
 
-/// Theme, language, numbers and dates.
+/// Theme, language, the dashboard, numbers and dates.
 class AppearanceSettings extends ConsumerWidget {
   /// Creates the settings.
   const new({super.key});
@@ -256,6 +257,10 @@ class AppearanceSettings extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
+    final visible = [
+      for (final section in settings.sections)
+        if (!settings.hiddenSections.contains(section)) section,
+    ];
     return Column(
       crossAxisAlignment: .stretch,
       children: [
@@ -292,6 +297,24 @@ class AppearanceSettings extends ConsumerWidget {
               subtitle: Text(_languageName(strings, settings.language)),
               trailing: const Icon(Symbols.chevron_right_rounded),
               onTap: () => unawaited(_chooseLanguage(context, ref)),
+            ),
+            ListTile(
+              leading: const Icon(Symbols.space_dashboard_rounded),
+              title: Text(strings.startScreenAndSections),
+              subtitle: Text(
+                [
+                  if (settings.startScreen == .transfers)
+                    strings.navTransfers
+                  else
+                    strings.navDashboard,
+                  strings.sectionsShown(
+                    visible.length,
+                    settings.sections.length,
+                  ),
+                ].join(' · '),
+              ),
+              trailing: const Icon(Symbols.chevron_right_rounded),
+              onTap: () => unawaited(showCustomizeSheet(context)),
             ),
             SwitchListTile(
               secondary: const Icon(Symbols.contrast_rounded),

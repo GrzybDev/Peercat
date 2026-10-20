@@ -3,9 +3,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/app.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/server.dart';
 
 import '../../support/app_harness.dart';
 import '../sessions/fake_client.dart';
+
+final List<ServerProfile> _servers = [
+  for (final (id, name) in [('nas', 'NAS'), ('seedbox', 'Seedbox')])
+    ServerProfile(
+      id: id,
+      name: name,
+      connection: TransmissionConnection(
+        addresses: [Uri.parse('http://$id.example:9091/transmission/rpc')],
+      ),
+    ),
+];
 
 Future<void> _phone(WidgetTester tester) async {
   tester.view
@@ -34,5 +46,38 @@ void main() {
     expect(container.read(settingsProvider).language, 'pl');
     expect(find.text('Ustawienia'), findsWidgets);
     expect(find.text('Settings'), findsNothing);
+  });
+
+  testWidgets('the dashboard sections can be hidden and put back to the '
+      'defaults', (tester) async {
+    await _phone(tester);
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      factory: FakeClientFactory({
+        'nas': FakeClient(),
+        'seedbox': FakeClient(serverId: 'seedbox'),
+      }),
+    );
+    container.read(routerProvider).go('/settings');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start screen and dashboard sections'));
+    await tester.pumpAndSettle();
+
+    final active = find.ancestor(
+      of: find.text('Active'),
+      matching: find.byType(ListTile),
+    );
+    await tester.tap(
+      find.descendant(of: active, matching: find.byType(Switch)),
+    );
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).hiddenSections, {
+      DashboardSection.active,
+    });
+
+    await tester.tap(find.text('Restore defaults'));
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).hiddenSections, isEmpty);
   });
 }

@@ -665,7 +665,6 @@
     }
   },
   "noLimit": "No limit",
-  "dropHint": "Drop a .torrent, .dlc or .nzb file or a link; paste",
   "nothingActive": "Nothing moves right now",
   "itemCount": "{count, plural, =1{1 item} other{{count} items}}",
   "@itemCount": {
@@ -1496,6 +1495,18 @@
   "themeDark": "Dark",
   "language": "Language",
   "languageSystem": "As the system",
+  "startScreenAndSections": "Start screen and dashboard sections",
+  "sectionsShown": "{shown} of {count} sections",
+  "@sectionsShown": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pureBlack": "Pure black",
   "pureBlackHint": "in the dark theme, for OLED screens",
   "averageSpeeds": "Average speeds",
@@ -1505,5 +1516,21 @@
   "fullDates": "Full dates",
   "fullDatesHint": "“19.10.2026, 9:38”",
   "licence": "Licence",
-  "componentLicences": "Licences of the components"
+  "componentLicences": "Licences of the components",
+  "startScreen": "Start screen",
+  "startDashboardHint": "speeds, attention, servers",
+  "startTransfersHint": "the joint list at once",
+  "dashboardSections": "Dashboard sections",
+  "dashboardSectionsHint": "drag to change the order",
+  "restoreDefaults": "Restore defaults",
+  "done": "Done",
+  "always": "always",
+  "sectionSpeedChart": "Speed chart",
+  "sectionSpeedHint": "the last 2 min",
+  "sectionAttentionHint": "while something waits; otherwise hidden",
+  "sectionActiveHint": "up to 3 items",
+  "sectionServersHint": "cards in a row",
+  "sectionFinishedHint": "what finished while Peercat was away",
+  "sectionQuickAddHint": "a field for a link",
+  "quickAddHint": "Paste a magnet link or an address"
 }

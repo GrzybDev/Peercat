@@ -63,10 +63,14 @@ class AddPage extends ConsumerStatefulWidget {
   /// Creates the page.
   ///
   /// [intake] what the system handed over, reviewed at once.
-  const new({this.intake, super.key});
+  /// [text] text to start the field with.
+  const new({this.intake, this.text = '', super.key});
 
   /// What the system handed over, reviewed at once.
   final AddIntake? intake;
+
+  /// Text to start the field with.
+  final String text;
 
   @override
   ConsumerState<AddPage> createState() => _AddPageState();
@@ -84,7 +88,10 @@ class _AddPageState extends ConsumerState<AddPage> {
   @override
   void initState() {
     super.initState();
-    _text.addListener(_parse);
+    _text
+      ..text = widget.text
+      ..addListener(_parse);
+    _groups = parseText(widget.text);
   }
 
   @override

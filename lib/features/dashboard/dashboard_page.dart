@@ -23,6 +23,7 @@ import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/attention/attention.dart';
 import 'package:peercat/features/attention/attention_tile.dart';
+import 'package:peercat/features/dashboard/customize_sheet.dart';
 import 'package:peercat/features/dashboard/first_run.dart';
 import 'package:peercat/features/dashboard/server_card.dart';
 import 'package:peercat/features/dashboard/speed_figure.dart';
@@ -84,7 +85,6 @@ class _PhoneDashboardState extends ConsumerState<_PhoneDashboard> {
     final sections = [
       for (final section in settings.sections)
         if (!settings.hiddenSections.contains(section) &&
-            section != .quickAdd &&
             !(single && section == .servers))
           section,
     ];
@@ -127,6 +127,20 @@ class _PhoneDashboardState extends ConsumerState<_PhoneDashboard> {
             onPressed: () => context.go('/transfers'),
             icon: const Icon(Symbols.search_rounded),
           ),
+          PopupMenuButton<VoidCallback>(
+            icon: const Icon(Symbols.more_vert_rounded),
+            onSelected: (action) => action(),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: () => unawaited(showCustomizeSheet(context)),
+                child: Text(strings.customizeDashboard),
+              ),
+              PopupMenuItem(
+                value: () => context.go('/settings'),
+                child: Text(strings.navSettings),
+              ),
+            ],
+          ),
         ],
       ),
       body: NotificationListener<ScrollUpdateNotification>(
@@ -152,7 +166,7 @@ class _PhoneDashboardState extends ConsumerState<_PhoneDashboard> {
                 .active => const _ActiveSection(),
                 .servers => const _ServersSection(),
                 .finished => const _FinishedSection(),
-                .quickAdd => const SizedBox.shrink(),
+                .quickAdd => const _QuickAdd(),
               },
           ],
         ),
@@ -283,6 +297,63 @@ class _UnreachableBanners extends ConsumerWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// A field for a link right on the dashboard; what it takes opens in the
+/// add page.
+class _QuickAdd extends StatefulWidget {
+  const new();
+
+  @override
+  State<_QuickAdd> createState() => _QuickAddState();
+}
+
+class _QuickAddState extends State<_QuickAdd> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _open() {
+    final text = _text.text.trim();
+    if (text.isEmpty) return;
+    _text.clear();
+    unawaited(context.push('/add', extra: text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        SectionHeader(strings.sectionQuickAdd, opens: false),
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _text,
+                onSubmitted: (_) => _open(),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Symbols.link_rounded),
+                  hintText: strings.quickAddHint,
+                ),
+              ),
+            ),
+            IconButton.filled(
+              tooltip: strings.navAdd,
+              onPressed: _open,
+              icon: const Icon(Symbols.arrow_forward_rounded),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
