@@ -94,6 +94,10 @@ class CheckWorker(context: Context, parameters: WorkerParameters) :
         var headless: FlutterEngine? = null
         val main = Handler(Looper.getMainLooper())
         main.post {
+            if (LiveMode.isRunning) {
+                done.countDown()
+                return@post
+            }
             val reply = object : MethodChannel.Result {
                 override fun success(result: Any?) {
                     next = (result as? Number)?.toLong() ?: -1

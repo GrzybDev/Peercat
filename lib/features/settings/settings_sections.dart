@@ -125,6 +125,19 @@ class RefreshSettings extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          GroupCard(
+            children: [
+              SwitchListTile(
+                secondary: const Icon(Symbols.monitor_heart_rounded),
+                title: Text(strings.liveMode),
+                subtitle: Text(strings.liveModeHint),
+                value: settings.liveMode,
+                onChanged: (value) =>
+                    notifier.update((s) => s.copyWith(liveMode: value)),
+              ),
+            ],
+          ),
         ],
         const SizedBox(height: 16),
         _Note(strings.refreshNote),

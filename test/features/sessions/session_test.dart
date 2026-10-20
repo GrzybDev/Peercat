@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,7 @@ import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/sessions/client_factory.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/platform/app_visibility.dart';
+import 'package:peercat/platform/mobile/live_mode.dart';
 
 import 'fake_client.dart';
 
@@ -41,8 +44,9 @@ class _Settings extends SettingsNotifier {
 /// keeps it while no screen shows it.
 ({ProviderContainer container, ValueNotifier<bool> visible}) _start(
   FakeAsync async,
-  FakeClient client,
-) {
+  FakeClient client, {
+  LiveMode? live,
+}) {
   final visible = ValueNotifier(true);
   final start = DateTime.utc(2026, 10, 20, 12);
   final container = ProviderContainer(
@@ -54,6 +58,7 @@ class _Settings extends SettingsNotifier {
         FakeClientFactory({'nas': client}),
       ),
       clockProvider.overrideWithValue(() => start.add(async.elapsed)),
+      liveModeProvider.overrideWithValue(live),
     ],
     retry: (_, _) => null,
   );
@@ -104,6 +109,40 @@ void main() {
       visible.value = false;
       async.elapse(const Duration(minutes: 30));
       expect(client.polls, 1, reason: 'no polls in the background');
+      expect(async.pendingTimers, isEmpty);
+    });
+  });
+
+  test('on a phone live mode keeps polling in the background, less often '
+      'on a metered network, and a check fetches once more', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    fakeAsync((async) {
+      final client = FakeClient();
+      final live = LiveMode()..running.value = true;
+      final (:container, :visible) = _start(async, client, live: live);
+      async.flushMicrotasks();
+      visible.value = false;
+      async.elapse(const Duration(seconds: 60));
+      expect(client.polls, 3, reason: 'every 30 s while live');
+
+      live.metered.value = true;
+      async.elapse(const Duration(seconds: 120));
+      expect(client.polls, 5, reason: 'every minute on a metered network');
+
+      live.running.value = false;
+      async.elapse(const Duration(minutes: 10));
+      expect(client.polls, 6, reason: 'the poll already planned, then none');
+      expect(async.pendingTimers, isEmpty);
+
+      var fetched = false;
+      unawaited(
+        container
+            .read(sessionProvider('nas').notifier)
+            .refresh()
+            .then((_) => fetched = true),
+      );
+      async.flushMicrotasks();
+      expect((client.polls, fetched), (7, true));
       expect(async.pendingTimers, isEmpty);
     });
   });

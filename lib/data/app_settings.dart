@@ -312,6 +312,10 @@ final class const AppSettings({
   /// How often a phone checks the servers in the background.
   final BackgroundPeriod backgroundChecks = .quarterHour,
 
+  /// Whether a phone keeps watching the servers while the app is not in
+  /// front and the screen is on, with a lasting notification.
+  final bool liveMode = false,
+
   /// Whether added links and files skip the review step.
   final bool addRightAway = false,
 
@@ -453,6 +457,7 @@ final class const AppSettings({
         'backgroundChecks',
         .quarterHour,
       ),
+      liveMode: json['liveMode'] == true,
       addRightAway: json['addRightAway'] == true,
       startRightAway: json['startRightAway'] != false,
       destination: pick(DestinationChoice.values, 'destination', .lastUsed),
@@ -548,6 +553,7 @@ final class const AppSettings({
     'refreshSeconds': refresh.inSeconds,
     'hiddenRefresh': hiddenRefresh.name,
     'backgroundChecks': backgroundChecks.name,
+    'liveMode': liveMode,
     'addRightAway': addRightAway,
     'startRightAway': startRightAway,
     'destination': destination.name,
@@ -594,6 +600,7 @@ final class const AppSettings({
   /// [refresh] how often the data refreshes in front.
   /// [hiddenRefresh] how often the data refreshes while hidden.
   /// [backgroundChecks] how often a phone checks in the background.
+  /// [liveMode] whether a phone keeps watching while not in front.
   /// [addRightAway] whether added items skip the review.
   /// [startRightAway] whether added items start at once.
   /// [destination] where the folder of an added item comes from.
@@ -631,6 +638,7 @@ final class const AppSettings({
     Duration? refresh,
     HiddenRefresh? hiddenRefresh,
     BackgroundPeriod? backgroundChecks,
+    bool? liveMode,
     bool? addRightAway,
     bool? startRightAway,
     DestinationChoice? destination,
@@ -667,6 +675,7 @@ final class const AppSettings({
     refresh: refresh ?? this.refresh,
     hiddenRefresh: hiddenRefresh ?? this.hiddenRefresh,
     backgroundChecks: backgroundChecks ?? this.backgroundChecks,
+    liveMode: liveMode ?? this.liveMode,
     addRightAway: addRightAway ?? this.addRightAway,
     startRightAway: startRightAway ?? this.startRightAway,
     destination: destination ?? this.destination,

@@ -15,6 +15,7 @@ import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/sessions/client_factory.dart';
 import 'package:peercat/features/sessions/speed_history.dart';
 import 'package:peercat/platform/app_visibility.dart';
+import 'package:peercat/platform/mobile/live_mode.dart';
 
 /// Where the connection to a server stands.
 enum SessionPhase {
@@ -133,8 +134,9 @@ final ProviderFamily<SpeedHistory, String> speedHistoryProvider =
 ///
 /// In front the data refreshes at the user's interval. Hidden on a desktop
 /// it refreshes at the slower hidden interval, for the tray and
-/// notifications; in the background on a phone it stops. Refused
-/// credentials and an untrusted certificate are never retried by themselves.
+/// notifications; in the background on a phone it stops, unless live mode
+/// runs. Refused credentials and an untrusted certificate are never retried
+/// by themselves.
 class SessionNotifier extends Notifier<SessionState> {
   /// Creates the session.
   ///
@@ -147,6 +149,10 @@ class SessionNotifier extends Notifier<SessionState> {
   // A command's effect is fetched soon after it, not at the next tick.
   static const _afterCommand = Duration(milliseconds: 600);
   static const _maxBackoff = Duration(seconds: 60);
+  // Live mode on a phone polls less often than the screen does, and less
+  // again on a metered network.
+  static const _live = Duration(seconds: 30);
+  static const _liveMetered = Duration(seconds: 60);
   static const _averaging = Duration(seconds: 30);
 
   int _generation = 0;
@@ -411,7 +417,11 @@ class SessionNotifier extends Notifier<SessionState> {
   Duration? _cadence() {
     final settings = ref.read(settingsProvider);
     if (_visible) return settings.refresh;
-    if (!_isDesktop) return null;
+    if (!_isDesktop) {
+      final live = ref.read(liveModeProvider);
+      if (live == null || !live.running.value) return null;
+      return live.metered.value ? _liveMetered : _live;
+    }
     return switch (settings.hiddenRefresh) {
       .seconds20 => const Duration(seconds: 20),
       .minute => const Duration(minutes: 1),

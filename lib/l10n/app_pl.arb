@@ -726,6 +726,8 @@
   "checksQuarterHour": "Co 15 min",
   "checksQuarterHourHint": "minimum Androida",
   "checksHourly": "Co godzinę",
+  "liveMode": "Tryb na żywo",
+  "liveModeHint": "Gdy ekran jest włączony, powiadomienia przychodzą od razu, a stałe powiadomienie pokazuje, co się pobiera. Kończy się, gdy nic się nie dzieje.",
   "refreshNote": "Szczegóły pobierane są tylko dla otwartej zakładki, a między pełnymi listami serwery podają tylko zmiany.",
   "startRightAwaySetting": "domyślny stan przełącznika w kroku „Sprawdź”",
   "defaultServer": "Serwer domyślny",

@@ -2,6 +2,9 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- Live mode, which the user turns on. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <!-- Restored backups cannot unwrap the secure storage's Keystore keys, so
          its secrets are never backed up; settings are cheap to make again. -->
     <application
@@ -125,6 +128,10 @@
                 <data android:mimeType="application/octet-stream"/>
             </intent-filter>
         </activity-alias>
+        <service
+            android:name=".LiveService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
         <!-- WorkManager starts when Peercat first plans a check, not with every
              process. -->
         <provider

@@ -1733,6 +1733,8 @@
   "checksQuarterHour": "Every 15 min",
   "checksQuarterHourHint": "Android's minimum",
   "checksHourly": "Every hour",
+  "liveMode": "Live mode",
+  "liveModeHint": "While the screen is on, notifications come at once and a lasting notification shows what downloads. It ends when nothing is underway.",
   "refreshNote": "Details are fetched only for the open tab, and between full lists servers send only what changed.",
   "startRightAwaySetting": "the starting state of the switch in the review",
   "defaultServer": "Default server",

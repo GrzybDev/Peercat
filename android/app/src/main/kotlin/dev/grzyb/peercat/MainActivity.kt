@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.IOException
@@ -18,7 +19,7 @@ import java.util.concurrent.Executors
 /**
  * Peercat's screen. It hands Dart the magnet links, files and text that other
  * apps open or share with Peercat, offers Peercat to them only for the kinds
- * switched on, and shares its engine with background checks.
+ * switched on, and shares its engine with live mode and background checks.
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
@@ -26,18 +27,27 @@ class MainActivity : FlutterActivity() {
     private val pending = mutableListOf<Pair<String, Any>>()
     private val copier = Executors.newSingleThreadExecutor()
 
+    // While live mode runs, its engine outlives the screen and comes back to
+    // the next one.
+    override fun provideFlutterEngine(context: Context): FlutterEngine? =
+        FlutterEngineCache.getInstance().get(LiveMode.ENGINE)
+
+    override fun shouldDestroyEngineWithHost(): Boolean = !LiveMode.isRunning
+
     // Opened links and files are what to add, never a page of the app.
     override fun shouldHandleDeeplinking(): Boolean = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         attached = flutterEngine
+        dartReady = readyEngine === flutterEngine
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         val context = applicationContext
         channel = MethodChannel(messenger, CHANNEL).apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
                     "ready" -> {
+                        readyEngine = flutterEngine
                         dartReady = true
                         deliver()
                         result.success(null)
@@ -57,6 +67,9 @@ class MainActivity : FlutterActivity() {
             } else {
                 result.notImplemented()
             }
+        }
+        MethodChannel(messenger, LiveMode.CHANNEL).setMethodCallHandler { call, result ->
+            LiveMode.handle(context, flutterEngine, call, result)
         }
     }
 
@@ -193,8 +206,11 @@ class MainActivity : FlutterActivity() {
     // whose kinds are all switched off in the app is taken away.
     private fun offerKinds(context: Context, kinds: Set<String>) {
         val packageManager = context.packageManager
+        // The manifest names the aliases after the code's package, which stays
+        // when a variant changes the application id.
+        val namespace = MainActivity::class.java.`package`!!.name
         for ((alias, served) in ALIASES) {
-            val component = ComponentName(context, "${context.packageName}.$alias")
+            val component = ComponentName(context, "$namespace.$alias")
             val state = if (served.any { it in kinds }) {
                 PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
             } else {
@@ -230,6 +246,9 @@ class MainActivity : FlutterActivity() {
         /** The engine of the screen, while one shows. */
         @Volatile
         var attached: FlutterEngine? = null
+
+        // The engine whose Dart listens for links and files.
+        private var readyEngine: FlutterEngine? = null
 
         private const val CHANNEL = "dev.grzyb.peercat/system"
         private const val STALE_MS = 24 * 60 * 60 * 1000L

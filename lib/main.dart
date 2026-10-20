@@ -13,6 +13,7 @@ import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/features/intake/intake_provider.dart';
 import 'package:peercat/features/notifications/background_check.dart';
+import 'package:peercat/features/notifications/live_controller.dart';
 import 'package:peercat/features/notifications/notice_controller.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/l10n/app_localizations.dart';
@@ -21,6 +22,7 @@ import 'package:peercat/platform/desktop/autostart_service.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
 import 'package:peercat/platform/desktop/file_opener.dart';
 import 'package:peercat/platform/mobile/background_checks.dart';
+import 'package:peercat/platform/mobile/live_mode.dart';
 import 'package:peercat/platform/notifications/notification_service.dart';
 import 'package:peercat/platform/system_channel.dart';
 
@@ -37,6 +39,7 @@ Future<void> main(List<String> arguments) async {
       ? DesktopServices.start(minimized: minimized, system: system)
       : null;
   final notifications = NotificationService();
+  final live = Platform.isAndroid ? LiveMode() : null;
   final container =
       createAppContainer(
           overrides: [
@@ -48,6 +51,7 @@ Future<void> main(List<String> arguments) async {
             appVisibilityProvider.overrideWithValue(
               AppVisibility(window: desktop?.window.visible),
             ),
+            liveModeProvider.overrideWithValue(live),
           ],
         )
         // Keeps every server's session running while no screen shows it, for
@@ -117,6 +121,7 @@ Future<void> main(List<String> arguments) async {
           ..listen(profilesProvider, (_, _) => unawaited(plan()));
         unawaited(plan());
       }
+      if (live != null) LiveController(container, live, notifications).start();
       if (await notifications.launchRoute() case final route?) {
         await open(route);
       }

@@ -143,6 +143,7 @@ void main() {
             startHidden: false,
             showShortcut: '',
             backgroundChecks: .hour,
+            liveMode: true,
           ),
         );
     await pumpEventQueue();
@@ -200,6 +201,7 @@ void main() {
       BackgroundPeriod.quarterHour,
       reason: 'an unknown period falls back to the default',
     );
+    expect(settings.liveMode, isTrue);
   });
 
   test('unreadable settings start from the defaults', () async {
