@@ -25,6 +25,12 @@ final class const Fact({
   /// Whether the fact takes the whole width.
   final bool wide = false,
 
+  /// A link at the end, such as "Move".
+  final String? action,
+
+  /// Called when the link is tapped.
+  final VoidCallback? onAction,
+
   /// A widget in place of the value, such as labels.
   final Widget? child,
 }) {
@@ -142,9 +148,72 @@ class _FactCell extends StatelessWidget {
                         style: valueStyle,
                       ),
                 ),
+                if (fact.action case final action?)
+                  TextButton(onPressed: fact.onAction, child: Text(action)),
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A round action with its name under it, as in the row under the numbers
+/// of the details.
+class CircleAction extends StatelessWidget {
+  /// Creates the action.
+  ///
+  /// [icon] the icon.
+  /// [label] the name.
+  /// [onTap] called when tapped, or null when unavailable.
+  const new({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    super.key,
+  });
+
+  /// The icon.
+  final IconData icon;
+
+  /// The name.
+  final String label;
+
+  /// Called when tapped, or null when unavailable.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = PeercatColors.of(context);
+    return Opacity(
+      opacity: onTap == null ? PeercatColors.disabledOpacity : 1,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Radii.tile),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+          child: Column(
+            spacing: 6,
+            children: [
+              Container(
+                width: 52,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: colors.accentSoft,
+                  borderRadius: BorderRadius.circular(Radii.button),
+                ),
+                child: Icon(icon, color: colors.accentText, fill: 1),
+              ),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: .ellipsis,
+                style: Theme.of(context).textTheme.bodySmall!
+                    .copyWith(color: colors.ink, fontWeight: .w600),
+              ),
+            ],
+          ),
         ),
       ),
     );

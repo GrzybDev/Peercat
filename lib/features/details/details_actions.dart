@@ -1,0 +1,505 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/theme/peercat_colors.dart';
+import 'package:peercat/app/theme/tokens.dart';
+import 'package:peercat/app/widgets/choice_tiles.dart';
+import 'package:peercat/app/widgets/dialog_controllers.dart';
+import 'package:peercat/domain/capability.dart';
+import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/item.dart';
+import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/transfers/item_actions.dart';
+import 'package:peercat/l10n/app_localizations.dart';
+
+/// The actions offered in an item's details and its "More" sheet.
+final class DetailsActions {
+  /// Creates the actions.
+  ///
+  /// [ref] reads the sessions.
+  /// [context] shows sheets and dialogs.
+  const new(this.ref, this.context);
+
+  /// Reads the sessions.
+  final WidgetRef ref;
+
+  /// Shows sheets and dialogs.
+  final BuildContext context;
+
+  ItemActions get _items => ItemActions(ref, context);
+
+  /// Copies a torrent's magnet link.
+  ///
+  /// [details] the torrent's details.
+  void copyMagnet(TorrentDetails details) {
+    final strings = AppLocalizations.of(context);
+    final magnet = details.magnetLink;
+    if (magnet != null) unawaited(_items.copy(magnet, strings.magnetCopied));
+  }
+
+  /// Opens every action of an item, those that remove last.
+  ///
+  /// [item] the item.
+  /// [details] its details, once fetched.
+  void more(DownloadItem item, ItemDetails? details) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final torrent = item.extras is TorrentExtras;
+    final ids = [item.id];
+    final can = _items.can;
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheet) {
+        Widget action(
+          IconData icon,
+          String title,
+          VoidCallback? onTap, {
+          String? subtitle,
+          Color? color,
+        }) => ListTile(
+          leading: Icon(icon, color: color),
+          title: Text(title, style: TextStyle(color: color)),
+          subtitle: subtitle == null ? null : Text(subtitle),
+          enabled: onTap != null,
+          onTap: onTap == null
+              ? null
+              : () {
+                  Navigator.pop(sheet);
+                  onTap();
+                },
+        );
+        return SingleChildScrollView(
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .stretch,
+            children: [
+              ListTile(
+                title: Text(
+                  strings.actionMore,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                subtitle: Text(item.name, maxLines: 1, overflow: .ellipsis),
+              ),
+              action(
+                Symbols.fast_forward_rounded,
+                strings.actionForceStart,
+                can(ids, .forceStart)
+                    ? () => unawaited(_items.start(ids, force: true))
+                    : null,
+                subtitle: strings.actionForceStartHint,
+              ),
+              if (torrent) ...[
+                action(
+                  Symbols.fact_check_rounded,
+                  strings.actionVerify,
+                  () => unawaited(_items.run(ids, VerifyItems.new)),
+                  subtitle: strings.actionVerifyHint,
+                ),
+                action(
+                  Symbols.campaign_rounded,
+                  strings.actionReannounce,
+                  () => unawaited(_items.run(ids, ReannounceItems.new)),
+                  subtitle: strings.actionReannounceHint,
+                ),
+              ],
+              action(
+                Symbols.drive_file_move_rounded,
+                strings.actionMove,
+                () => unawaited(move(item)),
+                subtitle: item.savePath,
+              ),
+              if (torrent)
+                action(
+                  Symbols.sell_rounded,
+                  strings.actionLabels,
+                  () => unawaited(labels([item])),
+                  subtitle: item.labels.isEmpty ? null : item.labels.join(', '),
+                ),
+              action(
+                Symbols.edit_rounded,
+                strings.actionRename,
+                can(ids, .rename) ? () => unawaited(rename(item)) : null,
+              ),
+              if (details case TorrentDetails(magnetLink: _?))
+                action(
+                  Symbols.content_copy_rounded,
+                  strings.actionCopyMagnet,
+                  () => copyMagnet(details),
+                ),
+              const Divider(),
+              action(
+                Symbols.playlist_remove_rounded,
+                strings.actionRemoveFromList,
+                () {
+                  _items.removeFromList(ids);
+                  Navigator.maybePop(context).ignore();
+                },
+                subtitle: strings.actionRemoveFromListHint,
+              ),
+              action(
+                Symbols.delete_forever_rounded,
+                strings.actionRemoveWithData,
+                () => unawaited(_items.remove(ids, withData: true)),
+                subtitle: strings.actionRemoveWithDataHint,
+                color: colors.badText,
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// Asks for a new folder and whether the data moves along.
+  ///
+  /// [item] the item.
+  Future<void> move(DownloadItem item) async {
+    final strings = AppLocalizations.of(context);
+    final controller = TextEditingController(text: item.savePath ?? '');
+    var moveData = true;
+    final folder = await showDialog<String>(
+      context: context,
+      builder: (context) => DialogControllers(
+        controllers: [controller],
+        child: StatefulBuilder(
+          builder: (context, setState) => AlertDialog(
+            title: Text(strings.moveTitle),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: .min,
+                spacing: 8,
+                children: [
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      labelText: strings.folderOnServer,
+                    ),
+                  ),
+                  if (item.extras is TorrentExtras)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(strings.moveData),
+                      subtitle: Text(strings.moveDataHint),
+                      value: moveData,
+                      onChanged: (value) => setState(() => moveData = value),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(strings.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, controller.text.trim()),
+                child: Text(strings.move),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (folder == null || folder.isEmpty || folder == item.savePath) return;
+    await _items.run([
+      item.id,
+    ], (ids) => SetLocation(ids, folder, moveData: moveData));
+  }
+
+  /// Asks for a new name.
+  ///
+  /// [item] the item.
+  Future<void> rename(DownloadItem item) async {
+    final strings = AppLocalizations.of(context);
+    final controller = TextEditingController(text: item.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => DialogControllers(
+        controllers: [controller],
+        child: AlertDialog(
+          title: Text(strings.actionRename),
+          content: SizedBox(
+            width: 420,
+            child: TextField(controller: controller, autofocus: true),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: Text(strings.save),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (name == null || name.isEmpty || name == item.name) return;
+    await _items.run([item.id], (_) => RenameItem(item.id, name));
+  }
+
+  /// Edits the labels of torrents: chips with crosses, suggestions from
+  /// every server, and for several torrents whether to add, remove or
+  /// replace.
+  ///
+  /// [items] the torrents.
+  Future<void> labels(List<DownloadItem> items) async {
+    if (!_items.can([for (final i in items) i.id], Capability.labels)) return;
+    final result = await showModalBottomSheet<_LabelEdit>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: _LabelsEditor(items: items),
+      ),
+    );
+    if (result == null) return;
+    for (final item in items) {
+      final next = switch (result.mode) {
+        _LabelMode.add => {...item.labels, ...result.added},
+        _LabelMode.remove => item.labels.difference({
+          ...result.added,
+          ...result.removed,
+        }),
+        _LabelMode.replace => result.added,
+      }.difference(result.removed);
+      if (next.length == item.labels.length && next.containsAll(item.labels)) {
+        continue;
+      }
+      await _items.run([item.id], (ids) => SetLabels(ids, next));
+    }
+  }
+}
+
+enum _LabelMode { add, remove, replace }
+
+final class _LabelEdit {
+  const new(this.mode, this.added, this.removed);
+
+  final _LabelMode mode;
+  final Set<String> added;
+  final Set<String> removed;
+}
+
+class _LabelsEditor extends ConsumerStatefulWidget {
+  const new({required this.items});
+
+  final List<DownloadItem> items;
+
+  @override
+  ConsumerState<_LabelsEditor> createState() => _LabelsEditorState();
+}
+
+class _LabelsEditorState extends ConsumerState<_LabelsEditor> {
+  final _controller = TextEditingController();
+  late final Map<String, int> _current =
+      {
+        for (final item in widget.items)
+          for (final label in item.labels) label: 0,
+      }..updateAll(
+        (label, _) =>
+            widget.items.where((i) => i.labels.contains(label)).length,
+      );
+  final _added = <String>{};
+  final _removed = <String>{};
+  _LabelMode _mode = .add;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _add(String label) {
+    final value = label.trim();
+    if (value.isEmpty) return;
+    setState(() {
+      _added.add(value);
+      _removed.remove(value);
+      _controller.clear();
+    });
+  }
+
+  // A label on only some of the torrents shows on how many.
+  String _chipLabel(String label, AppLocalizations strings) {
+    final count = widget.items.length;
+    final on = _current[label];
+    if (count == 1 || on == null || on == count || _added.contains(label)) {
+      return label;
+    }
+    return '$label  ${strings.activeOf(on, count)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final many = widget.items.length > 1;
+    final known = <String, int>{};
+    for (final (_, session) in ref.watch(allSessionsProvider)) {
+      for (final item in session.items.values) {
+        for (final label in item.labels) {
+          known[label] = (known[label] ?? 0) + 1;
+        }
+      }
+    }
+    final query = _controller.text.trim().toLowerCase();
+    final suggestions = known.keys
+        .where(
+          (label) =>
+              label.toLowerCase().contains(query) &&
+              !_added.contains(label) &&
+              !_current.containsKey(label),
+        )
+        .take(5)
+        .toList();
+    final shown = {
+      for (final label in _current.keys)
+        if (!_removed.contains(label)) label,
+      ..._added,
+    };
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Column(
+          mainAxisSize: .min,
+          crossAxisAlignment: .stretch,
+          spacing: 10,
+          children: [
+            Text(
+              many
+                  ? '${strings.filterLabels} · '
+                        '${strings.torrentCount(widget.items.length)}'
+                  : strings.filterLabels,
+              style: text.headlineSmall,
+            ),
+            if (many)
+              ChoiceTiles<_LabelMode>(
+                selected: _mode,
+                onSelected: (mode) => setState(() => _mode = mode),
+                choices: [
+                  Choice(
+                    value: .add,
+                    icon: Symbols.add_rounded,
+                    title: strings.labelsAdd,
+                    subtitle: strings.labelsAddHint,
+                  ),
+                  Choice(
+                    value: .remove,
+                    icon: Symbols.remove_rounded,
+                    title: strings.labelsRemove,
+                    subtitle: strings.labelsRemoveHint,
+                  ),
+                  Choice(
+                    value: .replace,
+                    icon: Symbols.swap_horiz_rounded,
+                    title: strings.labelsReplace,
+                    subtitle: strings.labelsReplaceHint,
+                  ),
+                ],
+              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final label in shown)
+                  InputChip(
+                    selected: true,
+                    showCheckmark: false,
+                    avatar: const Icon(Symbols.sell_rounded),
+                    label: Text(_chipLabel(label, strings)),
+                    onDeleted: () => setState(() {
+                      _added.remove(label);
+                      if (_current.containsKey(label)) _removed.add(label);
+                    }),
+                  ),
+              ],
+            ),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: _add,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Symbols.sell_rounded),
+                hintText: strings.labelHint,
+              ),
+            ),
+            if (query.isNotEmpty || suggestions.isNotEmpty)
+              Material(
+                color: colors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Radii.tile),
+                  side: BorderSide(color: colors.line),
+                ),
+                child: Column(
+                  children: [
+                    for (final label in suggestions)
+                      ListTile(
+                        leading: const Icon(Symbols.sell_rounded),
+                        title: Text(label),
+                        subtitle: Text(strings.torrentCount(known[label]!)),
+                        trailing: FilledButton.tonal(
+                          onPressed: () => _add(label),
+                          child: Text(strings.add),
+                        ),
+                      ),
+                    if (query.isNotEmpty &&
+                        !known.containsKey(_controller.text.trim()))
+                      ListTile(
+                        leading: const Icon(Symbols.add_circle_rounded),
+                        title: Text(
+                          strings.createLabel(_controller.text.trim()),
+                        ),
+                        subtitle: Text(strings.createLabelHint),
+                        onTap: () => _add(_controller.text),
+                      ),
+                  ],
+                ),
+              ),
+            Row(
+              spacing: 8,
+              children: [
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(strings.cancel),
+                ),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(
+                      context,
+                      _LabelEdit(
+                        many ? _mode : .replace,
+                        many ? _added : shown,
+                        _removed,
+                      ),
+                    ),
+                    child: Text(
+                      many
+                          ? strings.saveFor(widget.items.length)
+                          : strings.save,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

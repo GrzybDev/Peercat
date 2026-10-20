@@ -1,10 +1,21 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
+import 'package:peercat/app/theme/typography.dart';
+import 'package:peercat/app/widgets/choice_tiles.dart';
+import 'package:peercat/app/widgets/monogram.dart';
+import 'package:peercat/app/widgets/motion.dart';
+import 'package:peercat/app/widgets/state_glyph.dart';
 import 'package:peercat/clients/download_client.dart';
+import 'package:peercat/core/format.dart';
+import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
@@ -18,13 +29,13 @@ final class ItemActions {
   /// Creates the actions.
   ///
   /// [ref] reads the sessions.
-  /// [context] shows messages.
+  /// [context] shows messages and dialogs.
   const new(this.ref, this.context);
 
   /// Reads the sessions.
   final WidgetRef ref;
 
-  /// Shows messages.
+  /// Shows messages and dialogs.
   final BuildContext context;
 
   /// The items that still exist, in their sessions.
@@ -34,6 +45,23 @@ final class ItemActions {
     for (final id in ids)
       ?ref.read(sessionProvider(id.serverId)).items[id.nativeId],
   ];
+
+  /// Whether every server of [ids] can do [capability].
+  ///
+  /// [ids] the items.
+  /// [capability] what the servers must offer.
+  bool can(Iterable<ItemId> ids, Capability capability) => ids
+      .map((id) => id.serverId)
+      .toSet()
+      .every(
+        (server) =>
+            ref
+                .read(sessionProvider(server))
+                .info
+                ?.capabilities
+                .contains(capability) ??
+            false,
+      );
 
   /// Sends a command for each server's share of [ids].
   ///
@@ -93,6 +121,33 @@ final class ItemActions {
     );
   }
 
+  /// Asks how to remove items, showing what each server loses.
+  ///
+  /// [ids] the items.
+  /// [withData] whether removing the data is chosen at first.
+  Future<void> remove(List<ItemId> ids, {bool withData = false}) async {
+    final choice = await showDialog<bool>(
+      context: context,
+      builder: (context) =>
+          _RemoveDialog(items: itemsOf(ids), withData: withData),
+    );
+    if (choice == null || !context.mounted) return;
+    if (choice) {
+      await run(ids, (group) => RemoveItems(group, deleteData: true));
+    } else {
+      removeFromList(ids);
+    }
+  }
+
+  /// Copies the text to the clipboard and says so.
+  ///
+  /// [text] the text.
+  /// [message] what was copied.
+  Future<void> copy(String text, String message) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (context.mounted) _message(message);
+  }
+
   void _message(String text, {VoidCallback? undo}) {
     final strings = AppLocalizations.of(context);
     ScaffoldMessenger.of(context)
@@ -106,5 +161,186 @@ final class ItemActions {
               : SnackBarAction(label: strings.undo, onPressed: undo),
         ),
       );
+  }
+}
+
+/// How to remove items, with each server's share and what is lost.
+class _RemoveDialog extends ConsumerStatefulWidget {
+  const new({required this.items, required this.withData});
+
+  final List<DownloadItem> items;
+  final bool withData;
+
+  @override
+  ConsumerState<_RemoveDialog> createState() => _RemoveDialogState();
+}
+
+class _RemoveDialogState extends ConsumerState<_RemoveDialog> {
+  late bool _withData = widget.withData;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final formats = Formats.of(context);
+    final profiles = ref.watch(profilesProvider);
+    final items = widget.items;
+    final byServer = groupBy(items, (item) => item.id.serverId);
+    final bytes = items.fold<int>(
+      0,
+      (sum, item) => sum + (item.doneBytes ?? 0),
+    );
+    return AlertDialog(
+      title: Text(strings.removeTitle(items.length)),
+      scrollable: true,
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          crossAxisAlignment: .stretch,
+          spacing: 12,
+          children: [
+            Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              children: [
+                for (final MapEntry(key: server, value: group)
+                    in byServer.entries)
+                  if (profiles.firstWhereOrNull((p) => p.id == server)
+                      case final profile?)
+                    Row(
+                      mainAxisSize: .min,
+                      spacing: 5,
+                      children: [
+                        Monogram(profile),
+                        Text(
+                          '${profile.name}: ${strings.itemCount(group.length)}',
+                          style: text.bodySmall,
+                        ),
+                      ],
+                    ),
+              ],
+            ),
+            ChoiceTiles<bool>(
+              selected: _withData,
+              onSelected: (value) => setState(() => _withData = value),
+              choices: [
+                Choice(
+                  value: false,
+                  icon: Symbols.playlist_remove_rounded,
+                  title: strings.removeListOnly,
+                  subtitle: strings.removeListOnlyHint,
+                ),
+                Choice(
+                  value: true,
+                  icon: Symbols.delete_forever_rounded,
+                  title: strings.removeWithData,
+                  subtitle: strings.removeWithDataHint,
+                ),
+              ],
+            ),
+            for (final item in items.take(6))
+              Row(
+                spacing: 10,
+                children: [
+                  StateGlyph(item.state, size: 26),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: .start,
+                      children: [
+                        Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: .ellipsis,
+                          style: text.bodyMedium!.copyWith(fontWeight: .w600),
+                        ),
+                        if (item.savePath case final path?)
+                          Text(
+                            path,
+                            maxLines: 1,
+                            overflow: .ellipsis,
+                            style: PeercatTypography.mono.copyWith(
+                              fontSize: 11.5,
+                              color: colors.muted,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (item.sizeBytes case final size?)
+                    Text(
+                      formats.bytesOf(item.doneBytes ?? 0, size),
+                      style: text.bodySmall!.copyWith(color: colors.muted),
+                    ),
+                ],
+              ),
+            MotionSize(
+              duration: Motion.toggle,
+              child: _withData
+                  ? Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: colors.badSoft,
+                        borderRadius: BorderRadius.circular(Radii.tile),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: .start,
+                        spacing: 10,
+                        children: [
+                          Icon(Symbols.warning_rounded, color: colors.badText),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: .start,
+                              children: [
+                                Text(
+                                  strings.removeDataWarning(
+                                    formats.bytes(bytes),
+                                  ),
+                                  style: text.bodyMedium!.copyWith(
+                                    color: colors.badText,
+                                    fontWeight: .w700,
+                                  ),
+                                ),
+                                Text(
+                                  strings.removeDataWarningBody,
+                                  style: text.bodySmall!.copyWith(
+                                    color: colors.badText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(strings.cancel),
+        ),
+        FilledButton.icon(
+          style: _withData
+              ? FilledButton.styleFrom(
+                  backgroundColor: colors.bad,
+                  foregroundColor: colors.onBad,
+                )
+              : null,
+          onPressed: () => Navigator.pop(context, _withData),
+          icon: Icon(
+            _withData
+                ? Symbols.delete_forever_rounded
+                : Symbols.playlist_remove_rounded,
+          ),
+          label: Text(
+            _withData ? strings.removeConfirmData : strings.removeConfirmList,
+          ),
+        ),
+      ],
+    );
   }
 }

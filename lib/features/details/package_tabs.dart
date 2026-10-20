@@ -1,12 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/core/format.dart';
+import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/dashboard/speed_figure.dart';
+import 'package:peercat/features/details/details_actions.dart';
 import 'package:peercat/features/details/details_widgets.dart';
 import 'package:peercat/features/details/torrent_tabs.dart';
+import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 List<HosterLink> _linksOf(DownloadItem item) => switch (item.extras) {
@@ -35,6 +42,8 @@ class PackageOverview extends ConsumerWidget {
     final formats = Formats.of(context);
     final links = _linksOf(item);
     final extras = item.extras as PackageExtras;
+    final actions = DetailsActions(ref, context);
+    final running = isRunning(item.state);
     final size = item.sizeBytes ?? 0;
     final done = item.doneBytes ?? 0;
     return ListView(
@@ -58,12 +67,62 @@ class PackageOverview extends ConsumerWidget {
         const SizedBox(height: 10),
         _LinkBar(links: links),
         const SizedBox(height: 14),
+        Row(
+          mainAxisAlignment: .spaceAround,
+          children: [
+            CircleAction(
+              icon: running
+                  ? Symbols.pause_rounded
+                  : Symbols.play_arrow_rounded,
+              label: running ? strings.actionPause : strings.actionResume,
+              onTap: () => unawaited(
+                running
+                    ? ItemActions(ref, context).pause([item.id])
+                    : ItemActions(ref, context).start([item.id]),
+              ),
+            ),
+            CircleAction(
+              icon: Symbols.toggle_off_rounded,
+              label: strings.disable,
+              onTap: () => unawaited(
+                ItemActions(ref, context).run(
+                  [item.id],
+                  (_) => SetLinksEnabled([
+                    for (final l in links) l.id,
+                  ], enabled: false),
+                ),
+              ),
+            ),
+            CircleAction(
+              icon: Symbols.restart_alt_rounded,
+              label: strings.reset,
+              onTap: () => unawaited(
+                ItemActions(ref, context).run([
+                  item.id,
+                ], (_) => ResetLinks([for (final l in links) l.id])),
+              ),
+            ),
+            CircleAction(
+              icon: Symbols.drive_file_move_rounded,
+              label: strings.move,
+              onTap: () => unawaited(actions.move(item)),
+            ),
+            CircleAction(
+              icon: Symbols.more_horiz_rounded,
+              label: strings.actionMore,
+              onTap: () => actions.more(item, details),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
         FactGrid([
           Fact(
             label: strings.saveTo,
             value: item.savePath ?? '—',
             mono: true,
             wide: true,
+            action: strings.move,
+            onAction: () => unawaited(actions.move(item)),
           ),
           Fact(label: strings.hosts, value: extras.hosts.join(', ')),
           Fact(

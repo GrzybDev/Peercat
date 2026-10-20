@@ -11,6 +11,7 @@ import 'package:peercat/app/widgets/state_glyph.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/item.dart';
+import 'package:peercat/features/details/details_actions.dart';
 import 'package:peercat/features/details/package_tabs.dart';
 import 'package:peercat/features/details/torrent_tabs.dart';
 import 'package:peercat/features/sessions/session.dart';
@@ -56,6 +57,19 @@ class DetailsPage extends ConsumerWidget {
           onPressed: () => Navigator.maybePop(context),
           icon: const Icon(Symbols.expand_more_rounded),
         ),
+        actions: [
+          if (item.extras case TorrentExtras() when details is TorrentDetails)
+            IconButton(
+              tooltip: strings.actionCopyMagnet,
+              onPressed: () => DetailsActions(ref, context).copyMagnet(details),
+              icon: const Icon(Symbols.share_rounded),
+            ),
+          IconButton(
+            tooltip: strings.actionMore,
+            onPressed: () => DetailsActions(ref, context).more(item, details),
+            icon: const Icon(Symbols.more_vert_rounded),
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: .stretch,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,9 +9,12 @@ import 'package:peercat/app/theme/typography.dart';
 import 'package:peercat/app/widgets/live_values.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/core/format.dart';
+import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
+import 'package:peercat/features/details/details_actions.dart';
 import 'package:peercat/features/details/details_widgets.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/features/transfers/item_presentation.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
@@ -38,6 +43,8 @@ class TorrentOverview extends ConsumerWidget {
         ? this.details! as TorrentDetails
         : null;
     final now = ref.read(clockProvider)();
+    final actions = DetailsActions(ref, context);
+    final running = isRunning(item.state);
     final size = item.sizeBytes ?? 0;
     final done = item.doneBytes ?? 0;
     final look = ItemPresentation.of(
@@ -153,6 +160,47 @@ class TorrentOverview extends ConsumerWidget {
             ),
           ],
         ),
+        const SizedBox(height: 14),
+        Row(
+          mainAxisAlignment: .spaceAround,
+          children: [
+            CircleAction(
+              icon: running
+                  ? Symbols.pause_rounded
+                  : Symbols.play_arrow_rounded,
+              label: running ? strings.actionPause : strings.actionResume,
+              onTap: () => unawaited(
+                running
+                    ? ItemActions(ref, context).pause([item.id])
+                    : ItemActions(ref, context).start([item.id]),
+              ),
+            ),
+            CircleAction(
+              icon: Symbols.campaign_rounded,
+              label: strings.announce,
+              onTap: () => unawaited(
+                ItemActions(ref, context).run([item.id], ReannounceItems.new),
+              ),
+            ),
+            CircleAction(
+              icon: Symbols.fact_check_rounded,
+              label: strings.verify,
+              onTap: () => unawaited(
+                ItemActions(ref, context).run([item.id], VerifyItems.new),
+              ),
+            ),
+            CircleAction(
+              icon: Symbols.drive_file_move_rounded,
+              label: strings.move,
+              onTap: () => unawaited(actions.move(item)),
+            ),
+            CircleAction(
+              icon: Symbols.more_horiz_rounded,
+              label: strings.actionMore,
+              onTap: () => actions.more(item, details),
+            ),
+          ],
+        ),
         Overline(strings.sectionTransfer),
         FactGrid([
           Fact(label: strings.factState, value: look.label),
@@ -242,6 +290,8 @@ class TorrentOverview extends ConsumerWidget {
               value: magnet,
               mono: true,
               wide: true,
+              action: strings.copy,
+              onAction: () => actions.copyMagnet(details!),
             ),
           if (details?.comment case final comment?)
             Fact(label: strings.factComment, value: comment, wide: true),
@@ -260,6 +310,8 @@ class TorrentOverview extends ConsumerWidget {
             value: item.savePath ?? '—',
             mono: true,
             wide: true,
+            action: strings.move,
+            onAction: () => unawaited(actions.move(item)),
           ),
           if (item.addedAt case final added?)
             Fact(label: strings.factAdded, value: formats.date(added)),
@@ -283,6 +335,8 @@ class TorrentOverview extends ConsumerWidget {
             label: strings.factLabels,
             value: item.labels.join(', '),
             wide: true,
+            action: strings.edit,
+            onAction: () => unawaited(actions.labels([item])),
             child: item.labels.isEmpty
                 ? Text('—', style: text.bodyLarge)
                 : Wrap(

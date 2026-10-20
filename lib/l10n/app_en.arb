@@ -788,6 +788,54 @@
   "clearFiltersKeepSearch": "Clear filters, keep the search",
   "emptyList": "No transfers yet",
   "emptyListBody": "Added torrents and links appear here.",
+  "torrentCount": "{count, plural, =1{1 torrent} other{{count} torrents}}",
+  "@torrentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "actionResume": "Resume",
+  "actionPause": "Pause",
+  "actionMore": "More",
+  "actionForceStart": "Force start",
+  "actionForceStartHint": "Skips the queue",
+  "actionMove": "Move data…",
+  "actionVerify": "Verify data",
+  "actionVerifyHint": "Checks the checksums; downloading stops meanwhile",
+  "actionReannounce": "Announce again",
+  "actionReannounceHint": "Asks the trackers for new peers",
+  "actionLabels": "Labels…",
+  "actionRename": "Rename…",
+  "actionCopyMagnet": "Copy the magnet link",
+  "actionRemoveFromList": "Remove from the list",
+  "actionRemoveFromListHint": "The files stay on the server; it can be undone",
+  "actionRemoveWithData": "Remove with data…",
+  "actionRemoveWithDataHint": "Always asks first",
+  "removeTitle": "{count, plural, =1{Remove 1 item?} other{Remove {count} items?}}",
+  "@removeTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "removeListOnly": "From the list only",
+  "removeListOnlyHint": "Files stay on the servers. Can be undone for 5 s.",
+  "removeWithData": "With the data",
+  "removeWithDataHint": "Files disappear from the servers, without undo.",
+  "removeDataWarning": "{size} of data will be deleted",
+  "@removeDataWarning": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "removeDataWarningBody": "Partial files and unpacked archives in the folders go too.",
+  "removeConfirmData": "Remove with data",
+  "removeConfirmList": "Remove from the list",
   "removedFromList": "{count, plural, =1{1 item removed from the list.} other{{count} items removed from the list.}} The data stays.",
   "@removedFromList": {
     "placeholders": {
@@ -821,6 +869,27 @@
   "swipePause": "Pause",
   "swipeResume": "Resume",
   "swipeRemove": "Remove",
+  "add": "Add",
+  "magnetCopied": "Magnet link copied",
+  "copy": "Copy",
+  "createLabel": "Create the label “{name}”",
+  "@createLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "createLabelHint": "The new label reaches the server when saved",
+  "labelHint": "Label; Enter adds it",
+  "labelsAdd": "Add",
+  "labelsAddHint": "to all",
+  "labelsRemove": "Remove",
+  "labelsRemoveHint": "from all",
+  "labelsReplace": "Replace",
+  "labelsReplaceHint": "a new set",
+  "disable": "Disable",
+  "edit": "Edit",
   "factAdded": "Added",
   "factAvailability": "Availability",
   "factComment": "Comment",
@@ -868,6 +937,11 @@
   },
   "yes": "Yes",
   "no": "No",
+  "folderOnServer": "Folder on the server",
+  "moveTitle": "Move the data",
+  "moveData": "Move the downloaded data",
+  "moveDataHint": "Off: the server only looks for the files there",
+  "move": "Move",
   "hosts": "File hosts",
   "linkCountLabel": "Links",
   "saveTo": "Saved to",
@@ -887,9 +961,20 @@
   "priorityLower": "Lower",
   "priorityLowest": "Lowest",
   "rawState": "State as the server reports it",
+  "reset": "Reset",
+  "save": "Save",
+  "saveFor": "Save for {count}",
+  "@saveFor": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "sectionMessages": "Messages",
   "sectionTorrent": "Torrent",
   "sectionTransfer": "Transfer",
   "trackerErrorTitle": "Tracker error",
-  "trackerWarning": "Tracker warning"
+  "trackerWarning": "Tracker warning",
+  "verify": "Verify"
 }
