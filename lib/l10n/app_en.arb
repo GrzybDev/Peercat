@@ -682,6 +682,14 @@
     }
   },
   "searchAll": "Search all servers",
+  "searchOn": "Search on {name}",
+  "@searchOn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "allItems": "All",
   "filters": "Filters",
   "sortAndView": "Sort and view",
@@ -779,5 +787,10 @@
   "clearFilters": "Clear filters",
   "clearFiltersKeepSearch": "Clear filters, keep the search",
   "emptyList": "No transfers yet",
-  "emptyListBody": "Added torrents and links appear here."
+  "emptyListBody": "Added torrents and links appear here.",
+  "startAll": "Start all",
+  "stopAll": "Stop all",
+  "limitUp": "Limit ↑",
+  "start": "Start",
+  "stop": "Stop"
 }

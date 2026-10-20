@@ -236,6 +236,7 @@
   "itemsOf": "{shown} z {total} pozycji",
   "filtersOn": "filtry: {count}",
   "searchAll": "Szukaj we wszystkich serwerach",
+  "searchOn": "Szukaj na {name}",
   "allItems": "Wszystkie",
   "filters": "Filtry",
   "sortAndView": "Sortowanie i widok",
@@ -291,5 +292,10 @@
   "clearFilters": "Wyczyść filtry",
   "clearFiltersKeepSearch": "Wyczyść filtry, zostaw wyszukiwanie",
   "emptyList": "Na razie nie ma transferów",
-  "emptyListBody": "Dodane torrenty i linki pojawią się tutaj."
+  "emptyListBody": "Dodane torrenty i linki pojawią się tutaj.",
+  "startAll": "Uruchom wszystkie",
+  "stopAll": "Zatrzymaj wszystkie",
+  "limitUp": "Limit ↑",
+  "start": "Uruchom",
+  "stop": "Zatrzymaj"
 }

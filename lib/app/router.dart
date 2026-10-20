@@ -25,6 +25,10 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
       routes: [
         _top('/', (_) => const DashboardPage()),
         _top('/transfers', (_) => const TransfersPage()),
+        _drill(
+          '/server/:id',
+          (state) => ServerPage(id: state.pathParameters['id']!),
+        ),
         _top(
           '/servers',
           (_) => const ServersPage(),
