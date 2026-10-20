@@ -10,8 +10,10 @@ import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/add/add_input.dart';
+import 'package:peercat/features/add/add_page.dart';
 import 'package:peercat/features/add/add_review.dart';
 import 'package:peercat/features/add/add_targets.dart';
+import 'package:peercat/features/details/details_page.dart';
 
 import '../../support/app_harness.dart';
 import '../sessions/fake_client.dart';
@@ -66,6 +68,37 @@ Map<String, FakeClient> _clients() => {
     ),
   'seedbox': FakeClient(serverId: 'seedbox'),
 };
+
+// The NAS already has the torrent, with one tracker.
+FakeClient _alreadyOnNas(Map<String, FakeClient> clients) => clients['nas']!
+  ..addResult = const AddResult(id: ItemId('nas', _hash), duplicate: true)
+  ..itemDetails[_hash] = TorrentDetails(
+    item: torrent(_hash, name: 'Alpha'),
+    files: const [],
+    trackers: const [
+      TorrentTracker(
+        id: 0,
+        tier: 0,
+        announce: 'https://tracker.example.net/announce',
+        host: 'tracker.example.net',
+      ),
+    ],
+    peers: const [],
+    options: const TorrentOptions(
+      downloadLimited: false,
+      downloadLimit: 0,
+      uploadLimited: false,
+      uploadLimit: 0,
+      ratioMode: .global,
+      ratioLimit: 2,
+      idleMode: .global,
+      idleLimit: Duration(minutes: 30),
+      peerLimit: 50,
+      priority: .normal,
+      honorsSessionLimits: true,
+      queuePosition: 0,
+    ),
+  );
 
 Future<void> _phone(WidgetTester tester) async {
   tester.view
@@ -176,6 +209,78 @@ not-a-link ftp:/broken mailto:someone@example.org
     expect(find.text('Review and add'), findsNothing);
   });
 
+  testWidgets('a torrent the server already has offers only the trackers it '
+      'lacks, and adds them to the existing torrent', (tester) async {
+    await _phone(tester);
+    final clients = _clients();
+    final nas = _alreadyOnNas(clients);
+    final container = await pumpPeercat(
+      tester,
+      profiles: [_servers.first],
+      factory: FakeClientFactory(clients),
+    );
+    container.read(routerProvider).go('/add');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextField),
+      'magnet:?xt=urn:btih:$_hash'
+      '&tr=https%3A%2F%2Ftracker.example.net%2Fannounce'
+      '&tr=udp%3A%2F%2Ftracker.example.org%3A1337%2Fannounce',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next: review'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('This torrent is already on NAS'), findsOneWidget);
+    expect(
+      find.text('udp://tracker.example.org:1337/announce'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Add the trackers'));
+    await tester.pumpAndSettle();
+
+    final command = nas.commands.whereType<AddTrackers>().single;
+    expect(command.id, const ItemId('nas', _hash));
+    expect(command.announceUrls, ['udp://tracker.example.org:1337/announce']);
+  });
+
+  testWidgets('a torrent the server already has with all its trackers is '
+      'just shown: its details open and the review is gone', (tester) async {
+    await _phone(tester);
+    final clients = _clients();
+    _alreadyOnNas(clients);
+    final container = await pumpPeercat(
+      tester,
+      profiles: [_servers.first],
+      factory: FakeClientFactory(clients),
+    );
+    container.read(routerProvider).go('/add');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextField),
+      'magnet:?xt=urn:btih:$_hash',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next: review'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Just show'));
+    await tester.pumpAndSettle();
+
+    final details = find.byType(DetailsPage);
+    expect(details, findsOneWidget);
+    expect(find.byType(AddPage, skipOffstage: false), findsNothing);
+    Navigator.of(tester.element(details)).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailsPage), findsNothing);
+    expect(container.read(routerProvider).state.uri.path, '/');
+  });
+
   testWidgets('a magnet link no server takes explains which program would '
       'and sends nothing', (tester) async {
     await _phone(tester);
@@ -245,5 +350,6 @@ not-a-link ftp:/broken mailto:someone@example.org
     final rename = nas.commands.whereType<RenameItem>().single;
     expect(rename.id, const ItemId('nas', 'new'));
     expect(rename.name, 'Invented (2026)');
+    expect(newTrackers(groups.single, const []), ['http://a.example/announce']);
   });
 }

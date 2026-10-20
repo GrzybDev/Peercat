@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
+import 'package:peercat/app/widgets/choice_tiles.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
@@ -16,13 +17,16 @@ import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/add/add_input.dart';
 import 'package:peercat/features/add/add_targets.dart';
 import 'package:peercat/features/dashboard/first_run.dart';
+import 'package:peercat/features/details/details_page.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/item_presentation.dart';
+import 'package:peercat/features/transfers/item_row.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 /// Sends groups to servers and remembers the folders used.
@@ -143,13 +147,18 @@ class _AddReviewState extends ConsumerState<AddReview> {
       _failure = null;
     });
     try {
-      await AddSender(ref).send(
+      final result = await AddSender(ref).send(
         draft.group,
         server,
         draft.choices(startDefault: ref.read(settingsProvider).startRightAway),
         name: draft.renamed,
       );
-      if (mounted) _next();
+      if (!mounted) return;
+      if (result case AddResult(:final id?, duplicate: true)) {
+        setState(() => draft.duplicate = (server, id));
+      } else {
+        _next();
+      }
     } on ClientFailure catch (failure) {
       if (mounted) setState(() => _failure = failure);
     } finally {
@@ -167,6 +176,7 @@ class _AddReviewState extends ConsumerState<AddReview> {
         targets.where((profile) => profile.id == draft.server).firstOrNull ??
         defaultTarget(targets, settings, draft.group);
     final many = _drafts.length > 1;
+    final duplicate = draft.duplicate;
     final width = switch (draft.group) {
       TorrentGroup() => 1180.0,
       _ => 640.0,
@@ -176,6 +186,19 @@ class _AddReviewState extends ConsumerState<AddReview> {
     if (server == null) {
       body = _NoServer(group: draft.group);
       actions = const SizedBox.shrink();
+    } else if (duplicate != null) {
+      body = _Duplicate(
+        draft: draft,
+        server: duplicate.$1,
+        id: duplicate.$2,
+        onChanged: () => setState(() {}),
+      );
+      actions = _DuplicateActions(
+        draft: draft,
+        server: duplicate.$1,
+        id: duplicate.$2,
+        onDone: _next,
+      );
     } else {
       body = _GroupForm(
         key: ObjectKey(draft),
@@ -241,7 +264,7 @@ class _AddReviewState extends ConsumerState<AddReview> {
           child: AnimatedSwitcher(
             duration: motion(context, Motion.toggle * 2),
             child: KeyedSubtree(
-              key: ValueKey((_index, server == null)),
+              key: ValueKey((_index, server == null, duplicate)),
               child: body,
             ),
           ),
@@ -321,6 +344,9 @@ final class _Draft {
   Set<String> labels = const {};
   Set<int> unwanted = const {};
   bool folderTouched = false;
+  (ServerProfile, ItemId)? duplicate;
+  Future<ItemDetails>? existing;
+  bool showOnly = false;
 
   bool get ready => switch (group) {
     TorrentGroup(:final torrent) => unwanted.length < torrent.files.length,
@@ -1087,6 +1113,219 @@ class _FailureNote extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The server already has the torrent; offers the trackers the added link
+/// brings instead of an error.
+class _Duplicate extends ConsumerStatefulWidget {
+  const new({
+    required this.draft,
+    required this.server,
+    required this.id,
+    required this.onChanged,
+  });
+
+  final _Draft draft;
+  final ServerProfile server;
+  final ItemId id;
+  final VoidCallback onChanged;
+
+  @override
+  ConsumerState<_Duplicate> createState() => _DuplicateState();
+}
+
+class _DuplicateState extends ConsumerState<_Duplicate> {
+  @override
+  void initState() {
+    super.initState();
+    widget.draft.existing ??= ref
+        .read(sessionProvider(widget.server.id).notifier)
+        .details(widget.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final hash = widget.id.nativeId;
+    return FutureBuilder(
+      future: widget.draft.existing,
+      builder: (context, snapshot) {
+        final trackers = _trackersOf(widget.draft, snapshot.data);
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.accentSoft,
+                borderRadius: BorderRadius.circular(Radii.tile),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  spacing: 12,
+                  crossAxisAlignment: .start,
+                  children: [
+                    Icon(Symbols.file_copy_rounded, color: colors.accentText),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: .start,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            strings.duplicateTitle(widget.server.name),
+                            style: text.titleSmall!.copyWith(
+                              color: colors.accentText,
+                            ),
+                          ),
+                          Text(
+                            strings.duplicateBody(
+                              hash.length > 16
+                                  ? '${hash.substring(0, 8)}…'
+                                        '${hash.substring(hash.length - 6)}'
+                                  : hash,
+                            ),
+                            style: text.bodySmall!.copyWith(
+                              color: colors.accentText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            GroupCard(children: [ItemRow(widget.id)]),
+            if (snapshot.hasData && trackers.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: _Note(strings.noNewTrackers),
+              ),
+            if (trackers.isNotEmpty) ...[
+              Overline(strings.newTrackersOverline),
+              GroupCard(
+                children: [
+                  for (final url in trackers)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        spacing: 12,
+                        children: [
+                          Icon(Symbols.add_circle_rounded, color: colors.muted),
+                          Expanded(
+                            child: Text(
+                              url,
+                              style: PeercatTypography.mono.copyWith(
+                                color: colors.ink,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ChoiceTiles(
+                selected: widget.draft.showOnly,
+                onSelected: (showOnly) {
+                  widget.draft.showOnly = showOnly;
+                  widget.onChanged();
+                },
+                choices: [
+                  Choice(
+                    value: false,
+                    icon: Symbols.playlist_add_rounded,
+                    title: strings.addTrackersChoice(trackers.length),
+                    subtitle: strings.addTrackersHint,
+                  ),
+                  Choice(
+                    value: true,
+                    icon: Symbols.visibility_rounded,
+                    title: strings.justShow,
+                    subtitle: strings.justShowHint,
+                  ),
+                ],
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+List<String> _trackersOf(_Draft draft, ItemDetails? details) =>
+    details is TorrentDetails
+    ? newTrackers(draft.group, [
+        for (final tracker in details.trackers) tracker.announce,
+      ])
+    : const [];
+
+class _DuplicateActions extends ConsumerWidget {
+  const new({
+    required this.draft,
+    required this.server,
+    required this.id,
+    required this.onDone,
+  });
+
+  final _Draft draft;
+  final ServerProfile server;
+  final ItemId id;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    return FutureBuilder(
+      future: draft.existing,
+      builder: (context, snapshot) {
+        final trackers = _trackersOf(draft, snapshot.data);
+        final adds = trackers.isNotEmpty && !draft.showOnly;
+        return Row(
+          spacing: 8,
+          children: [
+            OutlinedButton(onPressed: onDone, child: Text(strings.cancel)),
+            Expanded(
+              child: FilledButton(
+                onPressed: () {
+                  final navigator = Navigator.of(context, rootNavigator: true);
+                  if (adds) {
+                    unawaited(
+                      ref
+                          .read(sessionProvider(server.id).notifier)
+                          .execute(AddTrackers(id, trackers)),
+                    );
+                  }
+                  // Closing the review pops the top route, which the details
+                  // would be if they were pushed first.
+                  onDone();
+                  if (!adds) {
+                    navigator.push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => DetailsPage(id: id),
+                      ),
+                    );
+                  }
+                },
+                child: Text(
+                  adds ? strings.addTrackersButton : strings.justShow,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

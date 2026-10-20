@@ -1275,6 +1275,36 @@
       }
     }
   },
+  "duplicateTitle": "This torrent is already on {server}",
+  "@duplicateTitle": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateBody": "Recognised by its hash {hash}. Nothing was added.",
+  "@duplicateBody": {
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
+  "noNewTrackers": "The added link brings no tracker the torrent lacks.",
+  "newTrackersOverline": "New trackers in the added link",
+  "addTrackersChoice": "{count, plural, =1{Add 1 tracker} other{Add {count} trackers}}",
+  "@addTrackersChoice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addTrackersHint": "to the existing torrent",
+  "justShow": "Just show",
+  "justShowHint": "open the existing one unchanged",
+  "addTrackersButton": "Add the trackers",
   "noServerTitle": "No server takes {what}",
   "@noServerTitle": {
     "placeholders": {

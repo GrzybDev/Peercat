@@ -285,6 +285,9 @@ final class DemoClient implements DownloadClient, CaptchaSource {
         final hash = (magnet.queryParametersAll['xt'] ?? const [])
             .map((xt) => xt.split(':').last.toLowerCase())
             .firstWhere((_) => true, orElse: () => id.padLeft(40, '0'));
+        if (_torrents.containsKey(hash)) {
+          return AddResult(id: ItemId(serverId, hash), duplicate: true);
+        }
         _torrents[hash] = _Torrent(
           hash: hash,
           name: magnet.queryParameters['dn'] ?? hash,
@@ -299,6 +302,12 @@ final class DemoClient implements DownloadClient, CaptchaSource {
       case AddTorrentFile(:final metainfo):
         _onlyTorrents(Capability.addTorrentFile);
         final torrent = TorrentMetainfo.parse(metainfo);
+        if (_torrents.containsKey(torrent.infoHash)) {
+          return AddResult(
+            id: ItemId(serverId, torrent.infoHash),
+            duplicate: true,
+          );
+        }
         _torrents[torrent.infoHash] = _Torrent(
           hash: torrent.infoHash,
           name: torrent.name,

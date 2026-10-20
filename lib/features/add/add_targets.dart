@@ -83,6 +83,22 @@ List<(String, int)> folderSuggestions(
   ];
 }
 
+/// The trackers a group brings that a torrent does not have yet.
+///
+/// [group] a magnet link or torrent file.
+/// [known] the announce addresses the torrent has.
+List<String> newTrackers(AddGroup group, Iterable<String> known) {
+  final offered = switch (group) {
+    MagnetGroup(:final link) => link.queryParametersAll['tr'] ?? const [],
+    TorrentGroup(:final torrent) => torrent.trackers.flattened,
+  };
+  final have = known.toSet();
+  return {
+    for (final url in offered)
+      if (!have.contains(url)) url,
+  }.toList();
+}
+
 /// The choices of the review step for one group.
 final class const AddChoices({
   /// The folder to download to, or null for the server's default.
