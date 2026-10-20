@@ -1,0 +1,167 @@
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/app.dart';
+import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/sessions/client_factory.dart';
+import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/transfers/item_row.dart';
+import 'package:peercat/features/transfers/transfers_model.dart';
+import 'package:peercat/platform/app_visibility.dart';
+
+import '../../support/app_harness.dart';
+import '../sessions/fake_client.dart';
+
+final _servers = [
+  ServerProfile(
+    id: 'nas',
+    name: 'NAS',
+    connection: TransmissionConnection(
+      addresses: [Uri.parse('http://192.168.1.20:9091/transmission/rpc')],
+    ),
+  ),
+  ServerProfile(
+    id: 'seedbox',
+    name: 'Seedbox',
+    connection: TransmissionConnection(
+      addresses: [Uri.parse('https://seedbox.example.net/transmission/rpc')],
+    ),
+    color: ServerColor.violet,
+  ),
+];
+
+/// Two servers with invented torrents, answering every poll alike.
+Map<String, FakeClient> _clients() => {
+  'nas': FakeClient()
+    ..results.add(
+      Snapshot(
+        items: [
+          torrent('a', name: 'Źródła danych 2026', labels: {'linux'}),
+          torrent('b', name: 'Copperwing', state: .seeding, labels: {'films'}),
+        ],
+        stats: const ServerStats(),
+      ),
+    ),
+  'seedbox': FakeClient(serverId: 'seedbox')
+    ..results.add(
+      Snapshot(
+        items: [
+          torrent('c', serverId: 'seedbox', name: 'Moonlit Alley'),
+          torrent(
+            'd',
+            serverId: 'seedbox',
+            name: 'Kittenix',
+            state: .error,
+            labels: {'linux-iso'},
+          ),
+        ],
+        stats: const ServerStats(),
+      ),
+    ),
+};
+
+class _Profiles extends ProfilesNotifier {
+  @override
+  List<ServerProfile> build() => _servers;
+}
+
+class _Settings extends SettingsNotifier {
+  @override
+  AppSettings build() => const AppSettings(sort: .name, descending: false);
+}
+
+ProviderContainer _container(FakeAsync async, Map<String, FakeClient> clients) {
+  final container = ProviderContainer(
+    overrides: [
+      profilesProvider.overrideWith(_Profiles.new),
+      settingsProvider.overrideWith(_Settings.new),
+      appVisibilityProvider.overrideWithValue(ValueNotifier(true)),
+      clientFactoryProvider.overrideWithValue(FakeClientFactory(clients)),
+      clockProvider.overrideWithValue(
+        () => DateTime.utc(2026, 10, 20).add(async.elapsed),
+      ),
+    ],
+    retry: (_, _) => null,
+  );
+  addTearDown(container.dispose);
+  container.listen(allSessionsProvider, (_, _) {});
+  async.flushMicrotasks();
+  return container;
+}
+
+void main() {
+  test('values of one filter group widen the list, groups narrow it, labels '
+      'match exactly and the search ignores case and Polish letters', () {
+    fakeAsync((async) {
+      final container = _container(async, _clients());
+      final filter = container.read(transferFilterProvider.notifier);
+      List<String> shown() => [
+        for (final id in container.read(listingProvider(null)).ids) id.nativeId,
+      ];
+
+      expect(shown(), ['b', 'd', 'c', 'a']);
+
+      filter
+        ..toggleState(.downloading)
+        ..toggleState(.errors);
+      expect(shown(), ['d', 'c', 'a']);
+
+      filter.toggleServer('nas');
+      expect(shown(), ['a']);
+
+      filter
+        ..clear()
+        ..toggleLabel('linux');
+      expect(shown(), ['a'], reason: 'linux-iso is another label');
+
+      filter
+        ..toggleLabel('linux')
+        ..toggleLabel('');
+      expect(shown(), ['c']);
+
+      filter
+        ..clear()
+        ..search('ZRODLA');
+      expect(shown(), ['a']);
+    });
+  });
+
+  testWidgets('an empty result tells what the filters hide and speaks of the '
+      'search only while there is one', (tester) async {
+    tester.view
+      ..physicalSize = const Size(412, 892) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      factory: FakeClientFactory(_clients()),
+    );
+    container.read(routerProvider).go('/transfers');
+    await tester.pumpAndSettle();
+    final filter = container.read(transferFilterProvider.notifier)
+      ..toggleState(.verifying);
+    await tester.pumpAndSettle();
+
+    expect(find.text('No items for these filters'), findsOneWidget);
+    expect(find.text('The filters hide 4 items.'), findsOneWidget);
+    expect(find.textContaining('the search'), findsNothing);
+
+    filter.search('copper');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('1 item matches the search, but the filters hide it.'),
+      findsOneWidget,
+    );
+    expect(find.text('Clear filters, keep the search'), findsOneWidget);
+
+    filter.search('');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear filters'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ItemRow), findsNWidgets(4));
+  });
+}

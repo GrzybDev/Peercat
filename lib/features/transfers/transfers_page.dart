@@ -24,8 +24,14 @@ class TransfersPage extends ConsumerWidget {
     final formats = Formats.of(context);
     final listing = ref.watch(listingProvider(null));
     final totals = ref.watch(totalsProvider);
+    final filters = ref.watch(transferFilterProvider.select((f) => f.count));
+    final shown = listing.ids.length;
     final subtitle = [
-      strings.itemCount(listing.total),
+      if (filters > 0)
+        '${strings.itemsOf(shown, listing.total)} · '
+            '${strings.filtersOn(filters)}'
+      else
+        strings.itemCount(listing.total),
       '↓${formats.speed(totals.downloadRate)}',
       '↑${formats.speed(totals.uploadRate)}',
     ].join(' · ');
@@ -51,16 +57,21 @@ class TransfersPage extends ConsumerWidget {
           ),
         ],
       ),
+      header: [
+        SearchRow(hint: strings.searchAll),
+        const QuickFilters(),
+      ],
     );
   }
 }
 
-/// The list under its bar.
+/// The list with its header.
 class _TransfersFrame extends StatelessWidget {
-  const new({required this.scope, required this.appBar});
+  const new({required this.scope, required this.appBar, required this.header});
 
   final String? scope;
   final PreferredSizeWidget appBar;
+  final List<Widget> header;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +81,7 @@ class _TransfersFrame extends StatelessWidget {
       body: Column(
         crossAxisAlignment: .stretch,
         children: [
+          ...header,
           Divider(height: 1, thickness: 1, color: colors.line),
           Expanded(child: TransferList(scope: scope)),
         ],

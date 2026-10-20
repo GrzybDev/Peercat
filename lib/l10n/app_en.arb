@@ -662,8 +662,73 @@
       }
     }
   },
+  "itemsOf": "{shown} of {total} items",
+  "@itemsOf": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "filtersOn": "filters: {count}",
+  "@filtersOn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchAll": "Search all servers",
+  "allItems": "All",
+  "filters": "Filters",
   "sortAndView": "Sort and view",
+  "filterState": "State",
+  "filterStateNote": "several can be chosen",
+  "filterServer": "Server",
+  "filterKind": "Kind",
+  "filterLabels": "Labels",
+  "filterLabelsNote": "torrents only, exact match",
+  "filterTrackers": "Trackers and file hosts",
+  "filterFolders": "Folders",
   "noLabel": "no label",
+  "kindTorrent": "Torrent",
+  "kindHosting": "File hosts",
+  "kindTorrentCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@kindTorrentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kindHostingCount": "{count, plural, =1{1 package} other{{count} packages}}",
+  "@kindHostingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filterActive": "Active",
+  "filterDownloading": "Downloading",
+  "filterSeeding": "Seeding",
+  "filterFinished": "Finished",
+  "filterStopped": "Stopped",
+  "filterQueued": "Queued",
+  "filterVerifying": "Verifying",
+  "filterWaiting": "Waiting",
+  "filterErrors": "Errors",
+  "showResults": "{count, plural, =1{Show 1 result} other{Show {count} results}}",
+  "@showResults": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "sortBy": "Sort by",
   "sortAttention": "Needs attention",
   "sortName": "Name",
@@ -694,6 +759,25 @@
   "groupNone": "No groups",
   "groupServer": "Server",
   "groupLabel": "Label",
+  "emptyFiltersTitle": "No items for these filters",
+  "emptyFiltersBody": "{count, plural, =0{Nothing matches the search either.} =1{1 item matches the search, but the filters hide it.} other{{count} items match the search, but the filters hide them.}}",
+  "@emptyFiltersBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyFiltersHidden": "{count, plural, =1{The filters hide 1 item.} other{The filters hide {count} items.}}",
+  "@emptyFiltersHidden": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clearFilters": "Clear filters",
+  "clearFiltersKeepSearch": "Clear filters, keep the search",
   "emptyList": "No transfers yet",
   "emptyListBody": "Added torrents and links appear here."
 }

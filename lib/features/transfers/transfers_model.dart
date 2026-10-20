@@ -8,6 +8,184 @@ import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/attention/attention.dart';
 import 'package:peercat/features/sessions/session.dart';
 
+/// The groups of the state filter; an item may fall into several.
+enum StateFilter {
+  /// Moving data or busy on the server.
+  active,
+
+  /// Downloading.
+  downloading,
+
+  /// Seeding.
+  seeding,
+
+  /// Finished.
+  finished,
+
+  /// Stopped.
+  stopped,
+
+  /// Waiting in a queue.
+  queued,
+
+  /// Verifying or extracting.
+  verifying,
+
+  /// Waiting for a file host or a person.
+  waiting,
+
+  /// In error.
+  errors;
+
+  /// Whether [item] falls into the group.
+  ///
+  /// [item] the item.
+  bool matches(DownloadItem item) => switch (this) {
+    active => isActive(item),
+    downloading => item.state == .downloading,
+    seeding => item.state == .seeding,
+    finished => item.state == .finished || _complete(item),
+    stopped => item.state == .stopped,
+    queued => item.state == .queued,
+    verifying => item.state == .verifying || item.state == .extracting,
+    waiting => item.state == .waitingForHost || item.state == .waitingForUser,
+    errors => item.state == .error,
+  };
+
+  // A seeding torrent counts as finished too, as its download is done.
+  static bool _complete(DownloadItem item) =>
+      item.state == .seeding && (item.progress ?? 0) >= 1;
+}
+
+/// What kind of items to show.
+enum ItemKind {
+  /// Torrents.
+  torrent,
+
+  /// Packages from file hosts.
+  hosting;
+
+  /// The kind of [item].
+  ///
+  /// [item] the item.
+  static ItemKind of(DownloadItem item) => switch (item.extras) {
+    TorrentExtras() => torrent,
+    PackageExtras() => hosting,
+  };
+}
+
+/// The filters of a list; values of one group widen it, groups narrow it.
+@immutable
+final class const TransferFilter({
+  /// The states shown, all when empty.
+  final Set<StateFilter> states = const {},
+
+  /// The servers shown by profile id, all when empty.
+  final Set<String> servers = const {},
+
+  /// The kinds shown, all when empty.
+  final Set<ItemKind> kinds = const {},
+
+  /// The labels shown, matched exactly; the empty label stands for items
+  /// without one.
+  final Set<String> labels = const {},
+
+  /// The trackers and file hosts shown.
+  final Set<String> hosts = const {},
+
+  /// The folders shown, as `serverId|path`.
+  final Set<String> folders = const {},
+
+  /// The text the name must contain, any case and accents.
+  final String search = '',
+}) {
+  /// Creates the filters.
+  this;
+
+  /// How many filters are on, search not counted.
+  int get count =>
+      states.length +
+      servers.length +
+      kinds.length +
+      labels.length +
+      hosts.length +
+      folders.length;
+
+  /// Whether [item] passes.
+  ///
+  /// [item] the item.
+  bool matches(DownloadItem item) {
+    if (states.isNotEmpty && !states.any((state) => state.matches(item))) {
+      return false;
+    }
+    if (servers.isNotEmpty && !servers.contains(item.id.serverId)) {
+      return false;
+    }
+    if (kinds.isNotEmpty && !kinds.contains(ItemKind.of(item))) return false;
+    if (labels.isNotEmpty) {
+      final none = item.labels.isEmpty && labels.contains('');
+      if (!none && !item.labels.any(labels.contains)) return false;
+    }
+    if (hosts.isNotEmpty && !hostsOf(item).any(hosts.contains)) return false;
+    if (folders.isNotEmpty &&
+        !folders.contains('${item.id.serverId}|${item.savePath}')) {
+      return false;
+    }
+    final query = foldText(search.trim());
+    return query.isEmpty || foldText(item.name).contains(query);
+  }
+
+  /// Returns the filters with the given groups replaced.
+  ///
+  /// [states] the states shown.
+  /// [servers] the servers shown.
+  /// [kinds] the kinds shown.
+  /// [labels] the labels shown.
+  /// [hosts] the trackers and file hosts shown.
+  /// [folders] the folders shown.
+  /// [search] the text the name must contain.
+  TransferFilter copyWith({
+    Set<StateFilter>? states,
+    Set<String>? servers,
+    Set<ItemKind>? kinds,
+    Set<String>? labels,
+    Set<String>? hosts,
+    Set<String>? folders,
+    String? search,
+  }) => TransferFilter(
+    states: states ?? this.states,
+    servers: servers ?? this.servers,
+    kinds: kinds ?? this.kinds,
+    labels: labels ?? this.labels,
+    hosts: hosts ?? this.hosts,
+    folders: folders ?? this.folders,
+    search: search ?? this.search,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is TransferFilter &&
+      const SetEquality<StateFilter>().equals(other.states, states) &&
+      const SetEquality<String>().equals(other.servers, servers) &&
+      const SetEquality<ItemKind>().equals(other.kinds, kinds) &&
+      const SetEquality<String>().equals(other.labels, labels) &&
+      const SetEquality<String>().equals(other.hosts, hosts) &&
+      const SetEquality<String>().equals(other.folders, folders) &&
+      other.search == search;
+
+  @override
+  int get hashCode => Object.hash(count, search);
+}
+
+/// The trackers or file hosts of an item.
+///
+/// [item] the item.
+Iterable<String> hostsOf(DownloadItem item) => switch (item.extras) {
+  TorrentExtras(:final trackerHost?) => [trackerHost],
+  TorrentExtras() => const [],
+  PackageExtras(:final hosts) => hosts,
+};
+
 /// Lowercases a text and drops Polish diacritics, so "zrodla" finds
 /// "źródła".
 ///
@@ -24,13 +202,73 @@ String foldText(String text) {
   return buffer.toString();
 }
 
+/// The filters of the transfer lists.
+final transferFilterProvider =
+    NotifierProvider<TransferFilterNotifier, TransferFilter>(
+      TransferFilterNotifier.new,
+    );
+
+/// Changes the filters of the transfer lists.
+class TransferFilterNotifier extends Notifier<TransferFilter> {
+  @override
+  TransferFilter build() => const TransferFilter();
+
+  /// Turns a state filter on or off.
+  ///
+  /// [value] the state.
+  void toggleState(StateFilter value) =>
+      state = state.copyWith(states: _toggled(state.states, value));
+
+  /// Turns a server filter on or off.
+  ///
+  /// [id] the server profile's id.
+  void toggleServer(String id) =>
+      state = state.copyWith(servers: _toggled(state.servers, id));
+
+  /// Turns a kind filter on or off.
+  ///
+  /// [kind] the kind.
+  void toggleKind(ItemKind kind) =>
+      state = state.copyWith(kinds: _toggled(state.kinds, kind));
+
+  /// Turns a label filter on or off.
+  ///
+  /// [label] the label, empty for items without one.
+  void toggleLabel(String label) =>
+      state = state.copyWith(labels: _toggled(state.labels, label));
+
+  /// Turns a tracker or host filter on or off.
+  ///
+  /// [host] the host.
+  void toggleHost(String host) =>
+      state = state.copyWith(hosts: _toggled(state.hosts, host));
+
+  /// Turns a folder filter on or off.
+  ///
+  /// [folder] the folder as `serverId|path`.
+  void toggleFolder(String folder) =>
+      state = state.copyWith(folders: _toggled(state.folders, folder));
+
+  /// Sets the searched text.
+  ///
+  /// [text] the text.
+  void search(String text) => state = state.copyWith(search: text);
+
+  /// Turns every filter off, keeping the search.
+  void clear() => state = TransferFilter(search: state.search);
+
+  static Set<T> _toggled<T>(Set<T> values, T value) => values.contains(value)
+      ? ({...values}..remove(value))
+      : {...values, value};
+}
+
 /// A list's items in their order, with group headings when grouped.
 @immutable
 final class const Listing({
   /// The rows: an [ItemId] or a [ListingGroup] heading.
   required final List<Object> rows,
 
-  /// How many items there are in the list's scope.
+  /// How many items there are in the list's scope before filtering.
   required final int total,
 }) {
   /// Creates the listing.
@@ -75,12 +313,13 @@ final class const ListingGroup({
   int get hashCode => Object.hash(server, label, count);
 }
 
-/// The items of the list of one server, or of all servers for null, sorted
-/// and grouped as the settings say.
+/// The items of the list of one server, or of all servers for null, after
+/// the filters, sorted and grouped as the settings say.
 final ProviderFamily<Listing, String?> listingProvider = Provider.family((
   ref,
   server,
 ) {
+  final filter = ref.watch(transferFilterProvider);
   final (sort, descending, grouping) = ref.watch(
     settingsProvider.select((s) => (s.sort, s.descending, s.grouping)),
   );
@@ -89,7 +328,8 @@ final ProviderFamily<Listing, String?> listingProvider = Provider.family((
     for (final (profile, session) in sessions)
       if (server == null || profile.id == server) ...session.items.values,
   ];
-  final shown = [...items]..sort(comparatorOf(sort, descending: descending));
+  final shown = items.where(filter.matches).toList()
+    ..sort(comparatorOf(sort, descending: descending));
   final rows = <Object>[];
   switch (grouping) {
     case .none:
