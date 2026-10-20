@@ -42,9 +42,53 @@ final class TransmissionClient implements DownloadClient {
   // "recently_active" covers 60 s, so a longer gap could miss removals.
   static const _deltaWindow = Duration(seconds: 45);
 
-  // Catches changes that did not move a torrent's change date.
-  static const _fullSweep = Duration(seconds: 60);
+  // A list of every torrent's changing fields catches what recently_active
+  // missed, and which torrents went away.
+  static const _sweep = Duration(seconds: 60);
+
+  // The fields that rarely change follow a torrent's edit date; reading them
+  // all now and then catches changes that did not move it.
+  static const _staticSweep = Duration(minutes: 15);
+
+  // In the tray, a short list of every torrent catches what the deltas
+  // missed, without the cost of a full one.
+  static const _hiddenSweep = Duration(minutes: 5);
   static const _sessionRefresh = Duration(seconds: 30);
+
+  // What the tray and notifications need; rows carry no hash and are matched
+  // by id.
+  static const _hiddenFields = [
+    'id',
+    'status',
+    'error',
+    'error_string',
+    'percent_done',
+    'rate_download',
+    'rate_upload',
+    'eta',
+    'left_until_done',
+    'is_finished',
+    'done_date',
+    'edit_date',
+  ];
+
+  // Details read with the overview: everything but the files and the peers,
+  // which can run to thousands. The trackers stay, as the overview shows
+  // the swarm they count and the next announce.
+  static final List<String> _overviewFields = [
+    for (final field in detailFields)
+      if (!const {
+        'files',
+        'file_stats',
+        'tracker_stats',
+        'peers',
+      }.contains(field))
+        field,
+  ];
+
+  // Earlier details, from which a refresh of one part is completed; a few,
+  // as one torrent can list thousands of files.
+  static const _keptDetails = 4;
 
   // Above the 30 s between polls in the tray, so that polls share one
   // connection, and below the 50 s after which the daemon's libevent closes
@@ -77,12 +121,17 @@ final class TransmissionClient implements DownloadClient {
   DateTime? _sessionAt;
   int? _freeBytes;
   DateTime? _lastPollAt;
-  DateTime? _lastFullAt;
+  DateTime? _lastSweepAt;
+  DateTime? _lastStaticAt;
+  DateTime? _lastHiddenSweepAt;
+  PollScope? _lastScope;
   int _handshakesSeen = 0;
+  int? _secondsActive;
 
   // Keyed by info hash because the daemon renumbers torrents on restart.
   final _torrents = <String, Map<String, Object?>>{};
   final _hashes = <int, String>{};
+  final _details = <String, Map<String, Object?>>{};
 
   TransmissionRpc get _rpc =>
       _connected ?? (throw StateError('connect() has not succeeded'));
@@ -116,48 +165,88 @@ final class TransmissionClient implements DownloadClient {
   }
 
   @override
-  Future<Snapshot> poll() async {
+  Future<Snapshot> poll({PollScope scope = .front}) async {
     final rpc = _rpc;
     final now = _clock();
+    final hidden = scope == .hidden;
     final handshakes = rpc.handshakes;
     final lastPollAt = _lastPollAt;
-    final lastFullAt = _lastFullAt;
-    final full =
+    bool due(DateTime? last, Duration every) =>
+        last == null || now.difference(last) >= every;
+    final gap = lastPollAt == null || now.difference(lastPollAt) > _deltaWindow;
+    final load =
         lastPollAt == null ||
-        lastFullAt == null ||
         handshakes != _handshakesSeen ||
-        now.difference(lastPollAt) > _deltaWindow ||
-        now.difference(lastFullAt) >= _fullSweep;
-    final sessionAt = _sessionAt;
-    final refreshSession =
-        sessionAt == null || now.difference(sessionAt) >= _sessionRefresh;
-    final results = await rpc.sendAll([
+        (!hidden && (gap || due(_lastStaticAt, _staticSweep)));
+    final sweep =
+        !load &&
+        (hidden
+            ? gap || due(_lastHiddenSweepAt, _hiddenSweep)
+            // Hidden polls left the front's fields behind.
+            : _lastScope == .hidden || due(_lastSweepAt, _sweep));
+    final refreshSession = due(_sessionAt, _sessionRefresh);
+    final folder = _session['download_dir'];
+    final calls = <RpcCall>[
       (
         'torrent_get',
         {
-          if (!full) 'ids': 'recently_active',
-          'fields': full
+          if (!load && !sweep) 'ids': 'recently_active',
+          'fields': load
               ? {...staticFields, ...dynamicFields}.toList()
+              : hidden
+              ? _hiddenFields
               : dynamicFields,
           'format': 'table',
         },
       ),
       ('session_stats', const {}),
-      if (refreshSession) ('session_get', {'fields': _sessionFields}),
-    ]);
-    if (full) {
-      _replaceAll(rowsOf(results[0]['torrents']));
-      _lastFullAt = now;
+      if (refreshSession && !hidden)
+        ('session_get', {'fields': _sessionFields}),
+      if (refreshSession && folder is String) ('free_space', {'path': folder}),
+    ];
+    final results = await rpc.sendAll(
+      calls,
+      // A download folder that does not exist leaves the free space unknown.
+      optional: {if (calls.last.$1 == 'free_space') calls.length - 1},
+    );
+    final rows = rowsOf(results[0]['torrents']);
+    if (load) {
+      _replaceAll(rows);
+      _lastStaticAt = now;
     } else {
-      await _merge(results[0]);
+      await _reload(
+        _merge(rows, complete: sweep, removed: results[0]['removed']),
+      );
+    }
+    if (load || sweep) {
+      hidden ? _lastHiddenSweepAt = now : _lastSweepAt = now;
     }
     if (refreshSession) {
-      _session = results[2];
       _sessionAt = now;
-      _freeBytes = await _freeSpace();
+      if (!hidden) _session = results[2];
+      if (calls.last.$1 == 'free_space') {
+        final bytes = results.last['size_bytes'];
+        _freeBytes = bytes is num && bytes >= 0 ? bytes.toInt() : null;
+      }
     }
     _lastPollAt = now;
+    _lastScope = scope;
     _handshakesSeen = handshakes;
+    // A daemon that restarted behind a proxy that hides its 409 shows it by a
+    // shorter time running, and may have renumbered its torrents.
+    final running = _intIn(results[1]['current_stats'], 'seconds_active');
+    // A new session id during this poll already makes the next one reload.
+    final restarted =
+        !load &&
+        rpc.handshakes == handshakes &&
+        running != null &&
+        _secondsActive != null &&
+        running < _secondsActive!;
+    _secondsActive = running;
+    if (restarted) {
+      _lastPollAt = null;
+      return await poll(scope: scope);
+    }
     return Snapshot(
       items: [for (final fields in _torrents.values) itemOf(serverId, fields)],
       stats: _statsOf(results[1]),
@@ -165,17 +254,34 @@ final class TransmissionClient implements DownloadClient {
   }
 
   @override
-  Future<TorrentDetails> details(ItemId id) async {
-    final fields = await _fieldsOf(id, {
-      ...staticFields,
-      ...dynamicFields,
-      ...detailFields,
-      // 3.00 answers fields it does not know with 0, so ask only for those
-      // the version has.
+  Future<TorrentDetails> details(ItemId id, {DetailsScope scope = .all}) async {
+    final hash = id.nativeId;
+    final earlier = _details.remove(hash);
+    // 3.00 answers fields it does not know with 0, so ask only for those the
+    // version has.
+    final versioned = [
       if (_version >= _v400) 'group',
       if (_version >= _v410Beta) 'sequential_download',
-    });
-    return detailsOf(serverId, fields, speedUnit: _speedUnit);
+    ];
+    final fields = switch (earlier == null ? DetailsScope.all : scope) {
+      .all => {
+        ...staticFields,
+        ...dynamicFields,
+        ...detailFields,
+        ...versioned,
+      },
+      .overview => {...dynamicFields, ..._overviewFields, ...versioned},
+      .files => {'id', 'file_stats'},
+      .trackers => {'id', 'tracker_stats'},
+      .peers => {'id', 'peers'},
+    };
+    final fresh = await _fieldsOf(id, fields);
+    final merged = {...?_torrents[hash], ...?earlier, ...fresh};
+    _details[hash] = merged;
+    while (_details.length > _keptDetails) {
+      _details.remove(_details.keys.first);
+    }
+    return detailsOf(serverId, merged, speedUnit: _speedUnit);
   }
 
   // Async, so that a refused command fails the future instead of throwing.
@@ -305,10 +411,12 @@ final class TransmissionClient implements DownloadClient {
     // The first poll reads the session again, together with the free space.
     _sessionAt = null;
     _lastPollAt = null;
-    _lastFullAt = null;
+    _lastScope = null;
+    _secondsActive = null;
     _handshakesSeen = rpc.handshakes;
     _torrents.clear();
     _hashes.clear();
+    _details.clear();
     return ServerInfo(
       kind: .transmission,
       version: '${session['version']}',
@@ -360,42 +468,72 @@ final class TransmissionClient implements DownloadClient {
     }
   }
 
-  Future<void> _merge(Map<String, Object?> delta) async {
-    for (final id in (delta['removed'] as List?) ?? const []) {
+  // Front rows carry their hash; hidden rows are matched by id. Returns the
+  // torrents whose fields that rarely change are out of date, by hash, and
+  // those not known at all, by id.
+  ({List<String> edited, List<int> unknown}) _merge(
+    List<Map<String, Object?>> rows, {
+    required bool complete,
+    required Object? removed,
+  }) {
+    for (final id in removed is List ? removed : const []) {
       _torrents.remove(_hashes.remove(id));
     }
-    final stale = <String>[];
-    for (final row in rowsOf(delta['torrents'])) {
-      final hash = '${row['hash_string']}';
+    final seen = <String>{};
+    final edited = <String>[];
+    final unknown = <int>[];
+    for (final row in rows) {
+      final id = (row['id']! as num).toInt();
+      final hash = row['hash_string'] as String? ?? _hashes[id];
+      if (hash == null) {
+        unknown.add(id);
+        continue;
+      }
+      seen.add(hash);
       final cached = _torrents[hash];
       if (cached == null || cached['edit_date'] != row['edit_date']) {
-        stale.add(hash);
+        edited.add(hash);
       }
-      _hashes[(row['id']! as num).toInt()] = hash;
+      _hashes[id] = hash;
       (_torrents[hash] ??= {}).addAll(row);
     }
-    if (stale.isEmpty) return;
-    final result = await _rpc.send('torrent_get', {
-      'ids': stale,
-      'fields': staticFields,
-      'format': 'table',
-    });
-    for (final row in rowsOf(result['torrents'])) {
-      _torrents['${row['hash_string']}']?.addAll(row);
+    // A list of every torrent also tells which ones went away.
+    if (complete) {
+      _torrents.removeWhere((hash, _) => !seen.contains(hash));
+      _hashes.removeWhere((_, hash) => !seen.contains(hash));
+    }
+    return (edited: edited, unknown: unknown);
+  }
+
+  Future<void> _reload(({List<String> edited, List<int> unknown}) stale) async {
+    final calls = <RpcCall>[
+      if (stale.edited.isNotEmpty)
+        (
+          'torrent_get',
+          {'ids': stale.edited, 'fields': staticFields, 'format': 'table'},
+        ),
+      if (stale.unknown.isNotEmpty)
+        (
+          'torrent_get',
+          {
+            'ids': stale.unknown,
+            'fields': {...staticFields, ...dynamicFields}.toList(),
+            'format': 'table',
+          },
+        ),
+    ];
+    if (calls.isEmpty) return;
+    for (final result in await _rpc.sendAll(calls)) {
+      for (final row in rowsOf(result['torrents'])) {
+        final hash = '${row['hash_string']}';
+        _hashes[(row['id']! as num).toInt()] = hash;
+        (_torrents[hash] ??= {}).addAll(row);
+      }
     }
   }
 
-  Future<int?> _freeSpace() async {
-    final folder = _session['download_dir'];
-    if (folder is! String) return null;
-    try {
-      final result = await _rpc.send('free_space', {'path': folder});
-      final bytes = result['size_bytes'];
-      return bytes is num && bytes >= 0 ? bytes.toInt() : null;
-    } on ServerError {
-      return null;
-    }
-  }
+  static int? _intIn(Object? map, String key) =>
+      map is Map ? (map[key] as num?)?.toInt() : null;
 
   ServerStats _statsOf(Map<String, Object?> stats) {
     final alternative = _session['alt_speed_enabled'] == true;

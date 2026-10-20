@@ -6,6 +6,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/torrent_file/torrent_metainfo.dart';
+import 'package:peercat/clients/transmission/rpc_names.dart';
+import 'package:peercat/clients/transmission/torrent_fields.dart';
 import 'package:peercat/clients/transmission/transmission_client.dart';
 import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/capability.dart';
@@ -56,8 +58,21 @@ const List<_Daemon> _daemons = [_v300, _v406, _v413];
 
 /// A client replaying one recorded scenario.
 final class _Replay {
-  new(this.daemon, String scenario, {String? password, List<Uri>? addresses})
-    : adapter = FixtureAdapter.load('${daemon.version}/$scenario') {
+  new(_Daemon daemon, String scenario, {String? password, List<Uri>? addresses})
+    : this.of(
+        daemon,
+        FixtureAdapter.load('${daemon.version}/$scenario').exchanges,
+        password: password,
+        addresses: addresses,
+      );
+
+  /// Replays [exchanges] taken from recordings.
+  new of(
+    this.daemon,
+    List<Map<String, Object?>> exchanges, {
+    String? password,
+    List<Uri>? addresses,
+  }) : adapter = FixtureAdapter(exchanges) {
     client = TransmissionClient(
       serverId: 'server-1',
       connection: TransmissionConnection(
@@ -100,6 +115,29 @@ final class _Replay {
     await client.close();
     expect(adapter.finished, isTrue, reason: 'Recorded requests not sent');
   }
+}
+
+/// Numbers the legacy tags of exchanges taken from recordings in the order
+/// the client gives them; a retry after 409 keeps its call's tag.
+List<Map<String, Object?>> _renumbered(List<Map<String, Object?>> exchanges) {
+  Object? previous;
+  var tag = 0;
+  return [
+    for (final exchange in exchanges)
+      () {
+        final copy = jsonDecode(jsonEncode(exchange)) as Map<String, Object?>;
+        final request = (copy['request']! as Map)['body']! as Map;
+        if (!request.containsKey('tag')) return copy;
+        if (request['tag'] != previous) tag++;
+        previous = request['tag'];
+        request['tag'] = tag;
+        final response = (copy['response']! as Map)['body'];
+        if (response is Map && response.containsKey('tag')) {
+          response['tag'] = tag;
+        }
+        return copy;
+      }(),
+  ];
 }
 
 Map<String, DownloadItem> _byHash(Snapshot snapshot) => {
@@ -450,18 +488,19 @@ void main() {
       });
     }
 
-    test('on 4.1 asks for the list and the numbers in one batch', () async {
+    test('on 4.1 asks for the list, the numbers and the free space in one '
+        'batch', () async {
       final replay = _Replay(_v413, 'poll');
       await replay.client.connect();
 
-      await replay.client.poll();
+      final snapshot = await replay.client.poll();
 
-      final [_, _, batch, freeSpace] = replay.adapter.requests;
+      final [_, _, batch] = replay.adapter.requests;
       expect(
         [for (final call in batch! as List) (call as Map)['method']],
-        ['torrent_get', 'session_stats', 'session_get'],
+        ['torrent_get', 'session_stats', 'session_get', 'free_space'],
       );
-      expect(freeSpace, containsPair('method', 'free_space'));
+      expect(snapshot.stats.freeBytes, greaterThan(0));
     });
 
     test('reports limits in bytes per second, the alternative speed and '
@@ -1028,6 +1067,109 @@ void main() {
         await replay.finish();
       });
     }
+  });
+
+  group('scopes', () {
+    for (final daemon in _daemons) {
+      test('on ${daemon.version} the front sweeps only the changing fields '
+          'and rereads edited torrents, the tray asks for a few fields and '
+          'matches rows by id, and details refresh only their part', () async {
+        final replay = _Replay(daemon, 'scopes');
+        final client = replay.client;
+        await client.connect();
+
+        final first = _byHash(await client.poll());
+        await client.execute(RenameItem(_id(_single), 'peercat-renamed.iso'));
+        replay.advance(const Duration(seconds: 2));
+        final renamed = _byHash(await client.poll());
+        replay.advance(const Duration(seconds: 30));
+        await client.poll();
+        replay.advance(const Duration(seconds: 30));
+        await client.poll();
+        await client.add(AddTorrentFile(_torrent('peercat-queued.bin')));
+        replay.advance(const Duration(seconds: 20));
+        final hidden = _byHash(await client.poll(scope: .hidden));
+        await client.execute(RemoveItems([_id(_padded)], deleteData: false));
+        replay.advance(const Duration(seconds: 50));
+        final swept = _byHash(await client.poll(scope: .hidden));
+        replay.advance(const Duration(seconds: 10));
+        await client.poll();
+        final all = await client.details(_id(_single));
+        final files = await client.details(_id(_single), scope: .files);
+        final trackers = await client.details(_id(_single), scope: .trackers);
+        await client.details(_id(_single), scope: .peers);
+        final overview = await client.details(_id(_single), scope: .overview);
+
+        String name(String snake) =>
+            daemon.name(snake, legacyName('torrent_get', snake));
+        final lists = replay.paramsOf('torrent_get');
+        expect(first[_single]!.name, 'peercat-single.iso');
+        expect(renamed[_single]!.name, 'peercat-renamed.iso');
+        expect(lists[3]['ids'], [_single]);
+        expect(lists[3]['fields'], [for (final f in staticFields) name(f)]);
+        expect(lists[5], isNot(contains('ids')), reason: 'the sweep');
+        expect(lists[5]['fields'], [for (final f in dynamicFields) name(f)]);
+
+        expect(lists[6], isNot(contains('ids')));
+        expect(lists[6]['fields'], isNot(contains(name('hash_string'))));
+        expect(lists[6]['fields'], isNot(contains(name('peers_connected'))));
+        expect(lists[7]['ids'], [isA<int>()], reason: 'an unknown id');
+        expect(hidden[_queued]!.name, 'peercat-queued.bin');
+        expect(swept.keys, isNot(contains(_padded)));
+        expect(swept.keys, containsAll([_single, _queued]));
+        expect(lists[9], isNot(contains('ids')), reason: 'back in front');
+        expect(lists[9]['fields'], contains(name('peers_connected')));
+
+        int count(String method) =>
+            replay.calls.where((call) => call.method == method).length;
+        expect(count('session_get'), 5, reason: 'none while hidden');
+        expect(count('free_space'), 4);
+
+        expect(lists[11]['fields'], ['id', name('file_stats')]);
+        expect(lists[12]['fields'], ['id', name('tracker_stats')]);
+        expect(lists[13]['fields'], ['id', name('peers')]);
+        expect(lists[14]['fields'], isNot(contains(name('files'))));
+        expect(files.files, hasLength(all.files.length));
+        expect(trackers.trackers, hasLength(all.trackers.length));
+        expect(overview.files, hasLength(all.files.length));
+        expect(overview.item.name, 'peercat-renamed.iso');
+        await replay.finish();
+      });
+    }
+
+    test('a daemon that ran for less time than before was restarted behind '
+        'something that hid it, and the list is read anew', () async {
+      // From the 3.00 recording: the first poll, then a delta whose numbers
+      // tell of a restart, and the full list read again.
+      final recorded = FixtureAdapter.load('3.00/scopes').exchanges;
+      final restarted =
+          jsonDecode(jsonEncode(recorded[9])) as Map<String, Object?>;
+      final stats =
+          ((restarted['response']! as Map)['body']! as Map)['arguments']!
+              as Map;
+      (stats['current-stats']! as Map)['secondsActive'] = 5;
+      final replay = _Replay.of(
+        _v300,
+        _renumbered([
+          for (final index in [0, 1, 2, 3, 4, 5, 8]) recorded[index],
+          restarted,
+          recorded[10],
+          recorded[2],
+          recorded[3],
+        ]),
+      );
+      await replay.client.connect();
+      await replay.client.poll();
+      replay.advance(const Duration(seconds: 2));
+
+      final snapshot = await replay.client.poll();
+
+      final lists = replay.paramsOf('torrent_get');
+      expect(lists.last, isNot(contains('ids')));
+      expect(lists.last['fields'], contains('name'));
+      expect(snapshot.items, hasLength(2));
+      await replay.finish();
+    });
   });
 
   group('kept connections', () {

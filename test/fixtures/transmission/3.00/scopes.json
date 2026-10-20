@@ -1,0 +1,2481 @@
+[
+  {
+    "request": {
+      "session_id": null,
+      "body": {
+        "jsonrpc": "2.0",
+        "method": "session_get",
+        "params": {
+          "fields": [
+            "version",
+            "rpc_version",
+            "rpc_version_semver",
+            "download_dir",
+            "speed_limit_down",
+            "speed_limit_down_enabled",
+            "speed_limit_up",
+            "speed_limit_up_enabled",
+            "alt_speed_enabled",
+            "alt_speed_down",
+            "alt_speed_up",
+            "units"
+          ]
+        },
+        "id": 1
+      }
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "x-transmission-session-id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+        "content-type": "text/html; charset=ISO-8859-1"
+      },
+      "body": "<h1>409: Conflict</h1><p>Your request had an invalid session-id header.</p><p>To fix this, follow these steps:<ol><li> When reading a response, get its X-Transmission-Session-Id header and remember it<li> Add the updated header to your outgoing requests<li> When you get this 409 error message, resend your request with the updated header</ol></p><p>This requirement has been added to help prevent <a href=\"https://en.wikipedia.org/wiki/Cross-site_request_forgery\">CSRF</a> attacks.</p><p><code>X-Transmission-Session-Id: dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq</code></p>"
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "session-get",
+        "arguments": {
+          "fields": [
+            "version",
+            "rpc-version",
+            "rpc-version-semver",
+            "download-dir",
+            "speed-limit-down",
+            "speed-limit-down-enabled",
+            "speed-limit-up",
+            "speed-limit-up-enabled",
+            "alt-speed-enabled",
+            "alt-speed-down",
+            "alt-speed-up",
+            "units"
+          ]
+        },
+        "tag": 1
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "alt-speed-down": 50,
+          "alt-speed-enabled": false,
+          "alt-speed-up": 50,
+          "download-dir": "/downloads/complete",
+          "rpc-version": 16,
+          "speed-limit-down": 100,
+          "speed-limit-down-enabled": false,
+          "speed-limit-up": 100,
+          "speed-limit-up-enabled": false,
+          "units": {
+            "memory-bytes": 1024,
+            "memory-units": [
+              "KiB",
+              "MiB",
+              "GiB",
+              "TiB"
+            ],
+            "size-bytes": 1000,
+            "size-units": [
+              "kB",
+              "MB",
+              "GB",
+              "TB"
+            ],
+            "speed-bytes": 1000,
+            "speed-units": [
+              "kB/s",
+              "MB/s",
+              "GB/s",
+              "TB/s"
+            ]
+          },
+          "version": "3.00 (bb6b5a062e)"
+        },
+        "result": "success",
+        "tag": 1
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "fields": [
+            "id",
+            "hashString",
+            "name",
+            "totalSize",
+            "addedDate",
+            "isPrivate",
+            "downloadDir",
+            "trackers",
+            "status",
+            "error",
+            "errorString",
+            "percentDone",
+            "metadataPercentComplete",
+            "recheckProgress",
+            "rateDownload",
+            "rateUpload",
+            "eta",
+            "leftUntilDone",
+            "sizeWhenDone",
+            "downloadedEver",
+            "uploadedEver",
+            "uploadRatio",
+            "peersConnected",
+            "peersSendingToUs",
+            "peersGettingFromUs",
+            "webseedsSendingToUs",
+            "queuePosition",
+            "bandwidthPriority",
+            "isFinished",
+            "isStalled",
+            "doneDate",
+            "activityDate",
+            "editDate",
+            "secondsSeeding",
+            "labels"
+          ],
+          "format": "table"
+        },
+        "tag": 2
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrents": [
+            [
+              "id",
+              "hashString",
+              "name",
+              "totalSize",
+              "addedDate",
+              "isPrivate",
+              "downloadDir",
+              "trackers",
+              "status",
+              "error",
+              "errorString",
+              "percentDone",
+              "metadataPercentComplete",
+              "recheckProgress",
+              "rateDownload",
+              "rateUpload",
+              "eta",
+              "leftUntilDone",
+              "sizeWhenDone",
+              "downloadedEver",
+              "uploadedEver",
+              "uploadRatio",
+              "peersConnected",
+              "peersSendingToUs",
+              "peersGettingFromUs",
+              "webseedsSendingToUs",
+              "queuePosition",
+              "bandwidthPriority",
+              "isFinished",
+              "isStalled",
+              "doneDate",
+              "activityDate",
+              "editDate",
+              "secondsSeeding",
+              "labels"
+            ],
+            [
+              4,
+              "ec4112645a1e6a218d8d3e1cda95856f97413a22",
+              "Peercat Padded",
+              36384,
+              1792503295,
+              false,
+              "/downloads/complete",
+              [
+                {
+                  "announce": "http://tracker:6969/announce",
+                  "id": 0,
+                  "scrape": "http://tracker:6969/scrape",
+                  "tier": 0
+                }
+              ],
+              4,
+              0,
+              "",
+              0,
+              1,
+              0,
+              0,
+              0,
+              -1,
+              36384,
+              36384,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false,
+              false,
+              0,
+              0,
+              0,
+              0,
+              []
+            ],
+            [
+              5,
+              "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa",
+              "peercat-single.iso",
+              1048576,
+              1792503295,
+              true,
+              "/downloads/complete",
+              [
+                {
+                  "announce": "http://tracker:6969/announce",
+                  "id": 0,
+                  "scrape": "http://tracker:6969/scrape",
+                  "tier": 0
+                }
+              ],
+              4,
+              0,
+              "",
+              0,
+              1,
+              0,
+              0,
+              0,
+              -1,
+              1048576,
+              1048576,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              false,
+              false,
+              0,
+              0,
+              0,
+              0,
+              []
+            ]
+          ]
+        },
+        "result": "success",
+        "tag": 2
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "session-stats",
+        "arguments": {},
+        "tag": 3
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "activeTorrentCount": 2,
+          "cumulative-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 543,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "current-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 543,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "downloadSpeed": 0,
+          "pausedTorrentCount": 0,
+          "torrentCount": 2,
+          "uploadSpeed": 0
+        },
+        "result": "success",
+        "tag": 3
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "session-get",
+        "arguments": {
+          "fields": [
+            "download-dir",
+            "speed-limit-down",
+            "speed-limit-down-enabled",
+            "speed-limit-up",
+            "speed-limit-up-enabled",
+            "alt-speed-enabled",
+            "alt-speed-down",
+            "alt-speed-up",
+            "units"
+          ]
+        },
+        "tag": 4
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "alt-speed-down": 50,
+          "alt-speed-enabled": false,
+          "alt-speed-up": 50,
+          "download-dir": "/downloads/complete",
+          "speed-limit-down": 100,
+          "speed-limit-down-enabled": false,
+          "speed-limit-up": 100,
+          "speed-limit-up-enabled": false,
+          "units": {
+            "memory-bytes": 1024,
+            "memory-units": [
+              "KiB",
+              "MiB",
+              "GiB",
+              "TiB"
+            ],
+            "size-bytes": 1000,
+            "size-units": [
+              "kB",
+              "MB",
+              "GB",
+              "TB"
+            ],
+            "speed-bytes": 1000,
+            "speed-units": [
+              "kB/s",
+              "MB/s",
+              "GB/s",
+              "TB/s"
+            ]
+          }
+        },
+        "result": "success",
+        "tag": 4
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "free-space",
+        "arguments": {
+          "path": "/downloads/complete"
+        },
+        "tag": 5
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "path": "/downloads/complete",
+          "size-bytes": 994805882880
+        },
+        "result": "success",
+        "tag": 5
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "ids": [
+            "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa"
+          ],
+          "fields": [
+            "name"
+          ]
+        },
+        "tag": 6
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrents": [
+            {
+              "name": "peercat-single.iso"
+            }
+          ]
+        },
+        "result": "success",
+        "tag": 6
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-rename-path",
+        "arguments": {
+          "ids": [
+            "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa"
+          ],
+          "path": "peercat-single.iso",
+          "name": "peercat-renamed.iso"
+        },
+        "tag": 7
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "id": 5,
+          "name": "peercat-renamed.iso",
+          "path": "peercat-single.iso"
+        },
+        "result": "success",
+        "tag": 7
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "ids": "recently-active",
+          "fields": [
+            "id",
+            "hashString",
+            "status",
+            "error",
+            "errorString",
+            "percentDone",
+            "metadataPercentComplete",
+            "recheckProgress",
+            "rateDownload",
+            "rateUpload",
+            "eta",
+            "leftUntilDone",
+            "sizeWhenDone",
+            "downloadedEver",
+            "uploadedEver",
+            "uploadRatio",
+            "peersConnected",
+            "peersSendingToUs",
+            "peersGettingFromUs",
+            "webseedsSendingToUs",
+            "queuePosition",
+            "bandwidthPriority",
+            "isFinished",
+            "isStalled",
+            "doneDate",
+            "activityDate",
+            "editDate",
+            "secondsSeeding",
+            "labels"
+          ],
+          "format": "table"
+        },
+        "tag": 8
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "removed": [
+            2,
+            3
+          ],
+          "torrents": [
+            [
+              "id",
+              "hashString",
+              "status",
+              "error",
+              "errorString",
+              "percentDone",
+              "metadataPercentComplete",
+              "recheckProgress",
+              "rateDownload",
+              "rateUpload",
+              "eta",
+              "leftUntilDone",
+              "sizeWhenDone",
+              "downloadedEver",
+              "uploadedEver",
+              "uploadRatio",
+              "peersConnected",
+              "peersSendingToUs",
+              "peersGettingFromUs",
+              "webseedsSendingToUs",
+              "queuePosition",
+              "bandwidthPriority",
+              "isFinished",
+              "isStalled",
+              "doneDate",
+              "activityDate",
+              "editDate",
+              "secondsSeeding",
+              "labels"
+            ],
+            [
+              4,
+              "ec4112645a1e6a218d8d3e1cda95856f97413a22",
+              4,
+              0,
+              "",
+              0,
+              1,
+              0,
+              0,
+              0,
+              -1,
+              36384,
+              36384,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false,
+              false,
+              0,
+              0,
+              0,
+              0,
+              []
+            ],
+            [
+              5,
+              "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa",
+              4,
+              0,
+              "",
+              0,
+              1,
+              0,
+              0,
+              0,
+              -1,
+              1048576,
+              1048576,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              false,
+              false,
+              0,
+              0,
+              1792503302,
+              0,
+              []
+            ]
+          ]
+        },
+        "result": "success",
+        "tag": 8
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "session-stats",
+        "arguments": {},
+        "tag": 9
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "activeTorrentCount": 2,
+          "cumulative-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 544,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "current-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 544,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "downloadSpeed": 0,
+          "pausedTorrentCount": 0,
+          "torrentCount": 2,
+          "uploadSpeed": 0
+        },
+        "result": "success",
+        "tag": 9
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "ids": [
+            "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa"
+          ],
+          "fields": [
+            "id",
+            "hashString",
+            "name",
+            "totalSize",
+            "addedDate",
+            "isPrivate",
+            "downloadDir",
+            "trackers"
+          ],
+          "format": "table"
+        },
+        "tag": 10
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrents": [
+            [
+              "id",
+              "hashString",
+              "name",
+              "totalSize",
+              "addedDate",
+              "isPrivate",
+              "downloadDir",
+              "trackers"
+            ],
+            [
+              5,
+              "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa",
+              "peercat-renamed.iso",
+              1048576,
+              1792503295,
+              true,
+              "/downloads/complete",
+              [
+                {
+                  "announce": "http://tracker:6969/announce",
+                  "id": 0,
+                  "scrape": "http://tracker:6969/scrape",
+                  "tier": 0
+                }
+              ]
+            ]
+          ]
+        },
+        "result": "success",
+        "tag": 10
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "ids": "recently-active",
+          "fields": [
+            "id",
+            "hashString",
+            "status",
+            "error",
+            "errorString",
+            "percentDone",
+            "metadataPercentComplete",
+            "recheckProgress",
+            "rateDownload",
+            "rateUpload",
+            "eta",
+            "leftUntilDone",
+            "sizeWhenDone",
+            "downloadedEver",
+            "uploadedEver",
+            "uploadRatio",
+            "peersConnected",
+            "peersSendingToUs",
+            "peersGettingFromUs",
+            "webseedsSendingToUs",
+            "queuePosition",
+            "bandwidthPriority",
+            "isFinished",
+            "isStalled",
+            "doneDate",
+            "activityDate",
+            "editDate",
+            "secondsSeeding",
+            "labels"
+          ],
+          "format": "table"
+        },
+        "tag": 11
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "removed": [
+            2,
+            3
+          ],
+          "torrents": [
+            [
+              "id",
+              "hashString",
+              "status",
+              "error",
+              "errorString",
+              "percentDone",
+              "metadataPercentComplete",
+              "recheckProgress",
+              "rateDownload",
+              "rateUpload",
+              "eta",
+              "leftUntilDone",
+              "sizeWhenDone",
+              "downloadedEver",
+              "uploadedEver",
+              "uploadRatio",
+              "peersConnected",
+              "peersSendingToUs",
+              "peersGettingFromUs",
+              "webseedsSendingToUs",
+              "queuePosition",
+              "bandwidthPriority",
+              "isFinished",
+              "isStalled",
+              "doneDate",
+              "activityDate",
+              "editDate",
+              "secondsSeeding",
+              "labels"
+            ],
+            [
+              4,
+              "ec4112645a1e6a218d8d3e1cda95856f97413a22",
+              4,
+              0,
+              "",
+              0,
+              1,
+              0,
+              0,
+              0,
+              -1,
+              36384,
+              36384,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false,
+              false,
+              0,
+              0,
+              0,
+              0,
+              []
+            ],
+            [
+              5,
+              "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa",
+              4,
+              0,
+              "",
+              0,
+              1,
+              0,
+              0,
+              0,
+              -1,
+              1048576,
+              1048576,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              false,
+              false,
+              0,
+              0,
+              1792503302,
+              0,
+              []
+            ]
+          ]
+        },
+        "result": "success",
+        "tag": 11
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "session-stats",
+        "arguments": {},
+        "tag": 12
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "activeTorrentCount": 2,
+          "cumulative-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 544,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "current-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 544,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "downloadSpeed": 0,
+          "pausedTorrentCount": 0,
+          "torrentCount": 2,
+          "uploadSpeed": 0
+        },
+        "result": "success",
+        "tag": 12
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "session-get",
+        "arguments": {
+          "fields": [
+            "download-dir",
+            "speed-limit-down",
+            "speed-limit-down-enabled",
+            "speed-limit-up",
+            "speed-limit-up-enabled",
+            "alt-speed-enabled",
+            "alt-speed-down",
+            "alt-speed-up",
+            "units"
+          ]
+        },
+        "tag": 13
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "alt-speed-down": 50,
+          "alt-speed-enabled": false,
+          "alt-speed-up": 50,
+          "download-dir": "/downloads/complete",
+          "speed-limit-down": 100,
+          "speed-limit-down-enabled": false,
+          "speed-limit-up": 100,
+          "speed-limit-up-enabled": false,
+          "units": {
+            "memory-bytes": 1024,
+            "memory-units": [
+              "KiB",
+              "MiB",
+              "GiB",
+              "TiB"
+            ],
+            "size-bytes": 1000,
+            "size-units": [
+              "kB",
+              "MB",
+              "GB",
+              "TB"
+            ],
+            "speed-bytes": 1000,
+            "speed-units": [
+              "kB/s",
+              "MB/s",
+              "GB/s",
+              "TB/s"
+            ]
+          }
+        },
+        "result": "success",
+        "tag": 13
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "free-space",
+        "arguments": {
+          "path": "/downloads/complete"
+        },
+        "tag": 14
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "path": "/downloads/complete",
+          "size-bytes": 994805882880
+        },
+        "result": "success",
+        "tag": 14
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "fields": [
+            "id",
+            "hashString",
+            "status",
+            "error",
+            "errorString",
+            "percentDone",
+            "metadataPercentComplete",
+            "recheckProgress",
+            "rateDownload",
+            "rateUpload",
+            "eta",
+            "leftUntilDone",
+            "sizeWhenDone",
+            "downloadedEver",
+            "uploadedEver",
+            "uploadRatio",
+            "peersConnected",
+            "peersSendingToUs",
+            "peersGettingFromUs",
+            "webseedsSendingToUs",
+            "queuePosition",
+            "bandwidthPriority",
+            "isFinished",
+            "isStalled",
+            "doneDate",
+            "activityDate",
+            "editDate",
+            "secondsSeeding",
+            "labels"
+          ],
+          "format": "table"
+        },
+        "tag": 15
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrents": [
+            [
+              "id",
+              "hashString",
+              "status",
+              "error",
+              "errorString",
+              "percentDone",
+              "metadataPercentComplete",
+              "recheckProgress",
+              "rateDownload",
+              "rateUpload",
+              "eta",
+              "leftUntilDone",
+              "sizeWhenDone",
+              "downloadedEver",
+              "uploadedEver",
+              "uploadRatio",
+              "peersConnected",
+              "peersSendingToUs",
+              "peersGettingFromUs",
+              "webseedsSendingToUs",
+              "queuePosition",
+              "bandwidthPriority",
+              "isFinished",
+              "isStalled",
+              "doneDate",
+              "activityDate",
+              "editDate",
+              "secondsSeeding",
+              "labels"
+            ],
+            [
+              4,
+              "ec4112645a1e6a218d8d3e1cda95856f97413a22",
+              4,
+              0,
+              "",
+              0,
+              1,
+              0,
+              0,
+              0,
+              -1,
+              36384,
+              36384,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false,
+              false,
+              0,
+              0,
+              0,
+              0,
+              []
+            ],
+            [
+              5,
+              "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa",
+              4,
+              0,
+              "",
+              0,
+              1,
+              0,
+              0,
+              0,
+              -1,
+              1048576,
+              1048576,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              false,
+              false,
+              0,
+              0,
+              1792503302,
+              0,
+              []
+            ]
+          ]
+        },
+        "result": "success",
+        "tag": 15
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "session-stats",
+        "arguments": {},
+        "tag": 16
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "activeTorrentCount": 2,
+          "cumulative-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 544,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "current-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 544,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "downloadSpeed": 0,
+          "pausedTorrentCount": 0,
+          "torrentCount": 2,
+          "uploadSpeed": 0
+        },
+        "result": "success",
+        "tag": 16
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "session-get",
+        "arguments": {
+          "fields": [
+            "download-dir",
+            "speed-limit-down",
+            "speed-limit-down-enabled",
+            "speed-limit-up",
+            "speed-limit-up-enabled",
+            "alt-speed-enabled",
+            "alt-speed-down",
+            "alt-speed-up",
+            "units"
+          ]
+        },
+        "tag": 17
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "alt-speed-down": 50,
+          "alt-speed-enabled": false,
+          "alt-speed-up": 50,
+          "download-dir": "/downloads/complete",
+          "speed-limit-down": 100,
+          "speed-limit-down-enabled": false,
+          "speed-limit-up": 100,
+          "speed-limit-up-enabled": false,
+          "units": {
+            "memory-bytes": 1024,
+            "memory-units": [
+              "KiB",
+              "MiB",
+              "GiB",
+              "TiB"
+            ],
+            "size-bytes": 1000,
+            "size-units": [
+              "kB",
+              "MB",
+              "GB",
+              "TB"
+            ],
+            "speed-bytes": 1000,
+            "speed-units": [
+              "kB/s",
+              "MB/s",
+              "GB/s",
+              "TB/s"
+            ]
+          }
+        },
+        "result": "success",
+        "tag": 17
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "free-space",
+        "arguments": {
+          "path": "/downloads/complete"
+        },
+        "tag": 18
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "path": "/downloads/complete",
+          "size-bytes": 994805882880
+        },
+        "result": "success",
+        "tag": 18
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-add",
+        "arguments": {
+          "metainfo": "ZDg6YW5ub3VuY2UyODpodHRwOi8vdHJhY2tlcjo2OTY5L2Fubm91bmNlMTM6YW5ub3VuY2UtbGlzdGxsMjg6aHR0cDovL3RyYWNrZXI6Njk2OS9hbm5vdW5jZWVlNzpjb21tZW50MjY6SW52ZW50ZWQgZm9yIFBlZXJjYXQgdGVzdHMxMDpjcmVhdGVkIGJ5MTY6cGVlcmNhdC1maXh0dXJlczEzOmNyZWF0aW9uIGRhdGVpMTc2MDkxODQwMGU0OmluZm9kNjpsZW5ndGhpNTI0Mjg4ZTQ6bmFtZTE4OnBlZXJjYXQtcXVldWVkLmJpbjEyOnBpZWNlIGxlbmd0aGkxNjM4NGU2OnBpZWNlczY0MDrJT0Qd7xP3sl4wqUDQlFqc2r5wH3D1h9CgquEfXs+WK/rAqgty+cT2mnLqx96Qy/Ihb9uuJoKSxRnwe5HB3BdWHXZfMat1xiP88LjSGUcBrXhDjEzaFcrVKf9MzskMNNq4mnpmfJUITesYxh98h56/Q7KwXqSzXy45UPh1ZwYDVH5EoOR7TwSMcdgOkptrKA+1qij+cjI6hZTD1tAnXYyjVoUjS4xZzSKYfCQJi/4vonjKt/V5VQm1+aDSa2zIc0D9vOnfoVXQrVqvFKPaWr/6GQMAMppDeXclsKSGCbdhEbrjLlFKdcLPpSspEPaEhiBRjjTr13wU+W7kDvaTmIAnLi3g48F7SdVxW9nSlxD5ayYqfWSvCVhUJb28lH2IB2aa73+7K9mXyX1YtMcEGapR7jTMwP8hO1CTJzToCvO1tuMIrxQxlFKqRZcbT9SZUx2PuQon04oVUWua5okWuOWgumCH3iC0zqLX5iNu+gRiD3UUOuwx2f6zTYFQ1jsh2NBuR0Rv3hPzvWJv06Y8wznxj25DB6MK/AgsQPJkTTpvW3MWo+eqHSvzr4BsOlc1Z3MAHQRX+xDGt6Vq1rpLDt8z3KcjTVrMCTpxeeNecfgvfb7atmvu/9w7UFL3pF27f95d4nRMwCtQz0OW87Elajx8MkZWhdb24iJrmRQ2x7tfdK7PU7j/GEGFdOA/UI88e0nOrLnzaIixSQ9Rhzx7ouNQL3z7iblLYlucby4FYRkZAwtj/w+g01Q++dJF4TkoispgUlSYvXE81tZ0VhuLTlCAQ/OUP7ZigQhQNZhoYiuwhYfad4Ab/1uHOFnSeH8JyLBuZleZVnC1oYMklQJv/dLKZWU=",
+          "paused": false
+        },
+        "tag": 19
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrent-added": {
+            "hashString": "795db022591f60f977d3d3c9d4be6bcad3001032",
+            "id": 6,
+            "name": "peercat-queued.bin"
+          }
+        },
+        "result": "success",
+        "tag": 19
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "fields": [
+            "id",
+            "status",
+            "error",
+            "errorString",
+            "percentDone",
+            "rateDownload",
+            "rateUpload",
+            "eta",
+            "leftUntilDone",
+            "isFinished",
+            "doneDate",
+            "editDate"
+          ],
+          "format": "table"
+        },
+        "tag": 20
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrents": [
+            [
+              "id",
+              "status",
+              "error",
+              "errorString",
+              "percentDone",
+              "rateDownload",
+              "rateUpload",
+              "eta",
+              "leftUntilDone",
+              "isFinished",
+              "doneDate",
+              "editDate"
+            ],
+            [
+              4,
+              4,
+              0,
+              "",
+              0,
+              0,
+              0,
+              -1,
+              36384,
+              false,
+              0,
+              0
+            ],
+            [
+              5,
+              4,
+              0,
+              "",
+              0,
+              0,
+              0,
+              -1,
+              1048576,
+              false,
+              0,
+              1792503302
+            ],
+            [
+              6,
+              4,
+              0,
+              "",
+              0,
+              0,
+              0,
+              -1,
+              524288,
+              false,
+              0,
+              0
+            ]
+          ]
+        },
+        "result": "success",
+        "tag": 20
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "session-stats",
+        "arguments": {},
+        "tag": 21
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "activeTorrentCount": 3,
+          "cumulative-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 546,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "current-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 546,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "downloadSpeed": 0,
+          "pausedTorrentCount": 0,
+          "torrentCount": 3,
+          "uploadSpeed": 0
+        },
+        "result": "success",
+        "tag": 21
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "ids": [
+            6
+          ],
+          "fields": [
+            "id",
+            "hashString",
+            "name",
+            "totalSize",
+            "addedDate",
+            "isPrivate",
+            "downloadDir",
+            "trackers",
+            "status",
+            "error",
+            "errorString",
+            "percentDone",
+            "metadataPercentComplete",
+            "recheckProgress",
+            "rateDownload",
+            "rateUpload",
+            "eta",
+            "leftUntilDone",
+            "sizeWhenDone",
+            "downloadedEver",
+            "uploadedEver",
+            "uploadRatio",
+            "peersConnected",
+            "peersSendingToUs",
+            "peersGettingFromUs",
+            "webseedsSendingToUs",
+            "queuePosition",
+            "bandwidthPriority",
+            "isFinished",
+            "isStalled",
+            "doneDate",
+            "activityDate",
+            "editDate",
+            "secondsSeeding",
+            "labels"
+          ],
+          "format": "table"
+        },
+        "tag": 22
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrents": [
+            [
+              "id",
+              "hashString",
+              "name",
+              "totalSize",
+              "addedDate",
+              "isPrivate",
+              "downloadDir",
+              "trackers",
+              "status",
+              "error",
+              "errorString",
+              "percentDone",
+              "metadataPercentComplete",
+              "recheckProgress",
+              "rateDownload",
+              "rateUpload",
+              "eta",
+              "leftUntilDone",
+              "sizeWhenDone",
+              "downloadedEver",
+              "uploadedEver",
+              "uploadRatio",
+              "peersConnected",
+              "peersSendingToUs",
+              "peersGettingFromUs",
+              "webseedsSendingToUs",
+              "queuePosition",
+              "bandwidthPriority",
+              "isFinished",
+              "isStalled",
+              "doneDate",
+              "activityDate",
+              "editDate",
+              "secondsSeeding",
+              "labels"
+            ],
+            [
+              6,
+              "795db022591f60f977d3d3c9d4be6bcad3001032",
+              "peercat-queued.bin",
+              524288,
+              1792503303,
+              false,
+              "/downloads/complete",
+              [
+                {
+                  "announce": "http://tracker:6969/announce",
+                  "id": 0,
+                  "scrape": "http://tracker:6969/scrape",
+                  "tier": 0
+                }
+              ],
+              4,
+              0,
+              "",
+              0,
+              1,
+              0,
+              0,
+              0,
+              -1,
+              524288,
+              524288,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              false,
+              false,
+              0,
+              0,
+              0,
+              0,
+              []
+            ]
+          ]
+        },
+        "result": "success",
+        "tag": 22
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-remove",
+        "arguments": {
+          "ids": [
+            "ec4112645a1e6a218d8d3e1cda95856f97413a22"
+          ],
+          "delete-local-data": false
+        },
+        "tag": 23
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {},
+        "result": "success",
+        "tag": 23
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "fields": [
+            "id",
+            "status",
+            "error",
+            "errorString",
+            "percentDone",
+            "rateDownload",
+            "rateUpload",
+            "eta",
+            "leftUntilDone",
+            "isFinished",
+            "doneDate",
+            "editDate"
+          ],
+          "format": "table"
+        },
+        "tag": 24
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrents": [
+            [
+              "id",
+              "status",
+              "error",
+              "errorString",
+              "percentDone",
+              "rateDownload",
+              "rateUpload",
+              "eta",
+              "leftUntilDone",
+              "isFinished",
+              "doneDate",
+              "editDate"
+            ],
+            [
+              5,
+              4,
+              0,
+              "",
+              0,
+              0,
+              0,
+              -1,
+              1048576,
+              false,
+              0,
+              1792503302
+            ],
+            [
+              6,
+              4,
+              0,
+              "",
+              0,
+              0,
+              0,
+              -1,
+              524288,
+              false,
+              0,
+              0
+            ]
+          ]
+        },
+        "result": "success",
+        "tag": 24
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "session-stats",
+        "arguments": {},
+        "tag": 25
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "activeTorrentCount": 2,
+          "cumulative-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 547,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "current-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 547,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "downloadSpeed": 0,
+          "pausedTorrentCount": 0,
+          "torrentCount": 2,
+          "uploadSpeed": 0
+        },
+        "result": "success",
+        "tag": 25
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "free-space",
+        "arguments": {
+          "path": "/downloads/complete"
+        },
+        "tag": 26
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "path": "/downloads/complete",
+          "size-bytes": 994805882880
+        },
+        "result": "success",
+        "tag": 26
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "fields": [
+            "id",
+            "hashString",
+            "status",
+            "error",
+            "errorString",
+            "percentDone",
+            "metadataPercentComplete",
+            "recheckProgress",
+            "rateDownload",
+            "rateUpload",
+            "eta",
+            "leftUntilDone",
+            "sizeWhenDone",
+            "downloadedEver",
+            "uploadedEver",
+            "uploadRatio",
+            "peersConnected",
+            "peersSendingToUs",
+            "peersGettingFromUs",
+            "webseedsSendingToUs",
+            "queuePosition",
+            "bandwidthPriority",
+            "isFinished",
+            "isStalled",
+            "doneDate",
+            "activityDate",
+            "editDate",
+            "secondsSeeding",
+            "labels"
+          ],
+          "format": "table"
+        },
+        "tag": 27
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrents": [
+            [
+              "id",
+              "hashString",
+              "status",
+              "error",
+              "errorString",
+              "percentDone",
+              "metadataPercentComplete",
+              "recheckProgress",
+              "rateDownload",
+              "rateUpload",
+              "eta",
+              "leftUntilDone",
+              "sizeWhenDone",
+              "downloadedEver",
+              "uploadedEver",
+              "uploadRatio",
+              "peersConnected",
+              "peersSendingToUs",
+              "peersGettingFromUs",
+              "webseedsSendingToUs",
+              "queuePosition",
+              "bandwidthPriority",
+              "isFinished",
+              "isStalled",
+              "doneDate",
+              "activityDate",
+              "editDate",
+              "secondsSeeding",
+              "labels"
+            ],
+            [
+              5,
+              "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa",
+              4,
+              0,
+              "",
+              0,
+              1,
+              0,
+              0,
+              0,
+              -1,
+              1048576,
+              1048576,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false,
+              false,
+              0,
+              0,
+              1792503302,
+              0,
+              []
+            ],
+            [
+              6,
+              "795db022591f60f977d3d3c9d4be6bcad3001032",
+              4,
+              0,
+              "",
+              0,
+              1,
+              0,
+              0,
+              0,
+              -1,
+              524288,
+              524288,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              false,
+              false,
+              0,
+              0,
+              0,
+              0,
+              []
+            ]
+          ]
+        },
+        "result": "success",
+        "tag": 27
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "session-stats",
+        "arguments": {},
+        "tag": 28
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "activeTorrentCount": 2,
+          "cumulative-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 547,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "current-stats": {
+            "downloadedBytes": 0,
+            "filesAdded": 0,
+            "secondsActive": 547,
+            "sessionCount": 1,
+            "uploadedBytes": 0
+          },
+          "downloadSpeed": 0,
+          "pausedTorrentCount": 0,
+          "torrentCount": 2,
+          "uploadSpeed": 0
+        },
+        "result": "success",
+        "tag": 28
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "ids": [
+            "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa"
+          ],
+          "fields": [
+            "id",
+            "hashString",
+            "name",
+            "totalSize",
+            "addedDate",
+            "isPrivate",
+            "downloadDir",
+            "trackers",
+            "status",
+            "error",
+            "errorString",
+            "percentDone",
+            "metadataPercentComplete",
+            "recheckProgress",
+            "rateDownload",
+            "rateUpload",
+            "eta",
+            "leftUntilDone",
+            "sizeWhenDone",
+            "downloadedEver",
+            "uploadedEver",
+            "uploadRatio",
+            "peersConnected",
+            "peersSendingToUs",
+            "peersGettingFromUs",
+            "webseedsSendingToUs",
+            "queuePosition",
+            "bandwidthPriority",
+            "isFinished",
+            "isStalled",
+            "doneDate",
+            "activityDate",
+            "editDate",
+            "secondsSeeding",
+            "labels",
+            "corruptEver",
+            "haveValid",
+            "haveUnchecked",
+            "desiredAvailable",
+            "pieceCount",
+            "pieceSize",
+            "secondsDownloading",
+            "startDate",
+            "dateCreated",
+            "creator",
+            "comment",
+            "magnetLink",
+            "files",
+            "fileStats",
+            "trackerStats",
+            "peers",
+            "downloadLimit",
+            "downloadLimited",
+            "uploadLimit",
+            "uploadLimited",
+            "seedRatioMode",
+            "seedRatioLimit",
+            "seedIdleMode",
+            "seedIdleLimit",
+            "peer-limit",
+            "honorsSessionLimits"
+          ]
+        },
+        "tag": 29
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrents": [
+            {
+              "activityDate": 0,
+              "addedDate": 1792503295,
+              "bandwidthPriority": 0,
+              "comment": "Invented for Peercat tests",
+              "corruptEver": 0,
+              "creator": "peercat-fixtures",
+              "dateCreated": 1760918400,
+              "desiredAvailable": 0,
+              "doneDate": 0,
+              "downloadDir": "/downloads/complete",
+              "downloadLimit": 100,
+              "downloadLimited": false,
+              "downloadedEver": 0,
+              "editDate": 1792503302,
+              "error": 0,
+              "errorString": "",
+              "eta": -1,
+              "fileStats": [
+                {
+                  "bytesCompleted": 0,
+                  "priority": 0,
+                  "wanted": true
+                }
+              ],
+              "files": [
+                {
+                  "bytesCompleted": 0,
+                  "length": 1048576,
+                  "name": "peercat-renamed.iso"
+                }
+              ],
+              "hashString": "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa",
+              "haveUnchecked": 0,
+              "haveValid": 0,
+              "honorsSessionLimits": true,
+              "id": 5,
+              "isFinished": false,
+              "isPrivate": true,
+              "isStalled": false,
+              "labels": [],
+              "leftUntilDone": 1048576,
+              "magnetLink": "magnet:?xt=urn:btih:9f98b8a4ebf759bd884524d9884fd0121b8ab9fa&dn=peercat-renamed.iso&tr=http%3A%2F%2Ftracker%3A6969%2Fannounce",
+              "metadataPercentComplete": 1,
+              "name": "peercat-renamed.iso",
+              "peer-limit": 50,
+              "peers": [],
+              "peersConnected": 0,
+              "peersGettingFromUs": 0,
+              "peersSendingToUs": 0,
+              "percentDone": 0,
+              "pieceCount": 64,
+              "pieceSize": 16384,
+              "queuePosition": 0,
+              "rateDownload": 0,
+              "rateUpload": 0,
+              "recheckProgress": 0,
+              "secondsDownloading": 11,
+              "secondsSeeding": 0,
+              "seedIdleLimit": 30,
+              "seedIdleMode": 0,
+              "seedRatioLimit": 2,
+              "seedRatioMode": 0,
+              "sizeWhenDone": 1048576,
+              "startDate": 1792503295,
+              "status": 4,
+              "totalSize": 1048576,
+              "trackerStats": [
+                {
+                  "announce": "http://tracker:6969/announce",
+                  "announceState": 1,
+                  "downloadCount": -1,
+                  "hasAnnounced": true,
+                  "hasScraped": false,
+                  "host": "http://tracker:6969",
+                  "id": 0,
+                  "isBackup": false,
+                  "lastAnnouncePeerCount": 0,
+                  "lastAnnounceResult": "Could not connect to tracker",
+                  "lastAnnounceStartTime": 0,
+                  "lastAnnounceSucceeded": false,
+                  "lastAnnounceTime": 1792503301,
+                  "lastAnnounceTimedOut": false,
+                  "lastScrapeResult": "",
+                  "lastScrapeStartTime": 0,
+                  "lastScrapeSucceeded": false,
+                  "lastScrapeTime": 0,
+                  "lastScrapeTimedOut": false,
+                  "leecherCount": -1,
+                  "nextAnnounceTime": 1792503321,
+                  "nextScrapeTime": 1792503390,
+                  "scrape": "http://tracker:6969/scrape",
+                  "scrapeState": 1,
+                  "seederCount": -1,
+                  "tier": 0
+                }
+              ],
+              "trackers": [
+                {
+                  "announce": "http://tracker:6969/announce",
+                  "id": 0,
+                  "scrape": "http://tracker:6969/scrape",
+                  "tier": 0
+                }
+              ],
+              "uploadLimit": 100,
+              "uploadLimited": false,
+              "uploadRatio": -1,
+              "uploadedEver": 0,
+              "webseedsSendingToUs": 0
+            }
+          ]
+        },
+        "result": "success",
+        "tag": 29
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "ids": [
+            "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa"
+          ],
+          "fields": [
+            "id",
+            "fileStats"
+          ]
+        },
+        "tag": 30
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrents": [
+            {
+              "fileStats": [
+                {
+                  "bytesCompleted": 0,
+                  "priority": 0,
+                  "wanted": true
+                }
+              ],
+              "id": 5
+            }
+          ]
+        },
+        "result": "success",
+        "tag": 30
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "ids": [
+            "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa"
+          ],
+          "fields": [
+            "id",
+            "trackerStats"
+          ]
+        },
+        "tag": 31
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrents": [
+            {
+              "id": 5,
+              "trackerStats": [
+                {
+                  "announce": "http://tracker:6969/announce",
+                  "announceState": 1,
+                  "downloadCount": -1,
+                  "hasAnnounced": true,
+                  "hasScraped": false,
+                  "host": "http://tracker:6969",
+                  "id": 0,
+                  "isBackup": false,
+                  "lastAnnouncePeerCount": 0,
+                  "lastAnnounceResult": "Could not connect to tracker",
+                  "lastAnnounceStartTime": 0,
+                  "lastAnnounceSucceeded": false,
+                  "lastAnnounceTime": 1792503301,
+                  "lastAnnounceTimedOut": false,
+                  "lastScrapeResult": "",
+                  "lastScrapeStartTime": 0,
+                  "lastScrapeSucceeded": false,
+                  "lastScrapeTime": 0,
+                  "lastScrapeTimedOut": false,
+                  "leecherCount": -1,
+                  "nextAnnounceTime": 1792503321,
+                  "nextScrapeTime": 1792503390,
+                  "scrape": "http://tracker:6969/scrape",
+                  "scrapeState": 1,
+                  "seederCount": -1,
+                  "tier": 0
+                }
+              ]
+            }
+          ]
+        },
+        "result": "success",
+        "tag": 31
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "ids": [
+            "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa"
+          ],
+          "fields": [
+            "id",
+            "peers"
+          ]
+        },
+        "tag": 32
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrents": [
+            {
+              "id": 5,
+              "peers": []
+            }
+          ]
+        },
+        "result": "success",
+        "tag": 32
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "dzKZiBytTl62RFvtS23Xs3fdsJ1R8YRHh4f1y6IOMBwFCxTq",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "ids": [
+            "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa"
+          ],
+          "fields": [
+            "id",
+            "hashString",
+            "status",
+            "error",
+            "errorString",
+            "percentDone",
+            "metadataPercentComplete",
+            "recheckProgress",
+            "rateDownload",
+            "rateUpload",
+            "eta",
+            "leftUntilDone",
+            "sizeWhenDone",
+            "downloadedEver",
+            "uploadedEver",
+            "uploadRatio",
+            "peersConnected",
+            "peersSendingToUs",
+            "peersGettingFromUs",
+            "webseedsSendingToUs",
+            "queuePosition",
+            "bandwidthPriority",
+            "isFinished",
+            "isStalled",
+            "doneDate",
+            "activityDate",
+            "editDate",
+            "secondsSeeding",
+            "labels",
+            "corruptEver",
+            "haveValid",
+            "haveUnchecked",
+            "desiredAvailable",
+            "pieceCount",
+            "pieceSize",
+            "secondsDownloading",
+            "startDate",
+            "dateCreated",
+            "creator",
+            "comment",
+            "magnetLink",
+            "downloadLimit",
+            "downloadLimited",
+            "uploadLimit",
+            "uploadLimited",
+            "seedRatioMode",
+            "seedRatioLimit",
+            "seedIdleMode",
+            "seedIdleLimit",
+            "peer-limit",
+            "honorsSessionLimits"
+          ]
+        },
+        "tag": 33
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "arguments": {
+          "torrents": [
+            {
+              "activityDate": 0,
+              "bandwidthPriority": 0,
+              "comment": "Invented for Peercat tests",
+              "corruptEver": 0,
+              "creator": "peercat-fixtures",
+              "dateCreated": 1760918400,
+              "desiredAvailable": 0,
+              "doneDate": 0,
+              "downloadLimit": 100,
+              "downloadLimited": false,
+              "downloadedEver": 0,
+              "editDate": 1792503302,
+              "error": 0,
+              "errorString": "",
+              "eta": -1,
+              "hashString": "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa",
+              "haveUnchecked": 0,
+              "haveValid": 0,
+              "honorsSessionLimits": true,
+              "id": 5,
+              "isFinished": false,
+              "isStalled": false,
+              "labels": [],
+              "leftUntilDone": 1048576,
+              "magnetLink": "magnet:?xt=urn:btih:9f98b8a4ebf759bd884524d9884fd0121b8ab9fa&dn=peercat-renamed.iso&tr=http%3A%2F%2Ftracker%3A6969%2Fannounce",
+              "metadataPercentComplete": 1,
+              "peer-limit": 50,
+              "peersConnected": 0,
+              "peersGettingFromUs": 0,
+              "peersSendingToUs": 0,
+              "percentDone": 0,
+              "pieceCount": 64,
+              "pieceSize": 16384,
+              "queuePosition": 0,
+              "rateDownload": 0,
+              "rateUpload": 0,
+              "recheckProgress": 0,
+              "secondsDownloading": 11,
+              "secondsSeeding": 0,
+              "seedIdleLimit": 30,
+              "seedIdleMode": 0,
+              "seedRatioLimit": 2,
+              "seedRatioMode": 0,
+              "sizeWhenDone": 1048576,
+              "startDate": 1792503295,
+              "status": 4,
+              "uploadLimit": 100,
+              "uploadLimited": false,
+              "uploadRatio": -1,
+              "uploadedEver": 0,
+              "webseedsSendingToUs": 0
+            }
+          ]
+        },
+        "result": "success",
+        "tag": 33
+      }
+    }
+  }
+]

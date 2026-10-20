@@ -113,7 +113,7 @@ final class DemoClient implements DownloadClient, CaptchaSource {
   }
 
   @override
-  Future<Snapshot> poll() async {
+  Future<Snapshot> poll({PollScope scope = .front}) async {
     final now = _clock();
     final seconds =
         min(now.difference(_lastPoll ?? now).inMilliseconds, 60000) / 1000;
@@ -182,7 +182,7 @@ final class DemoClient implements DownloadClient, CaptchaSource {
   }
 
   @override
-  Future<ItemDetails> details(ItemId id) async {
+  Future<ItemDetails> details(ItemId id, {DetailsScope scope = .all}) async {
     final now = _clock();
     if (_torrents[id.nativeId] case final torrent?) {
       return torrent.details(serverId, now);

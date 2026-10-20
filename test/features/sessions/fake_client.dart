@@ -44,6 +44,9 @@ final class FakeClient implements DownloadClient {
   /// The commands carried out so far.
   final commands = <ClientCommand>[];
 
+  /// The scope of each poll so far.
+  final pollScopes = <PollScope>[];
+
   /// What the next polls return: a [Snapshot] or a [ClientFailure].
   final results = Queue<Object>();
 
@@ -71,8 +74,9 @@ final class FakeClient implements DownloadClient {
   }
 
   @override
-  Future<Snapshot> poll() async {
+  Future<Snapshot> poll({PollScope scope = .front}) async {
     calls.add('poll');
+    pollScopes.add(scope);
     if (results.isNotEmpty) {
       final result = results.removeFirst();
       if (result is ClientFailure) throw result;
@@ -82,7 +86,7 @@ final class FakeClient implements DownloadClient {
   }
 
   @override
-  Future<ItemDetails> details(ItemId id) async {
+  Future<ItemDetails> details(ItemId id, {DetailsScope scope = .all}) async {
     calls.add('details');
     return itemDetails[id.nativeId] ??
         (throw ServerError('No item ${id.nativeId}'));

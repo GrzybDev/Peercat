@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/transmission/transmission_client.dart';
 import 'package:peercat/domain/server.dart';
 
@@ -25,13 +26,25 @@ void main() {
     final info = await client.connect();
     final full = await client.poll();
     final delta = await client.poll();
-    if (full.items.isNotEmpty) await client.details(full.items.first.id);
+    final hidden = await client.poll(scope: .hidden);
+    final front = await client.poll();
+    if (full.items.isNotEmpty) {
+      final id = full.items.first.id;
+      final all = await client.details(id);
+      for (final scope in DetailsScope.values) {
+        final part = await client.details(id, scope: scope);
+        expect(part.item.id, id);
+        expect(part.files, hasLength(all.files.length));
+      }
+    }
 
     expect(info.kind, ClientKind.transmission);
-    expect(
-      {for (final item in delta.items) item.id},
-      {for (final item in full.items) item.id},
-    );
+    for (final snapshot in [delta, hidden, front]) {
+      expect(
+        {for (final item in snapshot.items) item.id},
+        {for (final item in full.items) item.id},
+      );
+    }
     // The point of a live check is what it saw.
     // ignore: avoid_print
     print(

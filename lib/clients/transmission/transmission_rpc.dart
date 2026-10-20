@@ -97,17 +97,31 @@ final class TransmissionRpc {
   /// Calls several methods, in one HTTP request when the dialect allows.
   ///
   /// [calls] the calls, at least one; the results come in the same order.
-  Future<List<Map<String, Object?>>> sendAll(List<RpcCall> calls) async {
+  /// [optional] the positions of calls whose refusal by the daemon gives an
+  /// empty result instead of failing them all.
+  Future<List<Map<String, Object?>>> sendAll(
+    List<RpcCall> calls, {
+    Set<int> optional = const {},
+  }) async {
     final tags = [for (final _ in calls) ++_lastTag];
+    Map<String, Object?> result(int index, Object? response) {
+      try {
+        return _result(response, calls[index].$1);
+      } on ServerError {
+        if (!optional.contains(index)) rethrow;
+        return const {};
+      }
+    }
+
     if (_active == .legacy || calls.length == 1) {
       return [
         for (final (index, call) in calls.indexed)
-          _result(
+          result(
+            index,
             await _post(
               () => _envelope(call, tags[index]),
               readOnly: _readOnly([call]),
             ),
-            call.$1,
           ),
       ];
     }
@@ -123,8 +137,7 @@ final class TransmissionRpc {
         if (item is Map) item['id']: item,
     };
     return [
-      for (final (index, call) in calls.indexed)
-        _result(byTag[tags[index]], call.$1),
+      for (final (index, _) in calls.indexed) result(index, byTag[tags[index]]),
     ];
   }
 

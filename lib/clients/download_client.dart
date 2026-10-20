@@ -17,12 +17,17 @@ abstract interface class DownloadClient {
   /// Fetches every item and the server-wide numbers.
   ///
   /// Clients that can ask only for changes do so and keep the rest.
-  Future<Snapshot> poll();
+  ///
+  /// [scope] what the poll is for; a hidden poll may leave out what only
+  /// the screens show.
+  Future<Snapshot> poll({PollScope scope = .front});
 
-  /// Fetches everything shown in an item's details.
+  /// Fetches an item's details.
   ///
   /// [id] the item.
-  Future<ItemDetails> details(ItemId id);
+  /// [scope] the part that is shown; clients that can fetch parts refresh
+  /// only it and keep the rest from earlier fetches.
+  Future<ItemDetails> details(ItemId id, {DetailsScope scope = .all});
 
   /// Carries out a command.
   ///
@@ -37,6 +42,33 @@ abstract interface class DownloadClient {
 
   /// Ends the connection and releases its resources.
   Future<void> close();
+}
+
+/// What a poll is for.
+enum PollScope {
+  /// Everything the screens show.
+  front,
+
+  /// What the tray and notifications need while Peercat is hidden.
+  hidden,
+}
+
+/// The part of an item's details that is shown.
+enum DetailsScope {
+  /// Everything.
+  all,
+
+  /// The overview and the options.
+  overview,
+
+  /// The files.
+  files,
+
+  /// The trackers.
+  trackers,
+
+  /// The peers.
+  peers,
 }
 
 /// A client whose server asks people to solve captchas.

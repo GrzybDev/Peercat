@@ -9,6 +9,7 @@ import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/state_glyph.dart';
+import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/item.dart';
@@ -19,14 +20,16 @@ import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/item_presentation.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
-/// An item's details, fetched again after each poll of its server while
-/// they are shown.
-final FutureProviderFamily<ItemDetails, ItemId> detailsProvider = FutureProvider
-    .autoDispose
-    .family((ref, id) async {
-      ref.watch(sessionProvider(id.serverId).select((s) => s.updatedAt));
-      return await ref.read(sessionProvider(id.serverId).notifier).details(id);
-    });
+/// The part of an item's details that is shown, fetched again after each
+/// poll of its server; a new tab is fetched at once.
+final FutureProviderFamily<ItemDetails, (ItemId, DetailsScope)>
+detailsProvider = FutureProvider.autoDispose.family((ref, key) async {
+  final (id, scope) = key;
+  ref.watch(sessionProvider(id.serverId).select((s) => s.updatedAt));
+  return await ref
+      .read(sessionProvider(id.serverId).notifier)
+      .details(id, scope: scope);
+});
 
 /// A tab of the details.
 enum DetailsTab {
@@ -83,6 +86,7 @@ class DetailsPage extends ConsumerStatefulWidget {
 
 class _DetailsPageState extends ConsumerState<DetailsPage> {
   DetailsTab _tab = .overview;
+  ItemDetails? _shown;
   bool _forward = true;
 
   @override
@@ -107,7 +111,6 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
     final item = ref.watch(
       sessionProvider(id.serverId).select((s) => s.items[id.nativeId]),
     );
-    final details = ref.watch(detailsProvider(id)).value;
     if (item == null) {
       return Scaffold(
         appBar: widget.embedded ? null : AppBar(),
@@ -125,6 +128,16 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
           ]
         : const [DetailsTab.overview, DetailsTab.links, DetailsTab.extraction];
     final tab = tabs.contains(_tab) ? _tab : DetailsTab.overview;
+    final scope = switch (tab) {
+      .overview || .options when torrent => DetailsScope.overview,
+      .files => DetailsScope.files,
+      .trackers => DetailsScope.trackers,
+      .peers => DetailsScope.peers,
+      _ => DetailsScope.all,
+    };
+    // A new tab shows what the last one fetched until its own part arrives.
+    final details = _shown =
+        ref.watch(detailsProvider((id, scope))).value ?? _shown;
     final counts = _counts(item, details);
     final body = PageTransitionSwitcher(
       duration: motion(context, Motion.sheetIn),

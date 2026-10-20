@@ -519,6 +519,14 @@
             ]
           },
           "id": 8
+        },
+        {
+          "jsonrpc": "2.0",
+          "method": "free_space",
+          "params": {
+            "path": "/downloads/complete"
+          },
+          "id": 9
         }
       ]
     },
@@ -1145,36 +1153,17 @@
               ]
             }
           }
+        },
+        {
+          "id": 9,
+          "jsonrpc": "2.0",
+          "result": {
+            "path": "/downloads/complete",
+            "size_bytes": 513542701056,
+            "total_size": 1999228628992
+          }
         }
       ]
-    }
-  },
-  {
-    "request": {
-      "session_id": "FZZ55uOWWyscfSIw8z1fiXZoWiUzqKRVihKiNDO5wLkvL2gn",
-      "body": {
-        "jsonrpc": "2.0",
-        "method": "free_space",
-        "params": {
-          "path": "/downloads/complete"
-        },
-        "id": 9
-      }
-    },
-    "response": {
-      "status": 200,
-      "headers": {
-        "content-type": "application/json; charset=UTF-8"
-      },
-      "body": {
-        "id": 9,
-        "jsonrpc": "2.0",
-        "result": {
-          "path": "/downloads/complete",
-          "size_bytes": 513542701056,
-          "total_size": 1999228628992
-        }
-      }
     }
   },
   {

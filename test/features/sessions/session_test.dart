@@ -88,6 +88,12 @@ void main() {
       visible.value = true;
       async.elapse(Duration.zero);
       expect(client.polls, 7, reason: 'at once when shown with old data');
+      expect(client.pollScopes, [
+        for (var i = 0; i < 4; i++) PollScope.front,
+        PollScope.hidden,
+        PollScope.hidden,
+        PollScope.front,
+      ], reason: 'the tray asks for less');
     });
 
     debugDefaultTargetPlatformOverride = TargetPlatform.android;

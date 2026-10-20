@@ -205,10 +205,12 @@ class SessionNotifier extends Notifier<SessionState> {
     return result;
   }
 
-  /// Fetches everything shown in an item's details.
+  /// Fetches an item's details.
   ///
   /// [id] the item.
-  Future<ItemDetails> details(ItemId id) => _requireClient().details(id);
+  /// [scope] the part that is shown.
+  Future<ItemDetails> details(ItemId id, {DetailsScope scope = .all}) =>
+      _requireClient().details(id, scope: scope);
 
   /// Connects again at once, ending a wait between attempts.
   void retryNow() {
@@ -269,7 +271,7 @@ class SessionNotifier extends Notifier<SessionState> {
     _timer?.cancel();
     var failed = false;
     try {
-      final snapshot = await client.poll();
+      final snapshot = await client.poll(scope: _visible ? .front : .hidden);
       if (generation != _generation) return;
       _publish(snapshot);
       _listenForChanges(generation, client);

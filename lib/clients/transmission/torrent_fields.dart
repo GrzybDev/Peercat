@@ -191,7 +191,12 @@ TorrentDetails detailsOf(
           index: index,
           path: '${file['name']}',
           sizeBytes: _int(file['length']),
-          doneBytes: _int(file['bytes_completed']),
+          // A refresh of the files tab reads only the stats.
+          doneBytes: _int(
+            index < fileStats.length
+                ? fileStats[index]['bytes_completed'] ?? file['bytes_completed']
+                : file['bytes_completed'],
+          ),
           wanted:
               index >= fileStats.length || _bool(fileStats[index]['wanted']),
           priority: index < fileStats.length

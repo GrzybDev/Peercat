@@ -155,7 +155,7 @@ final class JDownloaderClient
   }
 
   @override
-  Future<Snapshot> poll() async {
+  Future<Snapshot> poll({PollScope scope = .front}) async {
     final now = _clock();
     final [status, counter, packages, captchas, dialogs] = await Future.wait([
       _call('/toolbar/getStatus'),
@@ -222,7 +222,7 @@ final class JDownloaderClient
   }
 
   @override
-  Future<ItemDetails> details(ItemId id) async {
+  Future<ItemDetails> details(ItemId id, {DetailsScope scope = .all}) async {
     final package = _downloadIdOf(id);
     final now = _clock();
     final [packages, links, archives] = await Future.wait([
