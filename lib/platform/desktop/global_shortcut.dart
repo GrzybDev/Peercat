@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:nativeapi/nativeapi.dart' as na;
 
@@ -11,7 +13,14 @@ class GlobalShortcut {
   bool _listening = false;
 
   /// Whether this desktop lets programs take global key combinations.
-  bool get isSupported => na.ShortcutManager.instance.isSupported();
+  // Under Wayland nativeapi's key grab reaches only X11 windows in focus.
+  bool get isSupported =>
+      !_wayland && na.ShortcutManager.instance.isSupported();
+
+  static bool get _wayland =>
+      Platform.isLinux &&
+      (Platform.environment['XDG_SESSION_TYPE'] == 'wayland' ||
+          Platform.environment.containsKey('WAYLAND_DISPLAY'));
 
   /// Takes a key combination, giving up the one taken before.
   ///

@@ -24,7 +24,10 @@ Future<void> main(List<String> arguments) async {
   // The first frame needs the theme, the language and the servers.
   final preferences = loadPreferences();
   final system = SystemChannel();
-  final desktop = Platform.isWindows
+  // The Linux window can draw its own frame only with a compositor, which
+  // the runner tells.
+  if (Platform.isLinux) await system.readSettings();
+  final desktop = Platform.isWindows || Platform.isLinux
       ? DesktopServices.start(minimized: minimized, system: system)
       : null;
   final notifications = NotificationService();

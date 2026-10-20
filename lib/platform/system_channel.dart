@@ -19,12 +19,17 @@ class SystemChannel {
   /// runner answers.
   final ValueNotifier<bool> darkTaskbar = ValueNotifier(true);
 
+  /// Whether the window can draw its own frame; on Linux it needs a
+  /// compositor for the transparent margin around the window.
+  bool ownFrame = true;
+
   /// Asks the runner for the system settings once and follows their changes.
-  void followSettings() {
+  void followSettings() => unawaited(readSettings());
+
+  /// Asks the runner for the system settings and follows their changes.
+  Future<void> readSettings() async {
     _channel.setMethodCallHandler(_handle);
-    unawaited(
-      _channel.invokeMapMethod<String, Object?>('settings').then(_apply),
-    );
+    _apply(await _channel.invokeMapMethod<String, Object?>('settings'));
   }
 
   /// Starts receiving launches; the runner holds those that arrive earlier
@@ -57,5 +62,6 @@ class SystemChannel {
       reducedMotion.value = reduced;
     }
     if (settings['darkTaskbar'] case final bool dark) darkTaskbar.value = dark;
+    if (settings['ownFrame'] case final bool own) ownFrame = own;
   }
 }

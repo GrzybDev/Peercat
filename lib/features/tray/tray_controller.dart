@@ -377,5 +377,7 @@ class TrayController {
     size: Platform.isWindows ? GetSystemMetrics(SM_CXSMICON) : 64,
     dark: dark,
     attention: attention,
+    // Linux panels are light or dark, and the tray does not say which.
+    brand: Platform.isLinux,
   );
 }

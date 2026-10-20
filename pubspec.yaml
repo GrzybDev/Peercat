@@ -52,10 +52,8 @@ flutter:
   generate: true
   uses-material-design: true
   assets:
-    # Read by the Windows tray, toasts and title bar; Android draws its icons
-    # from its own resources.
-    - path: branding/logo.ico
-      platforms: [windows]
+    # The icon of Windows toasts; Linux and Android take theirs from the
+    # system's icon theme and their own resources.
     - path: branding/logo-256.png
       platforms: [windows]
     - THIRD-PARTY-NOTICES.md

@@ -760,6 +760,7 @@
   "closeMinimizeHint": "działa dalej",
   "closeQuit": "Zamknij aplikację",
   "closeQuitHint": "kończy działanie do następnego startu",
+  "noTrayNote": "To środowisko nie pokazuje ikon w zasobniku, więc zamknięcie okna kończy działanie Peercata, a start w zasobniku po kilku sekundach pokazuje okno.",
   "closeTitle": "Zamknąć okno?",
   "closeBody": "Peercat może działać dalej w zasobniku: serwery pobierają niezależnie, a powiadomienia i kolejka „Wymaga uwagi” działają tylko wtedy, gdy aplikacja jest uruchomiona.",
   "closeQuitShort": "Zamknij",

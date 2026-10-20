@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nativeapi_flutter/nativeapi_flutter.dart' show DragToResizeArea;
 import 'package:peercat/app/desktop_bridge.dart';
 import 'package:peercat/app/router.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
@@ -107,20 +108,31 @@ class PeercatApp extends ConsumerWidget {
             ),
             child: child!,
           ),
-          child: Column(
-            children: [
-              ValueListenableBuilder(
-                valueListenable: desktop.window.mode,
-                builder: (context, mode, bar) =>
-                    mode == .compact ? const SizedBox.shrink() : bar!,
-                child: WindowTitleBar(window: desktop.window),
-              ),
-              Expanded(
-                child: DesktopBridge(desktop: desktop, child: child),
-              ),
-            ],
+          child: _resizable(
+            desktop,
+            Column(
+              children: [
+                if (desktop.window.ownFrame)
+                  ValueListenableBuilder(
+                    valueListenable: desktop.window.mode,
+                    builder: (context, mode, bar) =>
+                        mode == .compact ? const SizedBox.shrink() : bar!,
+                    child: WindowTitleBar(window: desktop.window),
+                  ),
+                Expanded(
+                  child: DesktopBridge(desktop: desktop, child: child),
+                ),
+              ],
+            ),
           ),
         );
+
+  // Without the system's frame a Linux window has no border to resize it
+  // by; Windows keeps its own resize border.
+  static Widget _resizable(DesktopServices desktop, Widget child) =>
+      defaultTargetPlatform == .linux && desktop.window.ownFrame
+      ? DragToResizeArea(child: child)
+      : child;
 }
 
 /// Keeps the app laid out at the window's last size while the window has

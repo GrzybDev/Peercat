@@ -46,8 +46,9 @@ class AutostartService {
     if (isEnabled) _launchAtLogin.enable();
   }
 
+  // An AppImage mounts at a new place each run; the entry starts the file.
   void _program({required bool hidden}) => _launchAtLogin.setProgram(
-    Platform.resolvedExecutable,
+    Platform.environment['APPIMAGE'] ?? Platform.resolvedExecutable,
     [if (hidden) minimizedFlag],
   );
 }

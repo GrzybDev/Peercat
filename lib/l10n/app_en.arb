@@ -1774,6 +1774,7 @@
   "closeMinimizeHint": "keeps running",
   "closeQuit": "Quit the app",
   "closeQuitHint": "stops until the next start",
+  "noTrayNote": "This desktop shows no tray icons, so closing the window quits Peercat, and a start in the tray shows the window after a few seconds.",
   "closeTitle": "Close the window?",
   "closeBody": "Peercat can keep running in the tray: the servers download on their own, but notifications and the attention queue work only while the app runs.",
   "closeQuitShort": "Quit",

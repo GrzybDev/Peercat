@@ -1,10 +1,14 @@
+import 'package:flutter/foundation.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart' show DragToMoveArea;
 import 'package:peercat/app/theme/peercat_colors.dart';
+import 'package:peercat/app/widgets/cat_logo.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/desktop/window_service.dart';
 
-/// The window's own title bar on Windows, drawn in the app's colours.
+/// The window's own title bar, drawn in the app's colours: with the caption
+/// buttons of Windows 11 on Windows and plain symbols on Linux.
 class WindowTitleBar extends StatefulWidget {
   /// Creates the title bar.
   ///
@@ -33,7 +37,10 @@ class _WindowTitleBarState extends State<WindowTitleBar> {
   @override
   Widget build(BuildContext context) {
     final colors = PeercatColors.of(context);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _reportMaximize());
+    // Windows 11 opens its snap layouts over the app's own maximise button.
+    if (defaultTargetPlatform == .windows) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reportMaximize());
+    }
 
     return Material(
       color: colors.surface,
@@ -48,7 +55,7 @@ class _WindowTitleBarState extends State<WindowTitleBar> {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
                     children: [
-                      Image.asset('branding/logo-256.png', width: 18),
+                      const CatLogo(size: 18),
                       const SizedBox(width: 8),
                       Text(
                         AppLocalizations.of(context).appTitle,
@@ -62,6 +69,7 @@ class _WindowTitleBarState extends State<WindowTitleBar> {
             ),
             _CaptionButton(
               glyph: _minimizeGlyph,
+              icon: Symbols.remove_rounded,
               onTap: widget.window.minimize,
             ),
             ValueListenableBuilder(
@@ -69,12 +77,16 @@ class _WindowTitleBarState extends State<WindowTitleBar> {
               builder: (context, maximized, _) => _CaptionButton(
                 key: _maximizeKey,
                 glyph: maximized ? _restoreGlyph : _maximizeGlyph,
+                icon: maximized
+                    ? Symbols.filter_none_rounded
+                    : Symbols.crop_square_rounded,
                 onTap: widget.window.toggleMaximized,
               ),
             ),
             _CaptionButton(
               glyph: _closeGlyph,
-              onTap: widget.window.hideToTray,
+              icon: Symbols.close_rounded,
+              onTap: widget.window.close,
               hoverColor: PeercatColors.closeHover,
               hoverForeground: PeercatColors.onCloseHover,
             ),
@@ -96,6 +108,7 @@ class _WindowTitleBarState extends State<WindowTitleBar> {
 class _CaptionButton extends StatefulWidget {
   const new({
     required this.glyph,
+    required this.icon,
     required this.onTap,
     this.hoverColor,
     this.hoverForeground,
@@ -103,6 +116,7 @@ class _CaptionButton extends StatefulWidget {
   });
 
   final String glyph;
+  final IconData icon;
   final VoidCallback onTap;
   final Color? hoverColor;
   final Color? hoverForeground;
@@ -134,15 +148,18 @@ class _CaptionButtonState extends State<_CaptionButton> {
           width: 46,
           color: background,
           alignment: Alignment.center,
-          child: Text(
-            widget.glyph,
-            style: TextStyle(
-              fontFamily: 'Segoe Fluent Icons',
-              fontFamilyFallback: const ['Segoe MDL2 Assets'],
-              fontSize: 10,
-              color: foreground,
-            ),
-          ),
+          // Only Windows has the font of its own caption buttons.
+          child: defaultTargetPlatform == .windows
+              ? Text(
+                  widget.glyph,
+                  style: TextStyle(
+                    fontFamily: 'Segoe Fluent Icons',
+                    fontFamilyFallback: const ['Segoe MDL2 Assets'],
+                    fontSize: 10,
+                    color: foreground,
+                  ),
+                )
+              : Icon(widget.icon, size: 18, color: foreground),
         ),
       ),
     );

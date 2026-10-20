@@ -61,6 +61,8 @@ class DesktopController {
         settingsProvider.select((s) => s.startHidden),
         (_, hidden) =>
             _container.read(autostartProvider)?.setHidden(hidden: hidden),
+        // An AppImage may have moved since its entry was written.
+        fireImmediately: Platform.isLinux,
       );
     if (Platform.isWindows) {
       void hint() => ProcessHints.apply(hidden: !_desktop.window.visible.value);
@@ -75,13 +77,22 @@ class DesktopController {
         fireImmediately: true,
       );
     }
+    if (_desktop.trayHost case final host?) {
+      unawaited(host.start(onWatcher: _desktop.tray.recreate));
+      // Without a tray a window started hidden could never be opened.
+      Timer(const Duration(seconds: 10), () {
+        if (!_desktop.trayAvailable && !_desktop.window.shownOnce.value) {
+          unawaited(_desktop.window.show());
+        }
+      });
+    }
     await TrayController(
       _container,
       tray: _desktop.tray,
       window: _desktop.window,
       darkTaskbar: _desktop.system.darkTaskbar,
       quit: _desktop.quit,
-      // Linux trays tell nothing of where their icons are (L5).
+      // Linux trays tell nothing of where their icons are.
       compact: Platform.isWindows,
     ).start();
   }

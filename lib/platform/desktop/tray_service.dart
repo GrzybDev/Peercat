@@ -12,9 +12,11 @@ import 'package:peercat/platform/desktop/tray_menu.dart';
 class TrayService {
   // The icon disappears when its wrapper is garbage-collected, so keep it.
   TrayIcon? _icon;
+  VoidCallback? _create;
   List<TrayEntry> Function()? _entries;
   List<TrayEntry>? _shownEntries;
   String? _tooltip;
+  Uint8List? _iconPng;
 
   static bool get _menuOnOpen => defaultTargetPlatform == .windows;
 
@@ -32,10 +34,18 @@ class TrayService {
     required VoidCallback onClick,
     required VoidCallback onDoubleClick,
   }) {
+    _create = () => start(
+      icon: _iconPng ?? icon,
+      tooltip: _tooltip ?? tooltip,
+      entries: entries,
+      onClick: onClick,
+      onDoubleClick: onDoubleClick,
+    );
     final tray = TrayIcon.create();
     if (tray == null) return;
     _icon = tray;
     _entries = entries;
+    _tooltip = null;
     setIcon(icon);
     setTooltip(tooltip);
     tray
@@ -61,6 +71,7 @@ class TrayService {
   ///
   /// [png] a PNG image of the icon.
   void setIcon(Uint8List png) {
+    _iconPng = png;
     final image = Image.fromBase64(base64Encode(png));
     if (image != null) _icon?.icon = image;
   }
@@ -109,6 +120,16 @@ class TrayService {
     }
     _shownEntries = entries;
     icon.setContextMenu(_menu(entries));
+  }
+
+  /// Creates the icon again as it was, so it registers with a tray that
+  /// appeared after it.
+  void recreate() {
+    final create = _create;
+    if (create == null) return;
+    dispose();
+    _shownEntries = null;
+    create();
   }
 
   /// Removes the icon from the tray.

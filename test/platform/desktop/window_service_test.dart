@@ -105,6 +105,39 @@ void main() {
     await service.showCompact(anchor: _trayIcon, workArea: _workArea);
     expect(window.listeners, 1, reason: 'the compact window hides on blur');
   });
+
+  test('the own close button does what closing is set to, and only hides '
+      'the compact window', () async {
+    final window = _FakeWindow();
+    var asked = 0;
+    final service = WindowService(window, firstFrameRasterized: Future.value())
+      ..start()
+      ..onCloseRequested = (() => asked++)
+      ..close();
+    expect(asked, 1);
+    expect(window.calls, isNot(contains('hide')));
+
+    await service.showCompact(anchor: _trayIcon, workArea: _workArea);
+    service.close();
+    expect(asked, 1);
+    expect(window.calls, contains('hide'));
+    expect(service.mode.value, WindowMode.full);
+  });
+
+  test('keeps the system frame where the app cannot draw its own', () {
+    final own = _FakeWindow();
+    final system = _FakeWindow();
+
+    WindowService(own, firstFrameRasterized: Future.value()).start();
+    WindowService(
+      system,
+      firstFrameRasterized: Future.value(),
+      ownFrame: false,
+    ).start();
+
+    expect(own.titleBar, TitleBarStyle.hidden);
+    expect(system.titleBar, isNull);
+  });
 }
 
 class _FakeWindow extends Fake implements Window {
@@ -133,8 +166,10 @@ class _FakeWindow extends Fake implements Window {
   bool removeListener(ListenerId listenerId) =>
       _listeners.remove(listenerId) != null;
 
+  TitleBarStyle? titleBar;
+
   @override
-  set titleBarStyle(TitleBarStyle value) {}
+  set titleBarStyle(TitleBarStyle value) => titleBar = value;
 
   @override
   bool get isMaximized => false;

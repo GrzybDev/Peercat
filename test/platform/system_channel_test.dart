@@ -88,6 +88,16 @@ void main() {
     expect(system.darkTaskbar.value, isTrue);
   });
 
+  test('tells whether the window can draw its own frame', () async {
+    final system = SystemChannel();
+    expect(system.ownFrame, isTrue);
+
+    settings = {'ownFrame': false};
+    await system.readSettings();
+
+    expect(system.ownFrame, isFalse);
+  });
+
   test('keeps receiving launches after it starts following settings', () async {
     final system = SystemChannel();
     await system.receiveLaunches(received.add);

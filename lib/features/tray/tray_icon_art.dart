@@ -11,16 +11,19 @@ const _dark = Color(0xFF1B1F24);
 const _light = Color(0xFFFFFFFF);
 
 /// Draws the tray icon: the cat's head, white on a dark taskbar and dark on
-/// a light one, with the number of what needs attention.
+/// a light one, or in the logo's colours where the panel's colour is not
+/// known, with the number of what needs attention.
 ///
 /// [size] the side of the icon in pixels, as the tray shows it.
 /// [dark] whether the taskbar is dark.
 /// [attention] how many things need attention; none shows no badge.
+/// [brand] whether to draw the logo's colours, which show on any panel.
 /// Returns the icon as a PNG image.
 Future<Uint8List> drawTrayIcon({
   required int size,
   required bool dark,
   required int attention,
+  bool brand = false,
 }) async {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
@@ -28,9 +31,9 @@ Future<Uint8List> drawTrayIcon({
   CatLogo.paintStill(
     canvas,
     Size.square(side),
-    head: dark ? _light : _dark,
-    eye: dark ? _dark : _light,
-    cursor: dark ? _dark : _light,
+    head: brand ? PeercatColors.light.accent : (dark ? _light : _dark),
+    eye: brand || !dark ? _light : _dark,
+    cursor: brand ? PeercatColors.light.up : (dark ? _dark : _light),
     stroke: 3,
   );
   if (attention > 0) _paintBadge(canvas, side, attention);

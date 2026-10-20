@@ -111,6 +111,8 @@ class NotificationService {
   /// The route of the notification whose click started Peercat, if one did.
   Future<String?> launchRoute() async {
     await started;
+    // Linux notifications cannot start an app.
+    if (defaultTargetPlatform == .linux) return null;
     final details = await _plugin.getNotificationAppLaunchDetails();
     return details?.didNotificationLaunchApp ?? false
         ? details!.notificationResponse?.payload

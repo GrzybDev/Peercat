@@ -12,6 +12,7 @@ import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
 import 'package:peercat/app/widgets/choice_tiles.dart';
 import 'package:peercat/app/widgets/monogram.dart';
+import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
@@ -681,6 +682,20 @@ class _ComputerSettingsState extends ConsumerState<ComputerSettings> {
           onSelected: (action) =>
               notifier.update((s) => s.copyWith(closeAction: action)),
         ),
+        if (desktop?.trayHost?.available case final available?)
+          ValueListenableBuilder(
+            valueListenable: available,
+            builder: (context, shown, _) => MotionSize(
+              duration: Motion.toggle,
+              alignment: Alignment.topCenter,
+              child: shown
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: _Note(strings.noTrayNote, accent: true),
+                    ),
+            ),
+          ),
         Overline(strings.trayGroup),
         GroupCard(
           children: [

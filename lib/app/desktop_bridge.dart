@@ -78,7 +78,9 @@ class _DesktopBridgeState extends ConsumerState<DesktopBridge> {
     }
   }
 
+  // Without a tray a hidden window could never come back.
   void _close() => switch (ref.read(settingsProvider).closeAction) {
+    _ when !widget.desktop.trayAvailable => widget.desktop.quit(),
     .minimize => widget.desktop.window.hideToTray(),
     .quit => widget.desktop.quit(),
     .ask => unawaited(_ask()),

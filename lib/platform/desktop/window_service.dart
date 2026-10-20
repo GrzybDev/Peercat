@@ -22,10 +22,15 @@ class WindowService {
   /// [window] the native window Flutter renders into.
   /// [_firstFrameRasterized] completes once the first frame is rasterised.
   /// [shown] whether the window starts shown rather than in the tray.
-  new(Window window, {required this._firstFrameRasterized, bool shown = true})
-    : _window = window,
-      visible = ValueNotifier(shown),
-      shownOnce = ValueNotifier(shown);
+  /// [ownFrame] whether the app draws the title bar and the frame.
+  new(
+    Window window, {
+    required this._firstFrameRasterized,
+    bool shown = true,
+    this.ownFrame = true,
+  }) : _window = window,
+       visible = ValueNotifier(shown),
+       shownOnce = ValueNotifier(shown);
 
   /// The compact window's size, in logical pixels.
   static const compactSize = Size(380, 600);
@@ -40,6 +45,10 @@ class WindowService {
   bool _fullMaximized = false;
   DateTime? _compactHiddenAt;
   ListenerId? _listener;
+
+  /// Whether the app draws the title bar and the frame, rather than the
+  /// system.
+  final bool ownFrame;
 
   /// Whether the window is maximised.
   final ValueNotifier<bool> maximized = ValueNotifier(false);
@@ -68,7 +77,7 @@ class WindowService {
   /// Replaces the system title bar with the app's own and hands closing the
   /// window to [onCloseRequested].
   void start() {
-    _window.titleBarStyle = TitleBarStyle.hidden;
+    if (ownFrame) _window.titleBarStyle = TitleBarStyle.hidden;
     maximized.value = _window.isMaximized;
     // nativeapi hooks window events of every program as soon as it starts;
     // they wake Peercat at each move of the mouse or a window elsewhere. The
@@ -83,9 +92,7 @@ class WindowService {
       switch (event) {
         case WindowCloseRequestedEvent(:final request) when !_quitting:
           request.cancel();
-          mode.value == .compact
-              ? hideToTray()
-              : (onCloseRequested ?? hideToTray)();
+          close();
         case WindowMaximizedEvent() || WindowRestoredEvent():
           maximized.value = _window.isMaximized;
         case WindowBlurredEvent() when mode.value == .compact:
@@ -170,6 +177,11 @@ class WindowService {
     _unlisten();
     visible.value = false;
   }
+
+  /// Closes the window as the user's close does: the way the app decided.
+  void close() => mode.value == .compact
+      ? hideToTray()
+      : (onCloseRequested ?? hideToTray)();
 
   /// Minimises the window to the taskbar.
   void minimize() => _window.minimize();

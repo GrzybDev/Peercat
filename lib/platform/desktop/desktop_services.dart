@@ -7,13 +7,15 @@ import 'package:path/path.dart' as p;
 import 'package:peercat/platform/desktop/associations.dart';
 import 'package:peercat/platform/desktop/global_shortcut.dart';
 import 'package:peercat/platform/desktop/linux_associations.dart';
+import 'package:peercat/platform/desktop/linux_tray_host.dart';
 import 'package:peercat/platform/desktop/taskbar_service.dart';
 import 'package:peercat/platform/desktop/tray_service.dart';
 import 'package:peercat/platform/desktop/window_service.dart';
 import 'package:peercat/platform/desktop/windows_associations.dart';
 import 'package:peercat/platform/system_channel.dart';
 
-/// The desktop integrations of Peercat on Windows, or null elsewhere.
+/// The desktop integrations of Peercat on Windows and Linux, or null on a
+/// phone.
 final desktopServicesProvider = Provider<DesktopServices?>((ref) => null);
 
 /// Peercat's registration for links and files with the desktop, or null on a
@@ -22,8 +24,8 @@ final associationsProvider = Provider<Associations?>(
   (ref) => ref.watch(desktopServicesProvider)?.associations,
 );
 
-/// The window, tray, taskbar, autostart and file associations of Peercat on
-/// Windows.
+/// The window, tray, taskbar and file associations of Peercat on Windows
+/// and Linux.
 class DesktopServices {
   new _({
     required this.window,
@@ -44,6 +46,7 @@ class DesktopServices {
           firstFrameRasterized:
               WidgetsBinding.instance.waitUntilFirstFrameRasterized,
           shown: !minimized,
+          ownFrame: system.ownFrame,
         )..start(),
         taskbar: TaskbarService(),
         associations: _associations(),
@@ -64,6 +67,14 @@ class DesktopServices {
 
   /// The system settings the engine does not report.
   final SystemChannel system;
+
+  /// Whether a tray shows Peercat's icon on Linux, or null on Windows, whose
+  /// tray always does.
+  final LinuxTrayHost? trayHost = Platform.isLinux ? LinuxTrayHost() : null;
+
+  /// Whether the tray shows Peercat's icon, so the hidden window can come
+  /// back.
+  bool get trayAvailable => trayHost?.available.value ?? true;
 
   /// The key combination that shows or hides the window from anywhere.
   final GlobalShortcut shortcut = GlobalShortcut();
