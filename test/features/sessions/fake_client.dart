@@ -32,6 +32,9 @@ final class FakeClient implements DownloadClient {
   /// What connecting throws, if anything.
   ClientFailure? connectFailure;
 
+  /// The details of items, by their id on the server.
+  final itemDetails = <String, ItemDetails>{};
+
   Snapshot _last = const Snapshot(items: [], stats: ServerStats());
 
   /// How many polls were sent.
@@ -61,7 +64,11 @@ final class FakeClient implements DownloadClient {
   }
 
   @override
-  Future<ItemDetails> details(ItemId id) => throw UnimplementedError();
+  Future<ItemDetails> details(ItemId id) async {
+    calls.add('details');
+    return itemDetails[id.nativeId] ??
+        (throw ServerError('No item ${id.nativeId}'));
+  }
 
   @override
   Future<void> execute(ClientCommand command) async {

@@ -1,3 +1,4 @@
+import 'package:animations/animations.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
@@ -27,9 +28,18 @@ final FutureProviderFamily<ItemDetails, ItemId> detailsProvider = FutureProvider
       return await ref.read(sessionProvider(id.serverId).notifier).details(id);
     });
 
+/// A tab of the details.
+enum DetailsTab {
+  /// The numbers and facts.
+  overview,
+
+  /// The files of a torrent.
+  files,
+}
+
 /// The details of an item: a page on a phone, a panel beside or under the
 /// list on a desktop.
-class DetailsPage extends ConsumerWidget {
+class DetailsPage extends ConsumerStatefulWidget {
   /// Creates the details.
   ///
   /// [id] the item.
@@ -43,23 +53,74 @@ class DetailsPage extends ConsumerWidget {
   final bool embedded;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DetailsPage> createState() => _DetailsPageState();
+}
+
+class _DetailsPageState extends ConsumerState<DetailsPage> {
+  DetailsTab _tab = .overview;
+  bool _forward = true;
+
+  @override
+  void didUpdateWidget(DetailsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.id != widget.id) _tab = .overview;
+  }
+
+  void _select(DetailsTab tab, List<DetailsTab> tabs) {
+    if (tab == _tab) return;
+    setState(() {
+      _forward = tabs.indexOf(tab) > tabs.indexOf(_tab);
+      _tab = tab;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
+    final id = widget.id;
     final item = ref.watch(
       sessionProvider(id.serverId).select((s) => s.items[id.nativeId]),
     );
     final details = ref.watch(detailsProvider(id)).value;
     if (item == null) {
       return Scaffold(
-        appBar: embedded ? null : AppBar(),
+        appBar: widget.embedded ? null : AppBar(),
         body: const SizedBox.shrink(),
       );
     }
     final torrent = item.extras is TorrentExtras;
+    final tabs = torrent
+        ? const [DetailsTab.overview, DetailsTab.files]
+        : const [DetailsTab.overview];
+    final tab = tabs.contains(_tab) ? _tab : DetailsTab.overview;
+    final counts = _counts(details);
+    final body = PageTransitionSwitcher(
+      duration: motion(context, Motion.sheetIn),
+      reverse: !_forward,
+      transitionBuilder: (child, primary, secondary) => SharedAxisTransition(
+        animation: primary,
+        secondaryAnimation: secondary,
+        transitionType: .horizontal,
+        fillColor: colors.bg,
+        child: child,
+      ),
+      child: Material(
+        key: ValueKey((id, tab)),
+        type: MaterialType.transparency,
+        child: switch (tab) {
+          .overview when torrent => TorrentOverview(
+            item: item,
+            details: details,
+          ),
+          .overview => PackageOverview(item: item, details: details),
+          .files => TorrentFiles(item: item, details: details),
+        },
+      ),
+    );
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: embedded
+      appBar: widget.embedded
           ? null
           : AppBar(
               leading: IconButton(
@@ -84,19 +145,35 @@ class DetailsPage extends ConsumerWidget {
                 ),
               ],
             ),
-      body: Column(
-        crossAxisAlignment: .stretch,
-        children: [
-          _Header(item: item, details: details, embedded: embedded),
-          Expanded(
-            child: torrent
-                ? TorrentOverview(item: item, details: details)
-                : PackageOverview(item: item, details: details),
-          ),
-        ],
+      body: GestureDetector(
+        onHorizontalDragEnd: (drag) {
+          final velocity = drag.primaryVelocity ?? 0;
+          if (velocity.abs() < 400) return;
+          final index = tabs.indexOf(tab) + (velocity < 0 ? 1 : -1);
+          if (index >= 0 && index < tabs.length) _select(tabs[index], tabs);
+        },
+        child: Column(
+          crossAxisAlignment: .stretch,
+          children: [
+            _Header(item: item, details: details, embedded: widget.embedded),
+            _Tabs(
+              tabs: tabs,
+              selected: tab,
+              counts: counts,
+              onSelected: (tab) => _select(tab, tabs),
+            ),
+            Expanded(child: body),
+          ],
+        ),
       ),
     );
   }
+
+  static Map<DetailsTab, int> _counts(ItemDetails? details) =>
+      switch (details) {
+        TorrentDetails(:final files) => {DetailsTab.files: files.length},
+        PackageDetails() || null => const {},
+      };
 }
 
 class _Header extends ConsumerWidget {
@@ -218,6 +295,86 @@ class _Header extends ConsumerWidget {
               icon: const Icon(Symbols.more_vert_rounded),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _Tabs extends StatelessWidget {
+  const new({
+    required this.tabs,
+    required this.selected,
+    required this.counts,
+    required this.onSelected,
+  });
+
+  final List<DetailsTab> tabs;
+  final DetailsTab selected;
+  final Map<DetailsTab, int> counts;
+  final ValueChanged<DetailsTab> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    String name(DetailsTab tab) => switch (tab) {
+      .overview => strings.tabOverview,
+      .files => strings.tabFiles,
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.line)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: .horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          children: [
+            for (final tab in tabs)
+              InkWell(
+                onTap: () => onSelected(tab),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 12, 10, 0),
+                  child: Column(
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          text: name(tab),
+                          children: [
+                            if (counts[tab] case final count? when count > 0)
+                              TextSpan(
+                                text: ' $count',
+                                style: text.bodySmall!.copyWith(
+                                  color: colors.muted,
+                                ),
+                              ),
+                          ],
+                        ),
+                        style: text.titleSmall!.copyWith(
+                          fontSize: 14,
+                          fontWeight: tab == selected ? .w700 : .w500,
+                          color: tab == selected ? colors.ink : colors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      AnimatedContainer(
+                        duration: motion(context, Motion.toggle),
+                        height: 3,
+                        width: tab == selected ? 48 : 0,
+                        decoration: BoxDecoration(
+                          color: colors.accent,
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(3),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -1012,6 +1012,37 @@
   },
   "yes": "Yes",
   "no": "No",
+  "fileCount": "{count, plural, =1{1 file} other{{count} files}}",
+  "@fileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesChosen": "Chosen {size} · {wanted} of {total} files",
+  "@filesChosen": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "wanted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "filesSelectedCount": "{count, plural, =1{1 file selected} other{{count} files selected}}",
+  "@filesSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchFiles": "Search the files",
   "folderOnServer": "Folder on the server",
   "moveTitle": "Move the data",
   "moveData": "Move the downloaded data",
@@ -1035,6 +1066,8 @@
   "priorityLow": "Low",
   "priorityLower": "Lower",
   "priorityLowest": "Lowest",
+  "priorityNormal": "Normal",
+  "prioritySkip": "Skip",
   "rawState": "State as the server reports it",
   "reset": "Reset",
   "save": "Save",
@@ -1049,6 +1082,8 @@
   "sectionMessages": "Messages",
   "sectionTorrent": "Torrent",
   "sectionTransfer": "Transfer",
+  "tabOverview": "Overview",
+  "tabFiles": "Files",
   "trackerErrorTitle": "Tracker error",
   "trackerWarning": "Tracker warning",
   "verify": "Verify"

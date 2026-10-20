@@ -1,12 +1,15 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
+import 'package:peercat/app/widgets/choice_tiles.dart';
 import 'package:peercat/app/widgets/live_values.dart';
+import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/domain/command.dart';
@@ -463,4 +466,413 @@ class RawStateBox extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A node of the files tree.
+final class _Node {
+  new(this.name, this.path, this.depth);
+
+  final String name;
+  final String path;
+  final int depth;
+  final children = <_Node>[];
+  TorrentFileEntry? file;
+
+  Iterable<TorrentFileEntry> get files sync* {
+    if (file case final file?) yield file;
+    for (final child in children) {
+      yield* child.files;
+    }
+  }
+}
+
+/// The files of a torrent as a tree with a three-state choice per folder,
+/// built lazily: only the rows on screen are laid out.
+class TorrentFiles extends ConsumerStatefulWidget {
+  /// Creates the tab.
+  ///
+  /// [item] the torrent.
+  /// [details] its details, once fetched.
+  const new({required this.item, required this.details, super.key});
+
+  /// The torrent.
+  final DownloadItem item;
+
+  /// Its details, once fetched.
+  final ItemDetails? details;
+
+  @override
+  ConsumerState<TorrentFiles> createState() => _TorrentFilesState();
+}
+
+class _TorrentFilesState extends ConsumerState<TorrentFiles> {
+  final _collapsed = <String>{};
+  final _chosen = <int>{};
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final formats = Formats.of(context);
+    final details = widget.details;
+    if (details is! TorrentDetails) return const DetailsLoading();
+    final files = details.files;
+    final root = _Node('', '', -1);
+    for (final file in files) {
+      if (_query.isNotEmpty &&
+          !file.path.toLowerCase().contains(_query.toLowerCase())) {
+        continue;
+      }
+      var node = root;
+      final parts = file.path.split('/');
+      for (final (index, part) in parts.indexed) {
+        final path = parts.take(index + 1).join('/');
+        var child = node.children.firstWhereOrNull((n) => n.name == part);
+        if (child == null) {
+          child = _Node(part, path, index);
+          node.children.add(child);
+        }
+        node = child;
+      }
+      node.file = file;
+    }
+    final rows = <_Node>[];
+    void visit(_Node node) {
+      for (final child in node.children) {
+        rows.add(child);
+        if (!_collapsed.contains(child.path)) visit(child);
+      }
+    }
+
+    visit(root);
+    final wanted = files.where((file) => file.wanted);
+    final wantedBytes = wanted.fold<int>(
+      0,
+      (sum, file) => sum + file.sizeBytes,
+    );
+    final totalBytes = files.fold<int>(0, (sum, file) => sum + file.sizeBytes);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: TextField(
+            onChanged: (value) => setState(() => _query = value),
+            decoration: InputDecoration(
+              hintText: strings.searchFiles,
+              prefixIcon: const Icon(Symbols.search_rounded),
+              filled: true,
+              fillColor: colors.sunk,
+              border: const OutlineInputBorder(borderSide: BorderSide.none),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 6, 18, 6),
+          child: Text(
+            strings.filesChosen(
+              formats.bytesOf(wantedBytes, totalBytes),
+              wanted.length,
+              files.length,
+            ),
+            style: text.bodySmall!.copyWith(fontWeight: .w700),
+          ),
+        ),
+        Divider(height: 1, color: colors.line),
+        Expanded(
+          child: ListView.builder(
+            itemCount: rows.length,
+            itemExtent: 56,
+            itemBuilder: (context, index) => _FileRow(
+              node: rows[index],
+              collapsed: _collapsed.contains(rows[index].path),
+              chosen:
+                  rows[index].file != null &&
+                  _chosen.contains(rows[index].file!.index),
+              onToggleCollapse: () => setState(() {
+                if (!_collapsed.remove(rows[index].path)) {
+                  _collapsed.add(rows[index].path);
+                }
+              }),
+              onWanted: (wanted) => _setWanted(rows[index], wanted),
+              onChoose: () => setState(() {
+                final file = rows[index].file;
+                if (file != null && !_chosen.remove(file.index)) {
+                  _chosen.add(file.index);
+                }
+              }),
+            ),
+          ),
+        ),
+        MotionSize(
+          duration: Motion.toggle,
+          child: _chosen.isEmpty
+              ? const SizedBox(width: double.infinity)
+              : _PriorityBar(
+                  count: _chosen.length,
+                  current: files
+                      .where((f) => _chosen.contains(f.index))
+                      .map((f) => f.wanted ? f.priority : null)
+                      .toSet(),
+                  onSelected: _setPriority,
+                ),
+        ),
+      ],
+    );
+  }
+
+  void _setWanted(_Node node, bool wanted) {
+    final files = [for (final file in node.files) file.index];
+    if (files.isEmpty) return;
+    unawaited(
+      ItemActions(ref, context).run([
+        widget.item.id,
+      ], (_) => SetFilesWanted(widget.item.id, files, wanted: wanted)),
+    );
+  }
+
+  void _setPriority(TorrentPriority? priority) {
+    final files = [..._chosen];
+    final actions = ItemActions(ref, context);
+    final id = widget.item.id;
+    unawaited(
+      priority == null
+          ? actions.run([id], (_) => SetFilesWanted(id, files, wanted: false))
+          : actions
+                .run([id], (_) => SetFilesWanted(id, files, wanted: true))
+                .then(
+                  (_) => actions.run([
+                    id,
+                  ], (_) => SetFilesPriority(id, files, priority)),
+                ),
+    );
+    setState(_chosen.clear);
+  }
+}
+
+class _FileRow extends StatelessWidget {
+  const new({
+    required this.node,
+    required this.collapsed,
+    required this.chosen,
+    required this.onToggleCollapse,
+    required this.onWanted,
+    required this.onChoose,
+  });
+
+  final _Node node;
+  final bool collapsed;
+  final bool chosen;
+  final VoidCallback onToggleCollapse;
+  final ValueChanged<bool> onWanted;
+  final VoidCallback onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final formats = Formats.of(context);
+    final files = node.files.toList();
+    final size = files.fold<int>(0, (sum, f) => sum + f.sizeBytes);
+    final done = files.fold<int>(0, (sum, f) => sum + f.doneBytes);
+    final wanted = files.where((f) => f.wanted).length;
+    final value = wanted == files.length
+        ? true
+        : wanted == 0
+        ? false
+        : null;
+    final file = node.file;
+    return InkWell(
+      onTap: file == null ? onToggleCollapse : onChoose,
+      onLongPress: file == null ? null : onChoose,
+      child: AnimatedContainer(
+        duration: motion(context, Motion.toggle),
+        color: chosen ? colors.accentSoft : colors.surface.withValues(alpha: 0),
+        padding: EdgeInsetsDirectional.only(
+          start: 8 + node.depth * 18.0,
+          end: 12,
+        ),
+        child: Row(
+          spacing: 6,
+          children: [
+            SizedBox(
+              width: 28,
+              child: file == null
+                  ? Icon(
+                      collapsed
+                          ? Symbols.chevron_right_rounded
+                          : Symbols.expand_more_rounded,
+                      size: 20,
+                    )
+                  : null,
+            ),
+            Checkbox(
+              value: value,
+              tristate: true,
+              onChanged: (_) => onWanted(value != true),
+            ),
+            Icon(
+              file == null ? Symbols.folder_rounded : fileIconOf(node.name),
+              size: 20,
+              color: colors.ink2,
+            ),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: .center,
+                crossAxisAlignment: .start,
+                children: [
+                  Text(
+                    node.name,
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: text.bodyMedium!.copyWith(
+                      fontWeight: .w600,
+                      color: value == false ? colors.muted : colors.ink,
+                    ),
+                  ),
+                  Text(
+                    file == null
+                        ? '${strings.fileCount(files.length)} · '
+                              '${formats.bytes(size)}'
+                        : '${formats.bytes(size)} · '
+                              '${formats.percent(size == 0 ? 1 : done / size)}',
+                    style: text.bodySmall!.copyWith(color: colors.muted),
+                  ),
+                ],
+              ),
+            ),
+            if (file != null) _PriorityPill(file: file),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PriorityPill extends StatelessWidget {
+  const new({required this.file});
+
+  final TorrentFileEntry file;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final (icon, label, color) = !file.wanted
+        ? (Symbols.block_rounded, strings.prioritySkip, colors.muted)
+        : switch (file.priority) {
+            .high => (
+              Symbols.arrow_upward_rounded,
+              strings.priorityHigh,
+              colors.accentText,
+            ),
+            .normal => (
+              Symbols.remove_rounded,
+              strings.priorityNormal,
+              colors.ink2,
+            ),
+            .low => (
+              Symbols.arrow_downward_rounded,
+              strings.priorityLow,
+              colors.ink2,
+            ),
+          };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: file.wanted && file.priority == .high
+            ? colors.accentSoft
+            : colors.sunk,
+        borderRadius: BorderRadius.circular(Radii.tag),
+      ),
+      child: Row(
+        mainAxisSize: .min,
+        spacing: 3,
+        children: [
+          Icon(icon, size: 14, color: color),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall!
+                .copyWith(color: color, fontWeight: .w700),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PriorityBar extends StatelessWidget {
+  const new({
+    required this.count,
+    required this.current,
+    required this.onSelected,
+  });
+
+  final int count;
+  final Set<TorrentPriority?> current;
+  final ValueChanged<TorrentPriority?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    return Material(
+      color: colors.surface,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          child: Column(
+            crossAxisAlignment: .start,
+            spacing: 8,
+            children: [
+              Text(
+                strings.filesSelectedCount(count),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              ChoiceTiles<TorrentPriority?>(
+                selected: current.length == 1 ? current.single : null,
+                onSelected: onSelected,
+                choices: [
+                  Choice(
+                    value: null,
+                    icon: Symbols.block_rounded,
+                    title: strings.prioritySkip,
+                  ),
+                  Choice(
+                    value: .low,
+                    icon: Symbols.arrow_downward_rounded,
+                    title: strings.priorityLow,
+                  ),
+                  Choice(
+                    value: .normal,
+                    icon: Symbols.remove_rounded,
+                    title: strings.priorityNormal,
+                  ),
+                  Choice(
+                    value: .high,
+                    icon: Symbols.arrow_upward_rounded,
+                    title: strings.priorityHigh,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the details show until the first answer arrives.
+class DetailsLoading extends StatelessWidget {
+  /// Creates the placeholder.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Center(
+    child: SizedBox.square(dimension: 28, child: CircularProgressIndicator()),
+  );
 }

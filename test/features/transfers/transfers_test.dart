@@ -296,4 +296,84 @@ void main() {
       const ItemId('nas', 'a'),
     }, reason: "the other server's items sort between them on the full list");
   });
+
+  testWidgets('a torrent opens into its details, and unticking a file there '
+      'tells the server not to download it', (tester) async {
+    tester.view
+      ..physicalSize = const Size(412, 892) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final clients = _clients();
+    final item = torrent('a', name: 'Źródła danych 2026');
+    clients['nas']!.itemDetails['a'] = TorrentDetails(
+      item: item,
+      files: const [
+        TorrentFileEntry(
+          index: 0,
+          path: 'Źródła/movie.mkv',
+          sizeBytes: 900000000,
+          doneBytes: 450000000,
+          wanted: true,
+          priority: .normal,
+        ),
+        TorrentFileEntry(
+          index: 1,
+          path: 'Źródła/extras.mkv',
+          sizeBytes: 100000000,
+          doneBytes: 0,
+          wanted: true,
+          priority: .normal,
+        ),
+      ],
+      trackers: const [],
+      peers: const [],
+      options: const TorrentOptions(
+        downloadLimited: false,
+        downloadLimit: 0,
+        uploadLimited: false,
+        uploadLimit: 0,
+        ratioMode: .global,
+        ratioLimit: 2,
+        idleMode: .global,
+        idleLimit: Duration(minutes: 30),
+        peerLimit: 50,
+        priority: .normal,
+        honorsSessionLimits: true,
+        queuePosition: 0,
+      ),
+    );
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      factory: FakeClientFactory(clients),
+    );
+    container.read(routerProvider).go('/transfers');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Źródła danych 2026'));
+    await tester.pumpAndSettle();
+    expect(find.text('Overview'), findsOneWidget);
+
+    await tester.tap(find.textContaining('Files'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox).last);
+    await tester.pumpAndSettle();
+
+    final wanted = clients['nas']!.commands.single as SetFilesWanted;
+    expect(wanted.files, [1]);
+    expect(wanted.wanted, isFalse);
+
+    // The field still builds while the dialog fades out after saving.
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move data…'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '/data/archive');
+    await tester.tap(find.widgetWithText(FilledButton, 'Move'));
+    await tester.pumpAndSettle();
+    expect(
+      clients['nas']!.commands.whereType<SetLocation>().single.path,
+      '/data/archive',
+    );
+  });
 }

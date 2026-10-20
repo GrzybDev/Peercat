@@ -265,3 +265,24 @@ final class const ItemPresentation({
     return style;
   }
 }
+
+/// An icon for a file by its kind, guessed from its extension.
+///
+/// [path] the file's path or name.
+IconData fileIconOf(String path) => switch (path
+    .split('.')
+    .last
+    .toLowerCase()) {
+  'mkv' || 'mp4' || 'avi' || 'mov' || 'webm' || 'm4v' => Symbols.movie_rounded,
+  'srt' || 'ass' || 'sub' || 'vtt' => Symbols.subtitles_rounded,
+  'jpg' || 'jpeg' || 'png' || 'webp' || 'gif' => Symbols.image_rounded,
+  'mp3' ||
+  'flac' ||
+  'ogg' ||
+  'opus' ||
+  'm4a' ||
+  'wav' => Symbols.music_note_rounded,
+  'zip' || 'rar' || '7z' || 'tar' || 'gz' || 'xz' => Symbols.folder_zip_rounded,
+  'iso' || 'img' => Symbols.album_rounded,
+  _ => Symbols.draft_rounded,
+};
