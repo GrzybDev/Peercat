@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
+import 'package:peercat/app/theme/typography.dart';
 import 'package:peercat/app/widgets/choice_tiles.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/sections.dart';
@@ -13,6 +17,8 @@ import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/add/add_targets.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat/platform/desktop/desktop_services.dart';
+import 'package:peercat/platform/desktop/windows_associations.dart';
 
 /// Whether Peercat runs on Windows or Linux, which have the desktop settings.
 bool get desktopSystem => switch (defaultTargetPlatform) {
@@ -172,6 +178,18 @@ class AddingSettings extends ConsumerWidget {
             ),
           ],
         ),
+        const SizedBox(height: Spacing.cardGap),
+        GroupCard(
+          children: [
+            ListTile(
+              leading: const Icon(Symbols.link_rounded),
+              title: Text(strings.settingsAssociations),
+              subtitle: Text(strings.associationsHint),
+              trailing: const Icon(Symbols.chevron_right_rounded),
+              onTap: () => context.go('/settings/associations'),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -289,18 +307,227 @@ class ServerChoice extends ConsumerWidget {
   }
 }
 
+/// Which kinds of links and files Peercat opens from the system, where each
+/// goes, and whether Peercat is their default app.
+class AssociationsSettings extends ConsumerWidget {
+  /// Creates the part.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final associations = ref.watch(
+      desktopServicesProvider.select((desktop) => desktop?.associations),
+    );
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: Spacing.cardGap,
+      children: [
+        const SizedBox(height: 4),
+        _Note(
+          associations == null
+              ? strings.associationsPhoneNote
+              : strings.associationsWindowsNote,
+          accent: true,
+        ),
+        for (final kind in IntakeKind.values)
+          _KindCard(kind: kind, associations: associations),
+        Overline(strings.afterOpening),
+        for (final (icon, title, body) in [
+          (
+            Symbols.input_rounded,
+            strings.openRecognise,
+            strings.openRecogniseHint,
+          ),
+          (
+            Symbols.alt_route_rounded,
+            strings.openChoose,
+            strings.openChooseHint,
+          ),
+          (
+            Symbols.error_rounded,
+            strings.openNoServer,
+            strings.openNoServerHint,
+          ),
+        ])
+          GroupCard(
+            children: [
+              ListTile(
+                leading: Icon(icon),
+                title: Text(title),
+                subtitle: Text(body),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _KindCard extends ConsumerWidget {
+  const new({required this.kind, required this.associations});
+
+  final IntakeKind kind;
+  final WindowsAssociations? associations;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final enabled = ref.watch(
+      settingsProvider.select((s) => !s.disabledIntake.contains(kind)),
+    );
+    final (icon, title, patterns, needs) = switch (kind) {
+      .magnet => (
+        Symbols.link_rounded,
+        strings.kindMagnet,
+        'magnet:?xt=urn:btih:…',
+        Capability.addMagnet,
+      ),
+      .torrent => (
+        Symbols.description_rounded,
+        strings.kindTorrentFile,
+        '.torrent',
+        Capability.addTorrentFile,
+      ),
+      .container => (
+        Symbols.inventory_2_rounded,
+        strings.kindContainers,
+        '.dlc .ccf .rsdf .sfdl .sft .crawljob',
+        Capability.addContainers,
+      ),
+      .nzb => (
+        Symbols.newspaper_rounded,
+        strings.kindNzb,
+        '.nzb',
+        Capability.addContainers,
+      ),
+      .metalink => (
+        Symbols.dataset_linked_rounded,
+        strings.kindMetalink,
+        '.metalink .meta4',
+        Capability.addContainers,
+      ),
+    };
+    final associations = this.associations;
+    final chosen = associations?.chosenProgId(switch (kind) {
+      .magnet => 'magnet',
+      .torrent => '.torrent',
+      .container => '.dlc',
+      .nzb => '.nzb',
+      .metalink => '.metalink',
+    });
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 150),
+      opacity: enabled ? 1 : 0.6,
+      child: GroupCard(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            child: Column(
+              crossAxisAlignment: .stretch,
+              spacing: 10,
+              children: [
+                Row(
+                  spacing: 12,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.sunk,
+                        borderRadius: BorderRadius.circular(Radii.field),
+                      ),
+                      child: SizedBox.square(dimension: 40, child: Icon(icon)),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: .start,
+                        children: [
+                          Text(title, style: text.titleSmall),
+                          Text(
+                            patterns,
+                            maxLines: 1,
+                            overflow: .ellipsis,
+                            style: PeercatTypography.mono.copyWith(
+                              fontSize: 12,
+                              color: colors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch(
+                      value: enabled,
+                      onChanged: (value) => ref
+                          .read(settingsProvider.notifier)
+                          .update(
+                            (s) => s.copyWith(
+                              disabledIntake: value
+                                  ? s.disabledIntake.difference({kind})
+                                  : {...s.disabledIntake, kind},
+                            ),
+                          ),
+                    ),
+                  ],
+                ),
+                if (enabled) ServerChoice(needs: needs, kinds: {kind}),
+                if (associations != null && enabled)
+                  Row(
+                    spacing: 8,
+                    children: [
+                      Icon(
+                        WindowsAssociations.isOwn(chosen)
+                            ? Symbols.check_circle_rounded
+                            : Symbols.error_rounded,
+                        fill: 1,
+                        size: 18,
+                        color: WindowsAssociations.isOwn(chosen)
+                            ? colors.good
+                            : colors.attn,
+                      ),
+                      Expanded(
+                        child: Text(
+                          WindowsAssociations.isOwn(chosen)
+                              ? strings.defaultAppYes
+                              : chosen == null
+                              ? strings.defaultAppNone
+                              : strings.defaultAppOther(
+                                  associations.nameOf(chosen) ?? chosen,
+                                ),
+                          style: text.bodySmall!.copyWith(color: colors.ink2),
+                        ),
+                      ),
+                      if (!WindowsAssociations.isOwn(chosen))
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              unawaited(associations.openDefaultAppsSettings()),
+                          icon: const Icon(Symbols.open_in_new_rounded),
+                          label: Text(strings.associationsSetDefault),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Note extends StatelessWidget {
-  const new(this.text);
+  const new(this.text, {this.accent = false});
 
   final String text;
+  final bool accent;
 
   @override
   Widget build(BuildContext context) {
     final colors = PeercatColors.of(context);
-    final color = colors.ink2;
+    final color = accent ? colors.accentText : colors.ink2;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.sunk,
+        color: accent ? colors.accentSoft : colors.sunk,
         borderRadius: BorderRadius.circular(Radii.tile),
       ),
       child: Padding(

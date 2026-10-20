@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/app.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/intake/intake_provider.dart';
 
 import '../../support/app_harness.dart';
 import '../sessions/fake_client.dart';
@@ -72,6 +74,35 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Ask'));
     await tester.pumpAndSettle();
     expect(container.read(settingsProvider).defaultServers, isEmpty);
+  });
+
+  testWidgets('a kind turned off in the associations is not opened from the '
+      'system', (tester) async {
+    await _phone(tester);
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      factory: FakeClientFactory({
+        'nas': FakeClient(),
+        'seedbox': FakeClient(serverId: 'seedbox'),
+      }),
+    );
+    container.read(routerProvider).go('/settings/associations');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).disabledIntake, {
+      IntakeKind.magnet,
+      IntakeKind.metalink,
+    });
+
+    container.read(intakeProvider.notifier).addAll([
+      MagnetLink(Uri.parse('magnet:?xt=urn:btih:${'a' * 40}')),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('Review and add'), findsNothing);
   });
 
   testWidgets('the dashboard sections can be hidden and put back to the '

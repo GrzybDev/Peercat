@@ -1485,6 +1485,7 @@
   "settingsAppearance": "Appearance",
   "settingsRefresh": "Refreshing",
   "settingsAdding": "Adding",
+  "settingsAssociations": "File and link associations",
   "settingsAbout": "About",
   "settingsApp": "App",
   "settingsLook": "Theme",
@@ -1500,6 +1501,7 @@
   },
   "addingRightAway": "right away with the defaults",
   "addingReview": "review before adding",
+  "associationsHint": "what Peercat opens from the system",
   "aboutHint": "licence and components",
   "themeSystem": "System",
   "themeSystemHint": "as the device",
@@ -1565,5 +1567,29 @@
   "noServerForKind": "No added server takes these yet.",
   "onlyServer": "the only one that takes them",
   "ask": "Ask",
+  "associationsPhoneNote": "Enabled kinds show Peercat in “Open with” and in the share menu.",
+  "associationsWindowsNote": "Windows does not let an app make itself the default without asking. “Set as default” opens Settings › Apps › Default apps › Peercat.",
+  "afterOpening": "What happens after opening a file or link",
+  "openRecognise": "Recognising",
+  "openRecogniseHint": "by the scheme (magnet:), the extension and, for unnamed files, the contents",
+  "openChoose": "Choosing the server",
+  "openChooseHint": "one that fits: straight to the review; several: tiles; a default server: no question",
+  "openNoServer": "No server",
+  "openNoServerHint": "a message with “Add server”; nothing goes anywhere without a decision",
+  "kindMagnet": "Magnet links",
+  "kindTorrentFile": ".torrent files",
+  "kindContainers": "JDownloader containers",
+  "kindNzb": ".nzb files",
+  "kindMetalink": "Metalink",
+  "defaultAppYes": "Peercat is the default app",
+  "defaultAppNone": "No default app is chosen",
+  "defaultAppOther": "Default app now: {app}",
+  "@defaultAppOther": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
   "quickAddHint": "Paste a magnet link or an address"
 }

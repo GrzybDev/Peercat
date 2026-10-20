@@ -88,7 +88,11 @@ class _IntakeListenerState extends ConsumerState<IntakeListener> {
   Future<void> _open() async {
     final items = ref.read(intakeProvider.notifier).take();
     if (items.isEmpty) return;
-    final groups = await groupsOfIntake(items);
+    final disabled = ref.read(settingsProvider).disabledIntake;
+    final groups = [
+      for (final group in await groupsOfIntake(items))
+        if (!disabled.contains(group.kind)) group,
+    ];
     if (mounted) await openIntake(ref, groups);
   }
 

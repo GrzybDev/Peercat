@@ -29,6 +29,9 @@ enum SettingsSection {
   /// What adding asks and where things go.
   adding(Symbols.add_link_rounded),
 
+  /// What Peercat opens from the system.
+  associations(Symbols.link_rounded),
+
   /// Peercat itself.
   about(Symbols.info_rounded);
 
@@ -44,6 +47,7 @@ enum SettingsSection {
     .appearance => strings.settingsAppearance,
     .refresh => strings.settingsRefresh,
     .adding => strings.settingsAdding,
+    .associations => strings.settingsAssociations,
     .about => strings.settingsAbout,
   };
 }
@@ -115,6 +119,7 @@ class SettingsPage extends ConsumerWidget {
       .refresh => strings.refreshHint(settings.refresh.inSeconds),
       .adding =>
         settings.addRightAway ? strings.addingRightAway : strings.addingReview,
+      .associations => strings.associationsHint,
       .about => strings.aboutHint,
       .appearance => '',
     };
@@ -263,6 +268,7 @@ class SectionBody extends StatelessWidget {
     .appearance => const AppearanceSettings(),
     .refresh => const RefreshSettings(),
     .adding => const AddingSettings(),
+    .associations => const AssociationsSettings(),
     .about => const AboutSettings(),
   };
 }

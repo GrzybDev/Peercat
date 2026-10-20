@@ -76,6 +76,51 @@ class WindowsAssociations {
     'ms-settings:defaultapps?registeredAppUser=$_appName',
   ]);
 
+  /// The program the user chose for a link scheme or a file extension, as
+  /// its ProgId, or null when none is chosen.
+  ///
+  /// [target] a scheme such as `magnet` or an extension such as `.torrent`.
+  String? chosenProgId(String target) => _read(
+    target.startsWith('.')
+        ? r'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts'
+              '\\$target\\UserChoice'
+        : r'Software\Microsoft\Windows\Shell\Associations\UrlAssociations'
+              '\\$target\\UserChoice',
+    'ProgId',
+  );
+
+  /// Whether a ProgId is one of Peercat's.
+  ///
+  /// [progId] the ProgId, if any.
+  static bool isOwn(String? progId) =>
+      progId == _magnetProgId ||
+      progId == _torrentProgId ||
+      progId == _containerProgId;
+
+  /// The name a program gave its ProgId, or null when it gave none that can
+  /// be shown.
+  ///
+  /// [progId] the ProgId.
+  String? nameOf(String progId) {
+    for (final (path, name) in [
+      ('$progId\\Application', 'ApplicationName'),
+      (progId, ''),
+    ]) {
+      if (!_exists(CLASSES_ROOT, path)) continue;
+      final key = CLASSES_ROOT.open(path);
+      try {
+        final value = key.getString(name);
+        // "@file,-id" names live in resources that only the shell resolves.
+        if (value != null && value.isNotEmpty && !value.startsWith('@')) {
+          return value;
+        }
+      } finally {
+        key.close();
+      }
+    }
+    return null;
+  }
+
   void _writeClass(
     String name,
     String friendlyName, {
