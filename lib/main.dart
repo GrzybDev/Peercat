@@ -81,7 +81,12 @@ Future<void> main(List<String> arguments) async {
     Future.sync(() async {
       await notifications.start(
         openLabel: strings.trayOpen,
-        channelName: strings.notificationChannel,
+        channelNames: {
+          .finished: strings.channelFinished,
+          .problems: strings.channelProblems,
+          .questions: strings.channelQuestions,
+          .connection: strings.channelConnection,
+        },
         onOpen: (route) => unawaited(open(route)),
       );
       NoticeController(container, notifications).start();

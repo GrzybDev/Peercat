@@ -38,15 +38,16 @@ class _Settings extends SettingsNotifier {
 }
 
 class _Notifications extends Fake implements NotificationService {
-  final shown = <(String, String, String?)>[];
+  final shown = <(String, String, NotificationChannel, String?)>[];
 
   @override
   Future<void> show({
     required int id,
     required String title,
     required String body,
+    required NotificationChannel channel,
     String? route,
-  }) async => shown.add((title, body, route));
+  }) async => shown.add((title, body, channel, route));
 }
 
 Snapshot _snapshot(List<DownloadItem> items) =>

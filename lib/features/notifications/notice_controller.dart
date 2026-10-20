@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:peercat/app/providers.dart';
+import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/attention/attention.dart';
@@ -127,6 +128,7 @@ class NoticeController {
         id: _id(_key(notice)),
         title: title,
         body: body,
+        channel: _channelOf(notice.kind),
         route: switch (notice) {
           Notice(entry: CaptchaEntry(:final captcha)) =>
             '/captcha/${captcha.id.serverId}/${captcha.id.nativeId}',
@@ -137,6 +139,13 @@ class NoticeController {
       ),
     );
   }
+
+  static NotificationChannel _channelOf(NoticeKind kind) => switch (kind) {
+    .finished => .finished,
+    .error || .tracker => .problems,
+    .captcha || .dialog => .questions,
+    .connection => .connection,
+  };
 
   static String _key(Notice notice) => [
     notice.kind.name,

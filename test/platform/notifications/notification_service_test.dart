@@ -31,7 +31,7 @@ void main() {
     final notifications = NotificationService();
     await notifications.start(
       openLabel: 'Open Peercat',
-      channelName: 'Downloads',
+      channelNames: const {.finished: 'Finished downloads'},
       onOpen: (_) {},
     );
     return notifications;
@@ -47,19 +47,26 @@ void main() {
           id: 1,
           title: 'Download finished',
           body: 'alpha.iso',
+          channel: .finished,
           route: '/transfers',
         );
       }
 
-      expect(calls, ['initialize', 'requestNotificationsPermission', 'show']);
+      expect(calls, [
+        'initialize',
+        'deleteNotificationChannel',
+        for (final _ in NotificationChannel.values) 'createNotificationChannel',
+        'requestNotificationsPermission',
+        'show',
+      ]);
       final arguments = shown! as Map<Object?, Object?>;
       expect(arguments['title'], 'Download finished');
       expect(arguments['payload'], '/transfers');
       expect(
         arguments['platformSpecifics'],
         allOf(
-          containsPair('channelId', 'downloads'),
-          containsPair('channelName', 'Downloads'),
+          containsPair('channelId', 'finished'),
+          containsPair('channelName', 'Finished downloads'),
         ),
       );
     },
@@ -71,7 +78,7 @@ void main() {
     final notifications = await started();
 
     expect(await notifications.requestPermission(), isFalse);
-    expect(calls, ['initialize', 'requestNotificationsPermission']);
+    expect(calls.last, 'requestNotificationsPermission');
   }, variant: android);
 
   tearDown(
@@ -86,7 +93,12 @@ void main() {
       var shown = false;
 
       final showing = notifications
-          .show(id: 1, title: 'Download finished', body: 'alpha.iso')
+          .show(
+            id: 1,
+            title: 'Download finished',
+            body: 'alpha.iso',
+            channel: .finished,
+          )
           .then((_) => shown = true);
       await tester.pump();
 
@@ -95,12 +107,13 @@ void main() {
 
       await notifications.start(
         openLabel: 'Open Peercat',
-        channelName: 'Downloads',
+        channelNames: const {},
         onOpen: (_) {},
       );
       await showing;
 
-      expect(calls, ['initialize', 'show']);
+      expect(calls.first, 'initialize');
+      expect(calls.last, 'show');
       expect(shown, isTrue);
     },
     variant: android,
