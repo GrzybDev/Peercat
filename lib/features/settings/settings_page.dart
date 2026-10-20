@@ -18,7 +18,7 @@ import 'package:peercat/l10n/app_localizations.dart';
 /// A part of the settings, a page of its own on a phone and an entry of the
 /// side list on a desktop.
 enum SettingsSection {
-  /// Theme and language.
+  /// Theme, language, numbers and dates.
   appearance(Symbols.palette_rounded),
 
   /// Peercat itself.
@@ -246,7 +246,7 @@ class SectionBody extends StatelessWidget {
   };
 }
 
-/// Theme and language.
+/// Theme, language, numbers and dates.
 class AppearanceSettings extends ConsumerWidget {
   /// Creates the settings.
   const new({super.key});
@@ -300,6 +300,39 @@ class AppearanceSettings extends ConsumerWidget {
               value: settings.pureBlack,
               onChanged: (value) =>
                   notifier.update((s) => s.copyWith(pureBlack: value)),
+            ),
+          ],
+        ),
+        Overline(strings.settingsNumbers),
+        GroupCard(
+          children: [
+            SwitchListTile(
+              secondary: const Icon(Symbols.show_chart_rounded),
+              title: Text(strings.averageSpeeds),
+              subtitle: Text(strings.averageSpeedsHint),
+              value: settings.averageSpeeds,
+              onChanged: (value) =>
+                  notifier.update((s) => s.copyWith(averageSpeeds: value)),
+            ),
+          ],
+        ),
+        const SizedBox(height: Spacing.cardGap),
+        ChoiceTiles<bool>(
+          selected: settings.relativeDates,
+          onSelected: (relative) =>
+              notifier.update((s) => s.copyWith(relativeDates: relative)),
+          choices: [
+            Choice(
+              value: true,
+              icon: Symbols.history_rounded,
+              title: strings.relativeDates,
+              subtitle: strings.relativeDatesHint,
+            ),
+            Choice(
+              value: false,
+              icon: Symbols.calendar_month_rounded,
+              title: strings.fullDates,
+              subtitle: strings.fullDatesHint,
             ),
           ],
         ),

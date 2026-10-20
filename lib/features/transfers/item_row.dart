@@ -99,6 +99,7 @@ class ItemRow extends ConsumerWidget {
       formats: formats,
       colors: colors,
       now: now,
+      relativeDates: ref.watch(settingsProvider.select((s) => s.relativeDates)),
     );
     final style = look.styleOf(colors);
     final removing = removalAt != null;

@@ -601,6 +601,7 @@
   "settingsAbout": "O aplikacji",
   "settingsApp": "Aplikacja",
   "settingsLook": "Motyw",
+  "settingsNumbers": "Liczby i daty",
   "serversHint": "kolejność, kolory i połączenia",
   "aboutHint": "licencja i składniki",
   "themeSystem": "Systemowy",
@@ -611,6 +612,12 @@
   "languageSystem": "Jak w systemie",
   "pureBlack": "Czysta czerń",
   "pureBlackHint": "w ciemnym motywie, dla ekranów OLED",
+  "averageSpeeds": "Uśredniaj prędkości",
+  "averageSpeedsHint": "spokojniejsze liczby i czas do końca",
+  "relativeDates": "Daty względne",
+  "relativeDatesHint": "„3 min temu”, pełna po przytrzymaniu",
+  "fullDates": "Daty pełne",
+  "fullDatesHint": "„19.10.2026, 9:38”",
   "licence": "Licencja",
   "componentLicences": "Licencje składników"
 }

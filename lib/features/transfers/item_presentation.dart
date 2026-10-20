@@ -50,12 +50,14 @@ final class const ItemPresentation({
   /// [formats] the formats of the user's language.
   /// [colors] the tokens of the current theme.
   /// [now] the current time, for relative dates.
+  /// [relativeDates] whether dates are told relative to now.
   factory of(
     DownloadItem item, {
     required AppLocalizations strings,
     required Formats formats,
     required PeercatColors colors,
     required DateTime now,
+    bool relativeDates = true,
   }) {
     final progress = item.progress;
     final size = item.sizeBytes;
@@ -200,7 +202,7 @@ final class const ItemPresentation({
           details: [
             if (size != null) formats.bytes(size),
             if (item.finishedAt case final finished?)
-              formats.ago(finished, now),
+              formats.moment(finished, now, relative: relativeDates),
           ].join(' · '),
           value: ratio,
           speed: up,

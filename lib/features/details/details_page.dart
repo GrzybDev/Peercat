@@ -241,6 +241,7 @@ class _Header extends ConsumerWidget {
       formats: Formats.of(context),
       colors: colors,
       now: ref.read(clockProvider)(),
+      relativeDates: ref.watch(settingsProvider.select((s) => s.relativeDates)),
     );
     final meta = text.bodySmall!.copyWith(color: colors.muted);
     return Padding(

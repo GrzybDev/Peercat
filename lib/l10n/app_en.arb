@@ -1487,6 +1487,7 @@
   "settingsAbout": "About",
   "settingsApp": "App",
   "settingsLook": "Theme",
+  "settingsNumbers": "Numbers and dates",
   "serversHint": "order, colours and connections",
   "aboutHint": "licence and components",
   "themeSystem": "System",
@@ -1497,6 +1498,12 @@
   "languageSystem": "As the system",
   "pureBlack": "Pure black",
   "pureBlackHint": "in the dark theme, for OLED screens",
+  "averageSpeeds": "Average speeds",
+  "averageSpeedsHint": "calmer numbers and times left",
+  "relativeDates": "Relative dates",
+  "relativeDatesHint": "“3 min ago”, full when held",
+  "fullDates": "Full dates",
+  "fullDatesHint": "“19.10.2026, 9:38”",
   "licence": "Licence",
   "componentLicences": "Licences of the components"
 }

@@ -763,7 +763,13 @@ class _FinishedSection extends ConsumerWidget {
                           ?profiles[item.id.serverId]?.name,
                           if (item.sizeBytes case final size?)
                             formats.bytes(size),
-                          formats.ago(item.finishedAt!, now),
+                          formats.moment(
+                            item.finishedAt!,
+                            now,
+                            relative: ref.watch(
+                              settingsProvider.select((s) => s.relativeDates),
+                            ),
+                          ),
                         ].join(' · '),
                         maxLines: 1,
                         overflow: .ellipsis,

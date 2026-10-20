@@ -12,6 +12,7 @@ import 'package:peercat/app/widgets/live_values.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/core/format.dart';
+import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/details/details_actions.dart';
@@ -56,6 +57,7 @@ class TorrentOverview extends ConsumerWidget {
       formats: formats,
       colors: colors,
       now: now,
+      relativeDates: ref.watch(settingsProvider.select((s) => s.relativeDates)),
     );
     final options = details?.options;
     return ListView(
@@ -328,7 +330,13 @@ class TorrentOverview extends ConsumerWidget {
             label: strings.factLastActive,
             value: extras.lastActiveAt == null
                 ? '—'
-                : formats.ago(extras.lastActiveAt!, now),
+                : formats.moment(
+                    extras.lastActiveAt!,
+                    now,
+                    relative: ref.watch(
+                      settingsProvider.select((s) => s.relativeDates),
+                    ),
+                  ),
           ),
           Fact(
             label: strings.factQueuePosition,

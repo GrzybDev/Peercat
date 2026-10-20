@@ -186,6 +186,14 @@ final class Formats {
     return date(moment);
   }
 
+  /// A moment as the settings ask: relative to now, or as a full date.
+  ///
+  /// [moment] the moment.
+  /// [now] the current time.
+  /// [relative] whether it is told relative to now.
+  String moment(DateTime moment, DateTime now, {required bool relative}) =>
+      relative ? ago(moment, now) : date(moment);
+
   /// A full date and time such as "10/19/2026, 09:03".
   ///
   /// [moment] the moment.

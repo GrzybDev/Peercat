@@ -147,8 +147,10 @@ class SessionNotifier extends Notifier<SessionState> {
   // A command's effect is fetched soon after it, not at the next tick.
   static const _afterCommand = Duration(milliseconds: 600);
   static const _maxBackoff = Duration(seconds: 60);
+  static const _averaging = Duration(seconds: 30);
 
   int _generation = 0;
+  final _averages = <String, ({double down, double up})>{};
   DownloadClient? _client;
   Timer? _timer;
   StreamSubscription<void>? _changes;
@@ -290,12 +292,18 @@ class SessionNotifier extends Notifier<SessionState> {
   void _publish(Snapshot snapshot) {
     final now = ref.read(clockProvider)();
     final previous = state.items;
+    final average = ref.read(settingsProvider).averageSpeeds;
+    final since = state.updatedAt == null
+        ? null
+        : now.difference(state.updatedAt!);
     final items = <String, DownloadItem>{};
-    for (final item in snapshot.items) {
+    for (final reported in snapshot.items) {
+      final item = average ? _averaged(reported, since) : reported;
       final known = previous[item.id.nativeId];
       // Unchanged items keep their identity, so their rows do not rebuild.
       items[item.id.nativeId] = known == item ? known! : item;
     }
+    _averages.removeWhere((id, _) => !average || !items.containsKey(id));
     ref.read(speedHistoryProvider(serverId)).add((
       at: now,
       down: snapshot.stats.downloadRate,
@@ -308,6 +316,34 @@ class SessionNotifier extends Notifier<SessionState> {
       stats: snapshot.stats,
       attention: snapshot.attention,
       updatedAt: now,
+    );
+  }
+
+  // An exponential mean of the reported speeds, with the time left worked
+  // out from it; an item that stops shows zero at once.
+  DownloadItem _averaged(DownloadItem item, Duration? since) {
+    final id = item.id.nativeId;
+    if (item.downloadRate == 0 && item.uploadRate == 0) {
+      _averages.remove(id);
+      return item;
+    }
+    final last = _averages[id];
+    final weight = last == null || since == null
+        ? 1.0
+        : 1 - exp(-since.inMilliseconds / _averaging.inMilliseconds);
+    final down =
+        (last?.down ?? 0) + (item.downloadRate - (last?.down ?? 0)) * weight;
+    final up = (last?.up ?? 0) + (item.uploadRate - (last?.up ?? 0)) * weight;
+    _averages[id] = (down: down, up: up);
+    // Whole kilobytes keep a steady item equal from poll to poll.
+    final downloadRate = (down / 1000).round() * 1000;
+    final left = (item.sizeBytes ?? 0) - (item.doneBytes ?? 0);
+    return item.withSpeeds(
+      downloadRate: downloadRate,
+      uploadRate: (up / 1000).round() * 1000,
+      eta: item.state == .downloading && downloadRate > 0 && left > 0
+          ? Duration(seconds: left ~/ downloadRate)
+          : item.eta,
     );
   }
 

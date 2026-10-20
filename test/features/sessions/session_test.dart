@@ -31,6 +31,10 @@ class _Profiles extends ProfilesNotifier {
 class _Settings extends SettingsNotifier {
   @override
   AppSettings build() => const AppSettings();
+
+  @override
+  void update(AppSettings Function(AppSettings settings) change) =>
+      state = change(state);
 }
 
 /// A session against [client] in fake time, kept alive the way the tray
@@ -147,11 +151,11 @@ void main() {
       final client = FakeClient()
         ..results.addAll([
           Snapshot(
-            items: [torrent('a'), torrent('b', downloadRate: 10)],
+            items: [torrent('a'), torrent('b', downloadRate: 1000000)],
             stats: const ServerStats(),
           ),
           Snapshot(
-            items: [torrent('a'), torrent('b', downloadRate: 20)],
+            items: [torrent('a'), torrent('b', downloadRate: 2000000)],
             stats: const ServerStats(),
           ),
         ]);
@@ -164,7 +168,38 @@ void main() {
 
       expect(second['a'], same(first['a']));
       expect(second['b'], isNot(same(first['b'])));
-      expect(second['b']!.downloadRate, 20);
+    });
+  });
+
+  test('averaged speeds follow the server over about half a minute, give '
+      'the time left, drop to zero at once and can be turned off', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    fakeAsync((async) {
+      Snapshot rate(int downloadRate) => Snapshot(
+        items: [torrent('b', downloadRate: downloadRate)],
+        stats: const ServerStats(),
+      );
+      final client = FakeClient()
+        ..results.addAll([rate(1000000), rate(2000000), rate(0)]);
+      final (:container, visible: _) = _start(async, client);
+      async.flushMicrotasks();
+      DownloadItem shown() =>
+          container.read(sessionProvider('nas')).items['b']!;
+      expect(shown().downloadRate, 1000000);
+
+      async.elapse(const Duration(seconds: 5));
+      expect(shown().downloadRate, 1154000);
+      expect(shown().eta, const Duration(seconds: 500000000 ~/ 1154000));
+
+      async.elapse(const Duration(seconds: 5));
+      expect(shown().downloadRate, 0);
+
+      client.results.add(rate(2000000));
+      container
+          .read(settingsProvider.notifier)
+          .update((s) => s.copyWith(averageSpeeds: false));
+      async.elapse(const Duration(seconds: 5));
+      expect(shown().downloadRate, 2000000);
     });
   });
 

@@ -140,6 +140,34 @@ final class const DownloadItem({
 
   @override
   int get hashCode => Object.hash(id, state, progress, downloadRate, eta);
+
+  /// The item with other speeds and time left, as averaging gives them.
+  ///
+  /// [downloadRate] the download speed.
+  /// [uploadRate] the upload speed.
+  /// [eta] the time left.
+  DownloadItem withSpeeds({
+    required int downloadRate,
+    required int uploadRate,
+    required Duration? eta,
+  }) => DownloadItem(
+    id: id,
+    name: name,
+    state: state,
+    rawState: rawState,
+    extras: extras,
+    progress: progress,
+    sizeBytes: sizeBytes,
+    doneBytes: doneBytes,
+    downloadRate: downloadRate,
+    uploadRate: uploadRate,
+    eta: eta,
+    addedAt: addedAt,
+    finishedAt: finishedAt,
+    savePath: savePath,
+    errorText: errorText,
+    labels: labels,
+  );
 }
 
 /// Facts about an item that only one kind of client has.
