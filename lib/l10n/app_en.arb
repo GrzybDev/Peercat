@@ -42,5 +42,62 @@
   "navAdd": "Add",
   "navStats": "Statistics",
   "navServers": "Servers",
-  "navSettings": "Settings"
+  "navSettings": "Settings",
+  "serverCount": "{count, plural, =1{1 server} other{{count} servers}}",
+  "@serverCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "connectedOf": "{connected} of {total} connected",
+  "@connectedOf": {
+    "placeholders": {
+      "connected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "statusConnected": "Connected",
+  "statusConnecting": "Connecting…",
+  "statusRetrying": "No connection",
+  "statusNeedsPassword": "Password needed",
+  "statusUnauthorized": "Login refused",
+  "statusNeedsSignIn": "Sign-in needed",
+  "statusUntrusted": "Untrusted certificate",
+  "addressInUse": "in use",
+  "addressBackup": "backup",
+  "routeLan": "LAN",
+  "routeVpn": "VPN",
+  "routeInternet": "Internet",
+  "routeRelay": "My.JDownloader relay",
+  "routeDirect": "Directly",
+  "pinnedCertificate": "Pinned certificate {fingerprint}",
+  "@pinnedCertificate": {
+    "placeholders": {
+      "fingerprint": {
+        "type": "String"
+      }
+    }
+  },
+  "serverTest": "Test connection",
+  "serverRemove": "Remove",
+  "removeServerTitle": "Remove {name}?",
+  "@removeServerTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeServerBody": "Peercat forgets the server and its passwords. The downloads on the server stay as they are.",
+  "cancel": "Cancel",
+  "back": "Back",
+  "more": "More",
+  "programTransmission": "Transmission",
+  "programJdownloader": "JDownloader 2"
 }
