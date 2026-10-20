@@ -14,8 +14,8 @@ import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/app_visibility.dart';
 import 'package:peercat/platform/desktop/autostart_service.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
-import 'package:peercat/platform/desktop/single_instance.dart';
 import 'package:peercat/platform/notifications/notification_service.dart';
+import 'package:peercat/platform/system_channel.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,8 +28,9 @@ Future<void> main(List<String> arguments) async {
   final minimized = arguments.contains(AutostartService.minimizedFlag);
   // The first frame needs the theme, the language and the servers.
   final preferences = loadPreferences();
+  final system = SystemChannel();
   final desktop = Platform.isWindows
-      ? DesktopServices.start(minimized: minimized)
+      ? DesktopServices.start(minimized: minimized, system: system)
       : null;
   final notifications = NotificationService();
   final container =
@@ -62,7 +63,7 @@ Future<void> main(List<String> arguments) async {
   await Future.wait([
     if (desktop != null)
       Future.sync(
-        () => SingleInstance().listen((laterArguments) {
+        () => system.receiveLaunches((laterArguments) {
           container
               .read(intakeProvider.notifier)
               .addAll(IntakeItem.parseAll(laterArguments));

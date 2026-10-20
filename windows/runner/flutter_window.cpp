@@ -29,38 +29,24 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
-  launch_channel_ =
+  system_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           flutter_controller_->engine()->messenger(),
-          "dev.grzyb.peercat/single_instance",
+          "dev.grzyb.peercat/system",
           &flutter::StandardMethodCodec::GetInstance());
-  launch_channel_->SetMethodCallHandler(
+  system_channel_->SetMethodCallHandler(
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
-        if (call.method_name() != "ready") {
+        if (call.method_name() == "ready") {
+          dart_ready_ = true;
+          DeliverLaunches();
+          result->Success();
+        } else if (call.method_name() == "settings") {
+          result->Success(SystemSettings());
+        } else {
           result->NotImplemented();
-          return;
         }
-        dart_ready_ = true;
-        DeliverLaunches();
-        result->Success();
-      });
-  // The engine reports no reduced motion on Windows, so the app asks here.
-  motion_channel_ =
-      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
-          flutter_controller_->engine()->messenger(),
-          "dev.grzyb.peercat/motion",
-          &flutter::StandardMethodCodec::GetInstance());
-  motion_channel_->SetMethodCallHandler(
-      [](const flutter::MethodCall<flutter::EncodableValue>& call,
-         std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
-             result) {
-        if (call.method_name() != "reduced") {
-          result->NotImplemented();
-          return;
-        }
-        result->Success(flutter::EncodableValue(MotionReduced()));
       });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
@@ -82,8 +68,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
-  launch_channel_ = nullptr;
-  motion_channel_ = nullptr;
+  system_channel_ = nullptr;
   flutter_controller_ = nullptr;
 
   Win32Window::OnDestroy();
@@ -106,13 +91,18 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
-    case WM_SETTINGCHANGE:
-      if (wparam == SPI_SETCLIENTAREAANIMATION && motion_channel_) {
-        motion_channel_->InvokeMethod(
-            "changed",
-            std::make_unique<flutter::EncodableValue>(MotionReduced()));
+    case WM_SETTINGCHANGE: {
+      // Windows names a theme change "ImmersiveColorSet".
+      const auto* area = reinterpret_cast<const wchar_t*>(lparam);
+      if (system_channel_ &&
+          (wparam == SPI_SETCLIENTAREAANIMATION ||
+           (area != nullptr && wcscmp(area, L"ImmersiveColorSet") == 0))) {
+        system_channel_->InvokeMethod(
+            "settings", std::make_unique<flutter::EncodableValue>(
+                            SystemSettings()));
       }
       break;
+    }
     case WM_COPYDATA: {
       const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
       if (data == nullptr || data->dwData != kLaunchMessageTag) {
@@ -133,18 +123,30 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
 }
 
-bool FlutterWindow::MotionReduced() {
+flutter::EncodableValue FlutterWindow::SystemSettings() {
   BOOL animate = TRUE;
   SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, &animate, 0);
-  return !animate;
+  // Missing on Windows 10 before 1903, whose taskbar is always dark.
+  DWORD light_taskbar = 0;
+  DWORD size = sizeof(light_taskbar);
+  RegGetValue(HKEY_CURRENT_USER,
+              L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+              L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr,
+              &light_taskbar, &size);
+  return flutter::EncodableValue(flutter::EncodableMap{
+      {flutter::EncodableValue("reducedMotion"),
+       flutter::EncodableValue(!animate)},
+      {flutter::EncodableValue("darkTaskbar"),
+       flutter::EncodableValue(light_taskbar == 0)},
+  });
 }
 
 void FlutterWindow::DeliverLaunches() {
-  if (!dart_ready_ || !launch_channel_) {
+  if (!dart_ready_ || !system_channel_) {
     return;
   }
   for (flutter::EncodableList& launch : pending_launches_) {
-    launch_channel_->InvokeMethod(
+    system_channel_->InvokeMethod(
         "launch", std::make_unique<flutter::EncodableValue>(std::move(launch)));
   }
   pending_launches_.clear();

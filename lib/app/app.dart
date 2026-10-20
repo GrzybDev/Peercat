@@ -83,7 +83,7 @@ class PeercatApp extends ConsumerWidget {
       desktop == null
       ? child
       : ValueListenableBuilder(
-          valueListenable: desktop.motion.reduced,
+          valueListenable: desktop.system.reducedMotion,
           builder: (context, reduced, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               disableAnimations:

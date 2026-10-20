@@ -5,11 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/desktop/autostart_service.dart';
-import 'package:peercat/platform/desktop/system_motion.dart';
 import 'package:peercat/platform/desktop/taskbar_service.dart';
 import 'package:peercat/platform/desktop/tray_service.dart';
 import 'package:peercat/platform/desktop/window_service.dart';
 import 'package:peercat/platform/desktop/windows_associations.dart';
+import 'package:peercat/platform/system_channel.dart';
 
 /// The desktop integrations of Peercat on Windows, or null elsewhere.
 final desktopServicesProvider = Provider<DesktopServices?>((ref) => null);
@@ -21,22 +21,26 @@ class DesktopServices {
     required this.window,
     required this.taskbar,
     required this.associations,
+    required this.system,
   });
 
   /// Replaces the window's title bar and makes closing the window hide it to
   /// the tray; the tray icon waits for [startTray].
   ///
   /// [minimized] whether Peercat starts hidden in the tray.
-  factory start({required bool minimized}) => DesktopServices._(
-    window: WindowService(
-      WindowManager.instance.getCurrent()!,
-      firstFrameRasterized:
-          WidgetsBinding.instance.waitUntilFirstFrameRasterized,
-      shown: !minimized,
-    )..start(),
-    taskbar: TaskbarService(),
-    associations: WindowsAssociations(Platform.resolvedExecutable),
-  )..motion.start();
+  /// [system] the channel to the runner, which reports the system settings.
+  factory start({required bool minimized, required SystemChannel system}) =>
+      DesktopServices._(
+        window: WindowService(
+          WindowManager.instance.getCurrent()!,
+          firstFrameRasterized:
+              WidgetsBinding.instance.waitUntilFirstFrameRasterized,
+          shown: !minimized,
+        )..start(),
+        taskbar: TaskbarService(),
+        associations: WindowsAssociations(Platform.resolvedExecutable),
+        system: system..followSettings(),
+      );
 
   /// The main window.
   final WindowService window;
@@ -50,8 +54,8 @@ class DesktopServices {
   /// The registration for magnet links, torrent files and link containers.
   final WindowsAssociations associations;
 
-  /// Whether Windows asks for reduced motion.
-  final SystemMotion motion = SystemMotion();
+  /// The system settings the engine does not report.
+  final SystemChannel system;
 
   /// Starting with the system, or null where the system offers none; set up
   /// on first use.
