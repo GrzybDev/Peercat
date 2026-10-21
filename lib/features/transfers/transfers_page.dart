@@ -280,50 +280,78 @@ class _TransfersFrame extends ConsumerWidget {
 
 /// The table with the filters beside it and the details beside or below
 /// it; F11 and F12 show and hide the two.
-class _TableMode extends ConsumerStatefulWidget {
+class _TableMode extends ConsumerWidget {
   const new({required this.scope, required this.header});
 
   final String? scope;
   final List<Widget> header;
 
   @override
-  ConsumerState<_TableMode> createState() => _TableModeState();
-}
-
-class _TableModeState extends ConsumerState<_TableMode> {
-  var _details = true;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final focused = ref.watch(focusedItemProvider);
     final targets = ref.watch(tableTargetsProvider);
+    final (details, filters, below) = ref.watch(
+      settingsProvider.select(
+        (s) => (s.tableDetails, s.tableFilters, s.detailsBelow),
+      ),
+    );
     final actions = TableActions(ref, context);
+    void update(AppSettings Function(AppSettings s) change) =>
+        ref.read(settingsProvider.notifier).update(change);
     Widget button(IconData icon, String tooltip, VoidCallback onPressed) =>
         IconButton(
           tooltip: tooltip,
           onPressed: targets.isEmpty ? null : onPressed,
           icon: Icon(icon),
         );
+    Widget panel(Widget Function(ItemId focused) child) => MotionSize(
+      duration: Motion.toggle * 2,
+      alignment: below ? Alignment.topCenter : Alignment.centerLeft,
+      child: details && focused != null
+          ? child(focused)
+          : const SizedBox(width: double.infinity),
+    );
+    final table = Expanded(child: TransferTable(scope: scope));
     return CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.f11): () =>
+            update((s) => s.copyWith(tableFilters: !filters)),
         const SingleActivator(LogicalKeyboardKey.f12): () =>
-            setState(() => _details = !_details),
+            update((s) => s.copyWith(tableDetails: !details)),
       },
       child: Row(
         crossAxisAlignment: .stretch,
         children: [
-          Material(
-            color: colors.surface,
-            child: const SizedBox(width: 232, child: FilterSidebar()),
+          MotionSize(
+            duration: Motion.toggle * 2,
+            alignment: Alignment.centerLeft,
+            child: filters
+                ? Row(
+                    crossAxisAlignment: .stretch,
+                    children: [
+                      Material(
+                        color: colors.surface,
+                        child: const SizedBox(
+                          width: 232,
+                          child: FilterSidebar(),
+                        ),
+                      ),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: colors.line,
+                      ),
+                    ],
+                  )
+                : const SizedBox(height: double.infinity),
           ),
-          VerticalDivider(width: 1, thickness: 1, color: colors.line),
           Expanded(
             child: Column(
               crossAxisAlignment: .stretch,
               children: [
-                for (final part in widget.header)
+                for (final part in header)
                   if (part is! QuickFilters) part,
                 Padding(
                   padding: const EdgeInsets.fromLTRB(10, 0, 12, 6),
@@ -358,10 +386,38 @@ class _TableModeState extends ConsumerState<_TableMode> {
                       ),
                       const Spacer(),
                       IconButton(
+                        tooltip: '${strings.filtersPanel} (F11)',
+                        isSelected: filters,
+                        onPressed: () =>
+                            update((s) => s.copyWith(tableFilters: !filters)),
+                        icon: const Icon(Symbols.left_panel_open_rounded),
+                      ),
+                      IconButton(
                         tooltip: '${strings.detailsPanel} (F12)',
-                        isSelected: _details,
-                        onPressed: () => setState(() => _details = !_details),
-                        icon: const Icon(Symbols.bottom_panel_open_rounded),
+                        isSelected: details,
+                        onPressed: () =>
+                            update((s) => s.copyWith(tableDetails: !details)),
+                        icon: Icon(
+                          below
+                              ? Symbols.bottom_panel_open_rounded
+                              : Symbols.right_panel_open_rounded,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: below
+                            ? strings.detailsRightTip
+                            : strings.detailsBelowTip,
+                        onPressed: () => update(
+                          (s) => s.copyWith(
+                            detailsBelow: !below,
+                            tableDetails: true,
+                          ),
+                        ),
+                        icon: Icon(
+                          below
+                              ? Symbols.vertical_split_rounded
+                              : Symbols.horizontal_split_rounded,
+                        ),
                       ),
                       const SizedBox(width: 6),
                       const ColumnsButton(),
@@ -369,31 +425,53 @@ class _TableModeState extends ConsumerState<_TableMode> {
                   ),
                 ),
                 Divider(height: 1, thickness: 1, color: colors.line),
-                Expanded(child: TransferTable(scope: widget.scope)),
-                MotionSize(
-                  duration: Motion.toggle * 2,
-                  alignment: Alignment.topCenter,
-                  child: _details && focused != null
-                      ? Column(
-                          children: [
-                            Divider(
-                              height: 1,
-                              thickness: 1,
-                              color: colors.line,
-                            ),
-                            SizedBox(
-                              height: 320,
-                              child: DetailsPage(
-                                key: ValueKey(focused),
-                                id: focused,
-                                embedded: true,
-                                dense: true,
+                if (below) ...[
+                  table,
+                  panel(
+                    (focused) => Column(
+                      children: [
+                        Divider(height: 1, thickness: 1, color: colors.line),
+                        SizedBox(
+                          height: 320,
+                          child: DetailsPage(
+                            key: ValueKey(focused),
+                            id: focused,
+                            embedded: true,
+                            dense: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: .stretch,
+                      children: [
+                        table,
+                        panel(
+                          (focused) => Row(
+                            crossAxisAlignment: .stretch,
+                            children: [
+                              VerticalDivider(
+                                width: 1,
+                                thickness: 1,
+                                color: colors.line,
                               ),
-                            ),
-                          ],
-                        )
-                      : const SizedBox(width: double.infinity),
-                ),
+                              SizedBox(
+                                width: 420,
+                                child: DetailsPage(
+                                  key: ValueKey(focused),
+                                  id: focused,
+                                  embedded: true,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),

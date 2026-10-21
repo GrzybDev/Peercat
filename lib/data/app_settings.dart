@@ -353,6 +353,16 @@ final class const AppSettings({
   /// right.
   final bool detailsBelow = true,
 
+  /// Whether the table shows the details of the chosen item.
+  final bool tableDetails = true,
+
+  /// Whether the table shows the list of filters beside it.
+  final bool tableFilters = true,
+
+  /// The widths the user gave the table's columns; the others keep their
+  /// own.
+  final Map<TableColumn, double> tableWidths = const {},
+
   /// The columns of the desktop table, in order.
   final List<TableColumn> tableColumns = const [
     .name,
@@ -482,6 +492,17 @@ final class const AppSettings({
       grouping: pick(Grouping.values, 'grouping', .none),
       transfersView: pick(TransfersView.values, 'transfersView', .list),
       detailsBelow: json['detailsBelow'] != false,
+      tableDetails: json['tableDetails'] != false,
+      tableFilters: json['tableFilters'] != false,
+      tableWidths: {
+        if (json['tableWidths'] case final Map<String, Object?> widths)
+          for (final MapEntry(:key, :value) in widths.entries)
+            if ((TableColumn.values.asNameMap()[key], value) case (
+              final column?,
+              final num width,
+            ))
+              column: width.toDouble(),
+      },
       tableColumns: switch (json['tableColumns']) {
         // The name column cannot be hidden, so it is always first.
         final List<Object?> names => [
@@ -569,6 +590,11 @@ final class const AppSettings({
     'grouping': grouping.name,
     'transfersView': transfersView.name,
     'detailsBelow': detailsBelow,
+    'tableDetails': tableDetails,
+    'tableFilters': tableFilters,
+    'tableWidths': {
+      for (final MapEntry(:key, :value) in tableWidths.entries) key.name: value,
+    },
     'tableColumns': [for (final column in tableColumns) column.name],
     'closeAction': closeAction.name,
     'notices': {
@@ -613,6 +639,9 @@ final class const AppSettings({
   /// [grouping] how lists are grouped.
   /// [transfersView] what the desktop transfer screen shows.
   /// [detailsBelow] whether the table's details panel is below it.
+  /// [tableDetails] whether the table shows the chosen item's details.
+  /// [tableFilters] whether the table shows the list of filters.
+  /// [tableWidths] the widths the user gave the table's columns.
   /// [tableColumns] the columns of the desktop table, in order.
   /// [closeAction] what closing the window does.
   /// [notices] the events each server tells about.
@@ -651,6 +680,9 @@ final class const AppSettings({
     Grouping? grouping,
     TransfersView? transfersView,
     bool? detailsBelow,
+    bool? tableDetails,
+    bool? tableFilters,
+    Map<TableColumn, double>? tableWidths,
     List<TableColumn>? tableColumns,
     CloseAction? closeAction,
     Map<String, Set<NoticeKind>>? notices,
@@ -688,6 +720,9 @@ final class const AppSettings({
     grouping: grouping ?? this.grouping,
     transfersView: transfersView ?? this.transfersView,
     detailsBelow: detailsBelow ?? this.detailsBelow,
+    tableDetails: tableDetails ?? this.tableDetails,
+    tableFilters: tableFilters ?? this.tableFilters,
+    tableWidths: tableWidths ?? this.tableWidths,
     tableColumns: tableColumns ?? this.tableColumns,
     closeAction: closeAction ?? this.closeAction,
     notices: notices ?? this.notices,

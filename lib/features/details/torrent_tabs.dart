@@ -103,13 +103,6 @@ class TorrentOverview extends ConsumerWidget {
             value: formats.bytes(extras.uploadedEverBytes),
           ),
           Fact(
-            label: strings.factPeersGetting,
-            value: '${extras.peersGettingFromUs}',
-            note: details?.swarmLeechers == null
-                ? null
-                : strings.ofTotal(formats.count(details!.swarmLeechers!)),
-          ),
-          Fact(
             label: strings.factRatio,
             value: extras.ratio == null ? '—' : formats.ratio(extras.ratio!),
             note: strings.seedingFor(formats.duration(extras.seedingTime)),
@@ -124,18 +117,6 @@ class TorrentOverview extends ConsumerWidget {
               value: formats.duration(details.downloadingTime),
             ),
             Fact(
-              label: strings.factAvailability,
-              value: size == 0
-                  ? '—'
-                  : formats.percent(
-                      ((done + details.availableBytes) / size).clamp(0, 1),
-                    ),
-            ),
-            Fact(
-              label: strings.factPeerLimit,
-              value: '${details.options.peerLimit}',
-            ),
-            Fact(
               label: strings.factDownloadLimit,
               value: options!.downloadLimited
                   ? formats.speed(options.downloadLimit)
@@ -148,6 +129,59 @@ class TorrentOverview extends ConsumerWidget {
                   : strings.noLimit,
             ),
           ],
+        ],
+      ),
+      (
+        strings.sectionSwarm,
+        [
+          Fact(
+            label: strings.factSeeders,
+            value: '${extras.peersSendingToUs}',
+            note: details?.swarmSeeders == null
+                ? null
+                : strings.ofTotal(formats.count(details!.swarmSeeders!)),
+          ),
+          Fact(
+            label: strings.factPeersGetting,
+            value: '${extras.peersGettingFromUs}',
+            note: details?.swarmLeechers == null
+                ? null
+                : strings.ofTotal(formats.count(details!.swarmLeechers!)),
+          ),
+          if (details != null) ...[
+            Fact(
+              label: strings.factPeerLimit,
+              value: '${details.options.peerLimit}',
+            ),
+            Fact(
+              label: strings.factAvailability,
+              value: size == 0
+                  ? '—'
+                  : formats.percent(
+                      ((done + details.availableBytes) / size).clamp(0, 1),
+                    ),
+            ),
+          ],
+          if (extras.trackerHost case final host?)
+            Fact(label: strings.factTracker, value: host),
+          if (_nextAnnounce(details, now) case final next?)
+            Fact(
+              label: strings.factNextAnnounce,
+              value: formats.duration(next.difference(now)),
+              note: formats.time(next),
+            ),
+          Fact(
+            label: strings.factLastActive,
+            value: extras.lastActiveAt == null
+                ? '—'
+                : formats.moment(
+                    extras.lastActiveAt!,
+                    now,
+                    relative: ref.watch(
+                      settingsProvider.select((s) => s.relativeDates),
+                    ),
+                  ),
+          ),
         ],
       ),
       (
@@ -195,18 +229,6 @@ class TorrentOverview extends ConsumerWidget {
             value: item.finishedAt == null
                 ? '—'
                 : formats.date(item.finishedAt!),
-          ),
-          Fact(
-            label: strings.factLastActive,
-            value: extras.lastActiveAt == null
-                ? '—'
-                : formats.moment(
-                    extras.lastActiveAt!,
-                    now,
-                    relative: ref.watch(
-                      settingsProvider.select((s) => s.relativeDates),
-                    ),
-                  ),
           ),
           Fact(
             label: strings.factQueuePosition,
@@ -1601,3 +1623,11 @@ class DetailsLoading extends StatelessWidget {
     child: SizedBox.square(dimension: 28, child: CircularProgressIndicator()),
   );
 }
+
+// The soonest announce still to come among the torrent's trackers.
+DateTime? _nextAnnounce(TorrentDetails? details, DateTime now) => details
+    ?.trackers
+    .map((tracker) => tracker.nextAnnounceAt)
+    .nonNulls
+    .where((at) => at.isAfter(now))
+    .minOrNull;

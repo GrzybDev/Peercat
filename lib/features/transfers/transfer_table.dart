@@ -12,6 +12,7 @@ import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/app/widgets/state_glyph.dart';
+import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
@@ -27,7 +28,11 @@ import 'package:peercat/features/transfers/transfer_list.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
-/// The width of a column; the name column takes what the others leave.
+// A column narrower than this shows nothing useful.
+const _narrowest = 48.0;
+
+/// The width a column starts with; the name column also takes what the
+/// others leave.
 double _widthOf(TableColumn column) => switch (column) {
   .name => 280,
   .server => 120,
@@ -110,6 +115,8 @@ class _TransferTableState extends ConsumerState<TransferTable> {
   final _focus = FocusNode(debugLabel: 'transfer table');
   ItemId? _anchor;
   (ItemId, Timer)? _lastClick;
+  // Widths while a column's edge is dragged; stored once it is let go.
+  final _resizing = <TableColumn, double>{};
 
   @override
   void dispose() {
@@ -207,9 +214,12 @@ class _TransferTableState extends ConsumerState<TransferTable> {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final listing = ref.watch(listingProvider(widget.scope));
-    final (columns, sort, descending) = ref.watch(
-      settingsProvider.select((s) => (s.tableColumns, s.sort, s.descending)),
+    final (columns, sort, descending, widths) = ref.watch(
+      settingsProvider.select(
+        (s) => (s.tableColumns, s.sort, s.descending, s.tableWidths),
+      ),
     );
+    double setWidth(TableColumn c) => _resizing[c] ?? widths[c] ?? _widthOf(c);
     final ids = listing.ids.toList();
     final targets = ref.watch(tableTargetsProvider).toSet();
     final actions = TableActions(ref, context);
@@ -235,13 +245,13 @@ class _TransferTableState extends ConsumerState<TransferTable> {
             builder: (context, constraints) {
               final fixed = columns
                   .where((c) => c != .name)
-                  .fold<double>(0, (sum, c) => sum + _widthOf(c));
+                  .fold<double>(0, (sum, c) => sum + setWidth(c));
               final nameWidth = max(
-                _widthOf(.name),
+                setWidth(.name),
                 constraints.maxWidth - fixed - 16,
               );
               double widthOf(TableColumn c) =>
-                  c == .name ? nameWidth : _widthOf(c);
+                  c == .name ? nameWidth : setWidth(c);
               final total = fixed + nameWidth + 16;
               return Scrollbar(
                 controller: _horizontal,
@@ -257,6 +267,26 @@ class _TransferTableState extends ConsumerState<TransferTable> {
                           widthOf: widthOf,
                           sort: sort,
                           descending: descending,
+                          onResize: (column, delta) => setState(
+                            () => _resizing[column] = max(
+                              _narrowest,
+                              widthOf(column) + delta,
+                            ),
+                          ),
+                          onResized: (column) {
+                            final width = _resizing.remove(column);
+                            if (width == null) return;
+                            ref
+                                .read(settingsProvider.notifier)
+                                .update(
+                                  (s) => s.copyWith(
+                                    tableWidths: {
+                                      ...s.tableWidths,
+                                      column: width,
+                                    },
+                                  ),
+                                );
+                          },
                         ),
                         Divider(height: 1, thickness: 1, color: colors.line),
                         Expanded(
@@ -306,12 +336,18 @@ class _Header extends ConsumerWidget {
     required this.widthOf,
     required this.sort,
     required this.descending,
+    required this.onResize,
+    required this.onResized,
   });
 
   final List<TableColumn> columns;
   final double Function(TableColumn column) widthOf;
   final SortKey sort;
   final bool descending;
+  final void Function(TableColumn column, double delta) onResize;
+  final ValueChanged<TableColumn> onResized;
+
+  static const _edge = 8.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -319,6 +355,44 @@ class _Header extends ConsumerWidget {
     final colors = PeercatColors.of(context);
     final style = Theme.of(context).textTheme.labelMedium!
         .copyWith(color: colors.ink2);
+    Widget title(TableColumn column) => InkWell(
+      onTap: switch (_sortOf(column)) {
+        final key? =>
+          () => ref
+              .read(settingsProvider.notifier)
+              .update(
+                (s) => s.copyWith(
+                  sort: key,
+                  descending: s.sort == key ? !s.descending : key != .name,
+                ),
+              ),
+        null => null,
+      },
+      child: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Row(
+          spacing: 2,
+          children: [
+            Flexible(
+              child: Text(
+                columnTitle(strings, column),
+                maxLines: 1,
+                overflow: .ellipsis,
+                style: style,
+              ),
+            ),
+            if (_sortOf(column) == sort)
+              Icon(
+                descending
+                    ? Symbols.arrow_drop_down_rounded
+                    : Symbols.arrow_drop_up_rounded,
+                size: 18,
+                color: colors.accent,
+              ),
+          ],
+        ),
+      ),
+    );
     return Material(
       color: colors.surface,
       child: SizedBox(
@@ -329,50 +403,87 @@ class _Header extends ConsumerWidget {
             for (final column in columns)
               SizedBox(
                 width: widthOf(column),
-                child: InkWell(
-                  onTap: switch (_sortOf(column)) {
-                    final key? =>
-                      () => ref
-                          .read(settingsProvider.notifier)
-                          .update(
-                            (s) => s.copyWith(
-                              sort: key,
-                              descending: s.sort == key
-                                  ? !s.descending
-                                  : key != .name,
+                child: Row(
+                  crossAxisAlignment: .stretch,
+                  children: [
+                    Expanded(child: _movable(ref, column, title(column))),
+                    // The right edge sizes the column.
+                    MouseRegion(
+                      cursor: SystemMouseCursors.resizeColumn,
+                      child: GestureDetector(
+                        behavior: .opaque,
+                        onHorizontalDragUpdate: (details) =>
+                            onResize(column, details.delta.dx),
+                        onHorizontalDragEnd: (_) => onResized(column),
+                        child: SizedBox(
+                          width: _edge,
+                          child: Center(
+                            child: Container(
+                              width: 1,
+                              height: 14,
+                              color: colors.line2,
                             ),
                           ),
-                    null => null,
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Row(
-                      spacing: 2,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            columnTitle(strings, column),
-                            maxLines: 1,
-                            overflow: .ellipsis,
-                            style: style,
-                          ),
                         ),
-                        if (_sortOf(column) == sort)
-                          Icon(
-                            descending
-                                ? Symbols.arrow_drop_down_rounded
-                                : Symbols.arrow_drop_up_rounded,
-                            size: 18,
-                            color: colors.accent,
-                          ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
           ],
         ),
       ),
+    );
+  }
+
+  // Every column but the name, which stays first, moves when its title is
+  // dragged onto another, taking that one's place: one dragged rightwards
+  // lands after it, one dragged leftwards before it.
+  Widget _movable(WidgetRef ref, TableColumn column, Widget title) {
+    if (column == .name) return title;
+    return DragTarget<TableColumn>(
+      onWillAcceptWithDetails: (details) => details.data != column,
+      onAcceptWithDetails: (details) => ref
+          .read(settingsProvider.notifier)
+          .update(
+            (s) => s.copyWith(
+              tableColumns: [
+                for (final c in s.tableColumns)
+                  if (c == column) ...[
+                    details.data,
+                    c,
+                  ] else if (c != details.data)
+                    c,
+              ],
+            ),
+          ),
+      builder: (context, candidates, _) {
+        final colors = PeercatColors.of(context);
+        return Draggable<TableColumn>(
+          data: column,
+          axis: Axis.horizontal,
+          feedback: Material(
+            color: colors.raise,
+            elevation: 4,
+            borderRadius: BorderRadius.circular(Radii.menuItem),
+            child: SizedBox(width: widthOf(column), height: 30, child: title),
+          ),
+          childWhenDragging: Opacity(opacity: 0.4, child: title),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color: candidates.isEmpty
+                      ? Colors.transparent
+                      : colors.accent,
+                  width: 2,
+                ),
+              ),
+            ),
+            child: title,
+          ),
+        );
+      },
     );
   }
 }
@@ -667,9 +778,57 @@ final class TableActions {
     }
   }
 
+  List<DownloadItem> get _torrents => [
+    for (final item in _items.itemsOf(_targets))
+      if (item.extras is TorrentExtras) item,
+  ];
+
+  // One request per server for the links alone: the details of each torrent
+  // would bring its files and push the open panel's out of the few the
+  // client keeps.
+  Future<void> _copyMagnets() async {
+    final strings = AppLocalizations.of(context);
+    final links = <String>[];
+    for (final item in _torrents) {
+      try {
+        final details = await ref
+            .read(sessionProvider(item.id.serverId).notifier)
+            .details(item.id, scope: .overview);
+        if (details case TorrentDetails(:final magnetLink?)) {
+          links.add(magnetLink);
+        }
+      } on ClientFailure {
+        continue;
+      }
+    }
+    if (links.isEmpty || !context.mounted) return;
+    await _items.copy(links.join('\n'), strings.magnetsCopied(links.length));
+  }
+
+  void _priority(TorrentPriority priority) {
+    if (_can(.itemSpeedLimits)) {
+      unawaited(
+        _items.run(
+          _targets,
+          (ids) => SetTorrentOptions(ids, priority: priority),
+        ),
+      );
+    }
+  }
+
+  /// Shows the chosen item's details below or beside the table.
+  void properties() => ref
+      .read(settingsProvider.notifier)
+      .update((s) => s.copyWith(tableDetails: true));
+
   /// The keys of the commands.
   List<(ShortcutActivator, VoidCallback)> get shortcuts => [
     (const SingleActivator(LogicalKeyboardKey.enter), openLocal),
+    (
+      const SingleActivator(LogicalKeyboardKey.enter, control: true),
+      () => openLocal(reveal: true),
+    ),
+    (const SingleActivator(LogicalKeyboardKey.enter, alt: true), properties),
     (const SingleActivator(LogicalKeyboardKey.f3), start),
     (
       const SingleActivator(LogicalKeyboardKey.f3, shift: true),
@@ -750,8 +909,17 @@ final class TableActions {
       ),
       MenuItemButton(
         leadingIcon: const Icon(Symbols.folder_open_rounded, size: 18),
+        shortcut: const SingleActivator(
+          LogicalKeyboardKey.enter,
+          control: true,
+        ),
         onPressed: local ? () => openLocal(reveal: true) : null,
         child: Text(strings.actionOpenFolder),
+      ),
+      MenuItemButton(
+        leadingIcon: const Icon(Symbols.content_copy_rounded, size: 18),
+        onPressed: _torrents.isEmpty ? null : () => unawaited(_copyMagnets()),
+        child: Text(strings.copyMagnetLinks),
       ),
       const Divider(height: 8),
       item(
@@ -776,6 +944,30 @@ final class TableActions {
         shortcut: const SingleActivator(LogicalKeyboardKey.f4),
       ),
       const Divider(height: 8),
+      SubmenuButton(
+        leadingIcon: const Icon(Symbols.low_priority_rounded, size: 18),
+        menuChildren: [
+          for (final (priority, icon, label) in [
+            (
+              TorrentPriority.high,
+              Symbols.keyboard_double_arrow_up_rounded,
+              strings.priorityHigh,
+            ),
+            (
+              TorrentPriority.normal,
+              Symbols.drag_handle_rounded,
+              strings.priorityNormal,
+            ),
+            (
+              TorrentPriority.low,
+              Symbols.keyboard_double_arrow_down_rounded,
+              strings.priorityLow,
+            ),
+          ])
+            item(icon, label, .itemSpeedLimits, () => _priority(priority)),
+        ],
+        child: Text(strings.priority),
+      ),
       SubmenuButton(
         leadingIcon: const Icon(Symbols.format_list_numbered_rounded, size: 18),
         menuChildren: [
@@ -868,6 +1060,13 @@ final class TableActions {
         .removeWithData,
         _removeWithData,
         shortcut: const SingleActivator(LogicalKeyboardKey.delete, shift: true),
+      ),
+      const Divider(height: 8),
+      MenuItemButton(
+        leadingIcon: const Icon(Symbols.tune_rounded, size: 18),
+        shortcut: const SingleActivator(LogicalKeyboardKey.enter, alt: true),
+        onPressed: single ? properties : null,
+        child: Text(strings.properties),
       ),
     ];
   }

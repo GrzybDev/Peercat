@@ -1108,6 +1108,23 @@
   "actionRename": "Rename…",
   "actionOpen": "Open",
   "actionOpenFolder": "Open folder",
+  "copyMagnetLinks": "Copy magnet link",
+  "magnetsCopied": "{count, plural, =1{Magnet link copied} other{{count} magnet links copied}}",
+  "@magnetsCopied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "priority": "Priority",
+  "properties": "Properties",
+  "filtersPanel": "Filters panel",
+  "detailsBelowTip": "Details below the table",
+  "detailsRightTip": "Details beside the table",
+  "sectionSwarm": "Swarm and tracker",
+  "factTracker": "Tracker",
+  "factNextAnnounce": "Next announce",
   "openNotMapped": "No path mapping says where {server} keeps its files on this computer.",
   "@openNotMapped": {
     "placeholders": {

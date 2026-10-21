@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/gestures.dart' show kDoubleTapTimeout, kSecondaryButton;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kDoubleTapTimeout, kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +32,7 @@ FakeClient _client() =>
           Capability.startStop,
           Capability.remove,
           Capability.queueMove,
+          Capability.itemSpeedLimits,
         },
       )
       ..results.add(
@@ -208,6 +210,112 @@ void main() {
       isNull,
       reason: 'no mapping covers /srv',
     );
+  });
+
+  testWidgets('a column grows by its edge and moves by its title, and both '
+      'are kept', (tester) async {
+    final (_, container) = await _open(tester);
+    final size = find.text('Size');
+    final before = tester.getSize(
+      find.ancestor(of: size, matching: find.byType(SizedBox)).first,
+    );
+
+    // The edge sits at the right end of the column.
+    await tester.dragFrom(
+      tester.getTopRight(find.byType(DragTarget<TableColumn>).at(1)) +
+          const Offset(4, 15),
+      const Offset(40, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      container.read(settingsProvider).tableWidths[TableColumn.size],
+      closeTo(84 + 40, 3),
+    );
+
+    final drag = await tester.startGesture(tester.getCenter(size));
+    await drag.moveBy(const Offset(-20, 0));
+    await drag.moveTo(tester.getCenter(find.text('Server')));
+    await drag.up();
+    await tester.pumpAndSettle();
+
+    expect(container.read(settingsProvider).tableColumns.take(3), [
+      TableColumn.name,
+      TableColumn.size,
+      TableColumn.server,
+    ]);
+    expect(before.height, 30);
+  });
+
+  testWidgets('the menu copies magnet links, sets the priority and opens the '
+      'properties', (tester) async {
+    final (client, container) = await _open(tester);
+    client.itemDetails['a'] = TorrentDetails(
+      item: torrent('a', name: 'Alpha'),
+      files: const [],
+      trackers: const [],
+      peers: const [],
+      options: const TorrentOptions(
+        downloadLimited: false,
+        downloadLimit: 0,
+        uploadLimited: false,
+        uploadLimit: 0,
+        ratioMode: .global,
+        ratioLimit: 2,
+        idleMode: .global,
+        idleLimit: Duration(minutes: 30),
+        peerLimit: 50,
+        priority: .normal,
+        honorsSessionLimits: true,
+        queuePosition: 0,
+      ),
+      magnetLink: 'magnet:?xt=urn:btih:a&dn=Alpha',
+    );
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    container
+        .read(settingsProvider.notifier)
+        .update((s) => s.copyWith(tableDetails: false));
+
+    await tester.tap(find.text('Alpha').first, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy magnet link'));
+    await tester.pumpAndSettle();
+    expect(copied, 'magnet:?xt=urn:btih:a&dn=Alpha');
+
+    await tester.tap(find.text('Alpha').first, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Priority'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('High'));
+    await tester.pumpAndSettle();
+    final options = client.commands.whereType<SetTorrentOptions>().single;
+    expect(options.priority, TorrentPriority.high);
+    expect(options.ids, [const ItemId('nas', 'a')]);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).tableDetails, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).tableFilters, isFalse);
   });
 }
 
