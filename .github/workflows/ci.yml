@@ -138,30 +138,55 @@ jobs:
         include:
           - runner: ubuntu-24.04
             arch: x64
+            channel: stable
+          # Flutter publishes Linux SDKs for x64 only; on master the action
+          # clones the version's tag instead.
           - runner: ubuntu-24.04-arm
             arch: arm64
+            channel: master
     runs-on: ${{ matrix.runner }}
+    # Ubuntu 22.04's glibc 2.35, not the runner's 2.39, sets the oldest
+    # system Peercat starts on.
+    container: ubuntu:22.04@sha256:0a9887931b0e38af2e3487ed39e29436b0535c4f3f52e57745baaf79d1898956
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
       # GTK 3, X11 and Xi are what the window and tray plugins compile
       # against, libsecret what the secure storage does; git, curl, jq, unzip
       # and xz are what the Flutter action and Flutter need.
       - name: Install the Linux toolchain
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
-            libx11-dev libxi-dev liblzma-dev
+          apt-get update
+          apt-get install -y ca-certificates curl git jq unzip xz-utils clang cmake ninja-build \
+            pkg-config libgtk-3-dev libx11-dev libxi-dev liblzma-dev libsecret-1-dev
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
+          channel: ${{ matrix.channel }}
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+
+      # The SDK keeps the owner its archive gives it, so git, which Flutter
+      # runs, refuses the folder to the container's root.
+      - run: git config --global --add safe.directory "$FLUTTER_ROOT"
 
       - run: flutter build linux --release --split-debug-info=build/symbols
       - run: >-
           dart run tool/size_check.dart linux-${{ matrix.arch }}-bundle
           build/linux/${{ matrix.arch }}/release/bundle
+
+      # Velopack's library is left out: it loads only to update, and
+      # Velopack builds it against glibc 2.39.
+      - name: Check that the build needs no glibc newer than 2.35
+        run: |
+          bundle="build/linux/${{ matrix.arch }}/release/bundle"
+          if find "$bundle" -type f \( -name peercat -o -name '*.so' \) ! -name libvelopack_libc.so \
+              -exec objdump -T {} + | grep -E 'GLIBC_2\.(3[6-9]|[4-9][0-9])'; then
+            echo "::error::The build needs a glibc newer than 2.35"
+            exit 1
+          fi
