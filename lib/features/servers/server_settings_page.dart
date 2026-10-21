@@ -34,13 +34,26 @@ enum SettingsPart {
   queue,
 
   /// When a daemon stops seeding.
-  seeding;
+  seeding,
+
+  /// A daemon's port, encryption and peer protocols.
+  network,
+
+  /// The addresses a daemon refuses.
+  blocklist;
 
   /// The parts a server's settings have.
   ///
   /// [settings] the settings.
   static List<SettingsPart> of(ServerSettings settings) => switch (settings) {
-    DaemonSettings() => [.downloading, .speed, .queue, .seeding],
+    DaemonSettings() => [
+      .downloading,
+      .speed,
+      .queue,
+      .seeding,
+      .network,
+      .blocklist,
+    ],
   };
 
   /// The part's name.
@@ -51,6 +64,8 @@ enum SettingsPart {
     .speed => strings.daemonSpeed,
     .queue => strings.daemonQueue,
     .seeding => strings.daemonSeeding,
+    .network => strings.daemonNetwork,
+    .blocklist => strings.daemonBlocklist,
   };
 
   /// The part's name as the title of its own page.
@@ -68,6 +83,8 @@ enum SettingsPart {
           .downloading => Symbols.download_rounded,
           .queue => Symbols.format_list_numbered_rounded,
           .seeding => Symbols.upload_rounded,
+          .network => Symbols.lan_rounded,
+          .blocklist => Symbols.block_rounded,
           .speed => Symbols.speed_rounded,
         }, size: size);
 }

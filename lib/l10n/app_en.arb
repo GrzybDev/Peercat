@@ -1651,6 +1651,8 @@
   "daemonSpeedPage": "Speed",
   "daemonQueue": "Queue",
   "daemonSeeding": "Seeding",
+  "daemonNetwork": "Network",
+  "daemonBlocklist": "Blocklist",
   "incompleteIn": "unfinished in {folder}",
   "@incompleteIn": {
     "placeholders": {
@@ -1711,6 +1713,30 @@
   "@idleSummary": {
     "placeholders": {
       "time": {
+        "type": "String"
+      }
+    }
+  },
+  "portSummary": "Port {port}",
+  "@portSummary": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "encryptionAllowedSummary": "encryption allowed",
+  "encryptionPreferredSummary": "encryption preferred",
+  "encryptionRequiredSummary": "encryption required",
+  "blocklistOn": "On",
+  "blocklistOff": "Off",
+  "blocklistEntries": "{count, plural, =0{no entries} =1{1 entry} other{{formatted} entries}}",
+  "@blocklistEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "formatted": {
         "type": "String"
       }
     }
@@ -1813,6 +1839,49 @@
   "stopAtRatioHint": "for torrents with the global limit",
   "stopWhenIdle": "Stop when idle for",
   "seedingNote": "A torrent's own limits in its details come before these.",
+  "incomingPort": "Incoming port",
+  "testPort": "Test port",
+  "portOpen": "{protocol} open",
+  "@portOpen": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "portClosed": "{protocol} closed",
+  "@portClosed": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "portUnknown": "{protocol} unknown",
+  "@portUnknown": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "portClosedHint": "Peers cannot connect from outside. Check the port forwarding on the router, or switch on port forwarding below.",
+  "randomPort": "Random port at start",
+  "portForwarding": "Port forwarding",
+  "encryption": "Encryption",
+  "encryptionAllowed": "Allowed",
+  "encryptionAllowedHint": "takes both",
+  "encryptionPreferred": "Preferred",
+  "encryptionPreferredHint": "picks encrypted",
+  "encryptionRequired": "Required",
+  "encryptionRequiredHint": "encrypted only",
+  "peersInAll": "Peers in all",
+  "peersPerTorrent": "Per torrent",
+  "useBlocklist": "Use the blocklist",
+  "blocklistAddress": "Blocklist address",
+  "updateBlocklist": "Update",
+  "blocklistUpdated": "The blocklist is up to date",
+  "blocklistNote": "The daemon downloads the list itself; an update takes up to a few minutes.",
   "noTotals": "This server does not report what it moved in all.",
   "rowDownloaded": "Downloaded",
   "rowUploaded": "Uploaded",

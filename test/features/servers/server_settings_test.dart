@@ -43,6 +43,33 @@ void main() {
       (container.read(serverSettingsProvider(id)).value! as DaemonSettings)
           .options;
 
+  testWidgets('the daemon parts show their values, and a choice reaches the '
+      'daemon at once', (tester) async {
+    final container = await open(tester, '/servers/demo-nas/settings');
+
+    expect(find.text('Port 51413 · encryption preferred'), findsOneWidget);
+    expect(find.text('On · 412,803 entries'), findsOneWidget);
+
+    await tester.tap(find.text('Network'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Required'));
+    await tester.pumpAndSettle();
+
+    expect(daemon(container, 'demo-nas').encryption, Encryption.required);
+  });
+
+  testWidgets('the port test tells IPv4 and IPv6 apart and says what to '
+      'check when one is closed', (tester) async {
+    await open(tester, '/servers/demo-nas/settings/network');
+
+    await tester.tap(find.text('Test port'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('IPv4 open'), findsOneWidget);
+    expect(find.text('IPv6 closed'), findsOneWidget);
+    expect(find.textContaining('port forwarding on the router'), findsOne);
+  });
+
   testWidgets('a day joins the slow mode schedule by its button', (
     tester,
   ) async {

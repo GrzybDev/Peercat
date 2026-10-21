@@ -8,15 +8,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
+import 'package:peercat/app/widgets/choice_tiles.dart';
 import 'package:peercat/app/widgets/dialog_controllers.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/number_stepper.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/app/widgets/turtle_icon.dart';
+import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/server_settings.dart';
 import 'package:peercat/features/servers/server_settings_page.dart';
+import 'package:peercat/features/servers/server_settings_provider.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
@@ -73,6 +76,20 @@ String partSummary(
       if (o.idleLimited ?? false)
         strings.idleSummary(formats.duration(o.idleLimit ?? .zero)),
     ],
+    .network => [
+      strings.portSummary(o.peerPort ?? 0),
+      _encryptionSummary(strings, o.encryption),
+    ],
+    .blocklist => [
+      if (o.blocklistEnabled ?? false) ...[
+        strings.blocklistOn,
+        strings.blocklistEntries(
+          settings.blocklistSize,
+          formats.count(settings.blocklistSize),
+        ),
+      ] else
+        strings.blocklistOff,
+    ],
   };
   return parts.join(' · ');
 }
@@ -109,6 +126,8 @@ class DaemonPart extends ConsumerWidget {
       .speed => _Speed(settings: settings, set: set),
       .queue => _Queue(settings: settings, set: set),
       .seeding => _Seeding(settings: settings, set: set),
+      .network => _Network(id: id, settings: settings, set: set),
+      .blocklist => _Blocklist(id: id, settings: settings, set: set),
     };
   }
 }
@@ -1078,6 +1097,420 @@ class _OptionalStepper extends StatelessWidget {
   }
 }
 
+/// The port with its test, encryption, peer protocols and the peer limits.
+class _Network extends ConsumerStatefulWidget {
+  const new({required this.id, required this.settings, required this.set});
+
+  final String id;
+  final DaemonSettings settings;
+  final _Set set;
+
+  @override
+  ConsumerState<_Network> createState() => _NetworkState();
+}
+
+class _NetworkState extends ConsumerState<_Network> {
+  late final TextEditingController _port = TextEditingController(
+    text: '${widget.settings.options.peerPort ?? ''}',
+  );
+  ({PortCheck ipv4, PortCheck ipv6})? _test;
+  var _testing = false;
+
+  @override
+  void didUpdateWidget(_Network old) {
+    super.didUpdateWidget(old);
+    final port = '${widget.settings.options.peerPort ?? ''}';
+    if (port != '${old.settings.options.peerPort ?? ''}') _port.text = port;
+  }
+
+  @override
+  void dispose() {
+    _port.dispose();
+    super.dispose();
+  }
+
+  Future<void> _testPort() async {
+    final notifier = ref.read(serverSettingsProvider(widget.id).notifier);
+    if (notifier.client case final PortTestSource client) {
+      await _runTest(client);
+    }
+  }
+
+  Future<void> _runTest(PortTestSource client) async {
+    setState(() {
+      _testing = true;
+      _test = null;
+    });
+    Future<PortCheck> test({required bool ipv6}) =>
+        client.testPort(ipv6: ipv6).catchError((Object _) => PortCheck.unknown);
+    final [ipv4, ipv6] = await Future.wait([
+      test(ipv6: false),
+      test(ipv6: true),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _testing = false;
+      _test = (ipv4: ipv4, ipv6: ipv6);
+    });
+  }
+
+  void _savePort(String text) {
+    final port = int.tryParse(text.trim());
+    if (port == null || port < 1 || port > 65535) {
+      _port.text = '${widget.settings.options.peerPort ?? ''}';
+      return;
+    }
+    if (port == widget.settings.options.peerPort) return;
+    setState(() => _test = null);
+    widget.set(DaemonOptions(peerPort: port));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final o = widget.settings.options;
+    final set = widget.set;
+    final test = _test;
+    Widget protocol(
+      String name, {
+      required bool? value,
+      required ValueChanged<bool> onChanged,
+    }) => SwitchListTile(
+      title: Text(name),
+      value: value ?? false,
+      onChanged: value == null ? null : onChanged,
+    );
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        Overline(strings.incomingPort),
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _port,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: PeercatTypography.mono,
+                onSubmitted: _savePort,
+                onTapOutside: (_) => _savePort(_port.text),
+              ),
+            ),
+            FilledButton.tonalIcon(
+              onPressed: _testing ? null : () => unawaited(_testPort()),
+              icon: _testing
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Symbols.network_check_rounded),
+              label: Text(strings.testPort),
+            ),
+          ],
+        ),
+        MotionSize(
+          duration: Motion.toggle,
+          child: test == null
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Column(
+                    crossAxisAlignment: .stretch,
+                    spacing: 8,
+                    children: [
+                      Row(
+                        spacing: 10,
+                        children: [
+                          Expanded(
+                            child: _PortResult('IPv4', test.ipv4, colors),
+                          ),
+                          Expanded(
+                            child: _PortResult('IPv6', test.ipv6, colors),
+                          ),
+                        ],
+                      ),
+                      if (test.ipv4 == .closed || test.ipv6 == .closed)
+                        Text(
+                          strings.portClosedHint,
+                          style: Theme.of(context).textTheme.bodySmall!
+                              .copyWith(color: colors.muted),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+        const SizedBox(height: Spacing.cardGap),
+        GroupCard(
+          children: [
+            SwitchListTile(
+              title: Text(strings.randomPort),
+              value: o.randomPortOnStart ?? false,
+              onChanged: (value) =>
+                  set(DaemonOptions(randomPortOnStart: value)),
+            ),
+            SwitchListTile(
+              title: Text(strings.portForwarding),
+              subtitle: const Text('UPnP / NAT-PMP'),
+              value: o.portForwarding ?? false,
+              onChanged: (value) => set(DaemonOptions(portForwarding: value)),
+            ),
+          ],
+        ),
+        Overline(strings.encryption),
+        ChoiceTiles<Encryption>(
+          selected: o.encryption,
+          onSelected: (value) => set(DaemonOptions(encryption: value)),
+          choices: [
+            Choice(
+              value: .allowed,
+              icon: Symbols.lock_open_rounded,
+              title: strings.encryptionAllowed,
+              subtitle: strings.encryptionAllowedHint,
+            ),
+            Choice(
+              value: .preferred,
+              icon: Symbols.lock_rounded,
+              title: strings.encryptionPreferred,
+              subtitle: strings.encryptionPreferredHint,
+            ),
+            Choice(
+              value: .required,
+              icon: Symbols.enhanced_encryption_rounded,
+              title: strings.encryptionRequired,
+              subtitle: strings.encryptionRequiredHint,
+            ),
+          ],
+        ),
+        const SizedBox(height: Spacing.cardGap),
+        GroupCard(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: protocol(
+                    'PEX',
+                    value: o.peerExchange,
+                    onChanged: (v) => set(DaemonOptions(peerExchange: v)),
+                  ),
+                ),
+                Expanded(
+                  child: protocol(
+                    'DHT',
+                    value: o.dht,
+                    onChanged: (v) => set(DaemonOptions(dht: v)),
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: protocol(
+                    'LPD',
+                    value: o.localPeerDiscovery,
+                    onChanged: (v) => set(DaemonOptions(localPeerDiscovery: v)),
+                  ),
+                ),
+                Expanded(
+                  child: protocol(
+                    'µTP',
+                    value: o.utp,
+                    onChanged: (v) => set(DaemonOptions(utp: v)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: Spacing.cardGap),
+        GroupCard(
+          children: [
+            StepperRow(
+              icon: Symbols.groups_rounded,
+              title: strings.peersInAll,
+              stepper: NumberStepper(
+                value: o.peerLimit ?? 0,
+                format: (value) => '$value',
+                step: 10,
+                min: 1,
+                onChanged: (value) =>
+                    set(DaemonOptions(peerLimit: value.toInt())),
+              ),
+            ),
+            StepperRow(
+              icon: Symbols.person_rounded,
+              title: strings.peersPerTorrent,
+              stepper: NumberStepper(
+                value: o.peerLimitPerTorrent ?? 0,
+                format: (value) => '$value',
+                step: 5,
+                min: 1,
+                onChanged: (value) =>
+                    set(DaemonOptions(peerLimitPerTorrent: value.toInt())),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _PortResult extends StatelessWidget {
+  const new(this.protocol, this.check, this.colors);
+
+  final String protocol;
+  final PortCheck check;
+  final PeercatColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final (
+      Color background,
+      Color foreground,
+      IconData icon,
+      String label,
+    ) = switch (check) {
+      .open => (
+        colors.goodSoft,
+        colors.goodText,
+        Symbols.check_circle_rounded,
+        strings.portOpen(protocol),
+      ),
+      .closed => (
+        colors.attnSoft,
+        colors.attnText,
+        Symbols.warning_rounded,
+        strings.portClosed(protocol),
+      ),
+      .unknown => (
+        colors.sunk,
+        colors.muted,
+        Symbols.help_rounded,
+        strings.portUnknown(protocol),
+      ),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(Radii.field),
+      ),
+      child: Row(
+        spacing: 8,
+        children: [
+          Icon(icon, size: 18, color: foreground, fill: 1),
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge!
+                  .copyWith(color: foreground, fontWeight: .w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Whether the blocklist applies, its size, its address and an update on
+/// request.
+class _Blocklist extends ConsumerStatefulWidget {
+  const new({required this.id, required this.settings, required this.set});
+
+  final String id;
+  final DaemonSettings settings;
+  final _Set set;
+
+  @override
+  ConsumerState<_Blocklist> createState() => _BlocklistState();
+}
+
+class _BlocklistState extends ConsumerState<_Blocklist> {
+  var _updating = false;
+
+  Future<void> _update() async {
+    setState(() => _updating = true);
+    final updated = await changeSettings(
+      context,
+      ref,
+      widget.id,
+      const UpdateBlocklist(),
+    );
+    if (!mounted) return;
+    setState(() => _updating = false);
+    if (updated) {
+      final strings = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(strings.blocklistUpdated)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final formats = Formats.of(context);
+    final settings = widget.settings;
+    final o = settings.options;
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        const SizedBox(height: Spacing.cardGap),
+        GroupCard(
+          children: [
+            SwitchListTile(
+              secondary: const Icon(Symbols.block_rounded),
+              title: Text(strings.useBlocklist),
+              subtitle: Text(
+                strings.blocklistEntries(
+                  settings.blocklistSize,
+                  formats.count(settings.blocklistSize),
+                ),
+              ),
+              value: o.blocklistEnabled ?? false,
+              onChanged: (value) =>
+                  widget.set(DaemonOptions(blocklistEnabled: value)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+              child: Row(
+                spacing: 10,
+                children: [
+                  Expanded(
+                    child: PathField(
+                      path: o.blocklistUrl ?? '',
+                      icon: Symbols.link_rounded,
+                      title: strings.blocklistAddress,
+                      onChanged: (url) =>
+                          widget.set(DaemonOptions(blocklistUrl: url)),
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: _updating ? null : () => unawaited(_update()),
+                    icon: const Icon(Symbols.refresh_rounded),
+                    label: Text(strings.updateBlocklist),
+                  ),
+                ],
+              ),
+            ),
+            MotionSize(
+              duration: Motion.toggle,
+              child: _updating
+                  ? const LinearProgressIndicator()
+                  : const SizedBox(width: double.infinity),
+            ),
+          ],
+        ),
+        SettingsNote(strings.blocklistNote),
+      ],
+    );
+  }
+}
+
 /// A path or address on the server; a tap edits it.
 class PathField extends StatelessWidget {
   /// Creates the field.
@@ -1272,6 +1705,14 @@ String _dayRanges(AppLocalizations strings, Set<int> days) {
   }
   return ranges.join(', ').toLowerCase();
 }
+
+String _encryptionSummary(AppLocalizations strings, Encryption? encryption) =>
+    switch (encryption) {
+      .allowed => strings.encryptionAllowedSummary,
+      .preferred => strings.encryptionPreferredSummary,
+      .required => strings.encryptionRequiredSummary,
+      null => '',
+    };
 
 String _baseName(String path) {
   final parts = path.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty);
