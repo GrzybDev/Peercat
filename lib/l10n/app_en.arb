@@ -1657,6 +1657,7 @@
   "daemonTrackers": "Default trackers",
   "daemonInfo": "About the daemon",
   "jdGeneral": "Downloads",
+  "jdAccounts": "Accounts",
   "incompleteIn": "unfinished in {folder}",
   "@incompleteIn": {
     "placeholders": {
@@ -1924,6 +1925,23 @@
   "simultaneousDownloads": "Simultaneous downloads",
   "perHostDownloads": "Per file host",
   "speedLimit": "Speed limit",
+  "premiumAccounts": "Premium accounts",
+  "accountCount": "{count, plural, =0{no accounts} =1{1 account} other{{count} accounts}}",
+  "@accountCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountProblems": "{count, plural, =1{1 needs attention} other{{count} need attention}}",
+  "@accountProblems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "reconnect": "Reconnect",
   "reconnectHint": "a new IP address from the provider through the router",
   "reconnectNow": "Now",
@@ -1933,6 +1951,56 @@
   "autoReconnectHint": "when a file host makes downloads wait",
   "clipboardMonitoring": "Watch the clipboard",
   "clipboardMonitoringHint": "on the computer with JDownloader",
+  "useAccounts": "Download with premium accounts",
+  "useAccountsHint": "off, every file host is used as a guest",
+  "addAccount": "Add account",
+  "accountsNote": "Passwords never come back from the server; “Change login” asks for them anew.",
+  "accountValidUntil": "valid until {date}",
+  "@accountValidUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "noEnd": "no end date",
+  "noTrafficLimit": "no traffic limit",
+  "trafficLeft": "{left} of {total} left",
+  "@trafficLeft": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "accountExpired": "The account has expired",
+  "accountExpiredOn": "The account expired on {date}",
+  "@accountExpiredOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "accountInvalid": "The file host did not take the login",
+  "accountWaiting": "Resting for a while",
+  "accountFailed": "The account could not be checked",
+  "refreshAccount": "Refresh",
+  "changeLogin": "Change login",
+  "changeLoginTitle": "Change login",
+  "fileHost": "File host",
+  "removeAccountTitle": "Remove the account at {host}?",
+  "@removeAccountTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "removeAccountBody": "JDownloader forgets the account and its password; downloads from this file host go on as a guest.",
   "noTotals": "This server does not report what it moved in all.",
   "rowDownloaded": "Downloaded",
   "rowUploaded": "Uploaded",

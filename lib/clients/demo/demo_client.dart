@@ -17,7 +17,12 @@ import 'package:peercat/domain/server_settings.dart';
 /// Its transfers move on with time and obey commands; nothing leaves the
 /// device.
 final class DemoClient
-    implements DownloadClient, CaptchaSource, SettingsSource, PortTestSource {
+    implements
+        DownloadClient,
+        CaptchaSource,
+        SettingsSource,
+        PortTestSource,
+        AccountHostsSource {
   /// Creates the server.
   ///
   /// [serverId] the id of the server profile.
@@ -101,6 +106,31 @@ final class DemoClient
     autoReconnect: true,
     clipboardMonitoring: true,
   );
+  final _accounts = <PremiumAccount>[
+    PremiumAccount(
+      id: '1',
+      host: 'cloud.example.net',
+      username: 'whiskers',
+      enabled: true,
+      validUntil: DateTime.utc(2026, 12, 31),
+      trafficLeft: 588 * _gigabyte,
+      trafficMax: 1000 * _gigabyte,
+    ),
+    PremiumAccount(
+      id: '2',
+      host: 'files.example.org',
+      username: 'whiskers',
+      enabled: true,
+      problem: .expired,
+      validUntil: DateTime.utc(2026, 10, 2),
+    ),
+    const PremiumAccount(
+      id: '3',
+      host: 'audiohost.example',
+      username: 'whiskers@example.org',
+      enabled: true,
+    ),
+  ];
   var _nextId = 1000;
 
   static const _gigabyte = 1000000000;
@@ -164,6 +194,7 @@ final class DemoClient
               .extraction,
               .globalStartStop,
               .serverSettings,
+              .accounts,
             },
       route: switch (server) {
         .nas => 'http://192.168.1.20:9091/transmission/rpc',
@@ -346,6 +377,26 @@ final class DemoClient
       case SetJDownloaderOptions(:final options):
         _onlyPackages(Capability.serverSettings);
         _jdownloader = _jdownloader.merge(options);
+      case AddPremiumAccount(:final host, :final username):
+        _onlyPackages(Capability.accounts);
+        _accounts.add(
+          PremiumAccount(
+            id: '${_nextId++}',
+            host: host,
+            username: username,
+            enabled: true,
+          ),
+        );
+      case SetAccountsEnabled(:final ids, :final enabled):
+        _editAccounts(ids, (account) => _account(account, enabled: enabled));
+      case RefreshAccounts(:final ids):
+        _editAccounts(ids, (account) => account);
+      case RemoveAccounts(:final ids):
+        _onlyPackages(Capability.accounts);
+        _accounts.removeWhere((account) => ids.contains(account.id));
+      case ChangeAccountLogin(:final id, :final username):
+        // A new login makes the file host check the account afresh.
+        _editAccounts([id], (account) => _account(account, username: username));
       case ReconnectNow():
         _onlyPackages(Capability.serverSettings);
       case ControlDownloads(:final control):
@@ -484,6 +535,32 @@ final class DemoClient
       ? _daemon.uploadLimit
       : null;
 
+  void _editAccounts(
+    List<String> ids,
+    PremiumAccount Function(PremiumAccount account) edit,
+  ) {
+    _onlyPackages(Capability.accounts);
+    for (final (index, account) in _accounts.indexed.toList()) {
+      if (ids.contains(account.id)) _accounts[index] = edit(account);
+    }
+  }
+
+  static PremiumAccount _account(
+    PremiumAccount account, {
+    bool? enabled,
+    String? username,
+  }) => PremiumAccount(
+    id: account.id,
+    host: account.host,
+    username: username ?? account.username,
+    enabled: enabled ?? account.enabled,
+    problem: username == null ? account.problem : null,
+    problemText: username == null ? account.problemText : null,
+    validUntil: username == null ? account.validUntil : null,
+    trafficLeft: account.trafficLeft,
+    trafficMax: account.trafficMax,
+  );
+
   @override
   Future<ServerSettings> settings() async => _isTorrents
       ? DaemonSettings(
@@ -494,7 +571,7 @@ final class DemoClient
           blocklistSize: server == .nas ? 412803 : 0,
           configDir: '/var/lib/transmission/.config/transmission-daemon',
         )
-      : JDownloaderSettings(options: _jdownloader);
+      : JDownloaderSettings(options: _jdownloader, accounts: [..._accounts]);
 
   @override
   Future<PortCheck> testPort({required bool ipv6}) async {
@@ -504,6 +581,18 @@ final class DemoClient
       (.nas, true) => .closed,
       _ => .unknown,
     };
+  }
+
+  @override
+  Future<List<String>> accountHosts() async {
+    _onlyPackages(Capability.accounts);
+    return const [
+      'audiohost.example',
+      'cloud.example.net',
+      'files.example.org',
+      'storage.example.com',
+      'videohost.example',
+    ];
   }
 
   _Torrent _torrent(ItemId id) =>

@@ -100,6 +100,36 @@ void main() {
     expect(nextSlowStart(now, from, const {}), isNull);
   });
 
+  testWidgets('an account added through the dialog joins the list, and its '
+      'switch reaches JDownloader', (tester) async {
+    final container = await open(
+      tester,
+      '/servers/demo-computer/settings/accounts',
+    );
+
+    await tester.tap(find.text('Add account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'storage.example.com');
+    await tester.enterText(find.byType(TextField).at(1), 'whiskers');
+    await tester.enterText(find.byType(TextField).at(2), 'purr');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('storage.example.com'), findsOneWidget);
+    expect(find.text('The account expired on 10/2/2026'), findsOneWidget);
+
+    await tester.tap(find.byType(Switch).at(1));
+    await tester.pumpAndSettle();
+
+    final accounts =
+        (container.read(serverSettingsProvider('demo-computer')).value!
+                as JDownloaderSettings)
+            .accounts;
+    expect(accounts.first.enabled, isFalse);
+    expect(accounts.last.host, 'storage.example.com');
+  });
+
   testWidgets('a change the server refuses takes back its value and says '
       'why', (tester) async {
     final nas = _SettingsClient();

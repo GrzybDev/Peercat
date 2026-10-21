@@ -53,7 +53,10 @@ enum SettingsPart {
   info,
 
   /// JDownloader's downloads, limit, reconnection and clipboard.
-  general;
+  general,
+
+  /// JDownloader's premium accounts.
+  accounts;
 
   /// The parts a server's settings have.
   ///
@@ -70,7 +73,7 @@ enum SettingsPart {
       if (options.defaultTrackers != null) .trackers,
       .info,
     ],
-    JDownloaderSettings() => const [.general],
+    JDownloaderSettings() => const [.general, .accounts],
   };
 
   /// The part's name.
@@ -87,6 +90,7 @@ enum SettingsPart {
     .trackers => strings.daemonTrackers,
     .info => strings.daemonInfo,
     .general => strings.jdGeneral,
+    .accounts => strings.jdAccounts,
   };
 
   /// The part's name as the title of its own page.
@@ -110,6 +114,7 @@ enum SettingsPart {
           .trackers => Symbols.campaign_rounded,
           .info => Symbols.info_rounded,
           .general => Symbols.tune_rounded,
+          .accounts => Symbols.verified_rounded,
           .speed => Symbols.speed_rounded,
         }, size: size);
 }
@@ -436,10 +441,10 @@ class PartBody extends StatelessWidget {
       settings: settings,
       part: part,
     ),
-    final JDownloaderSettings settings => GeneralPart(
-      id: id,
-      settings: settings,
-    ),
+    final JDownloaderSettings settings =>
+      part == .accounts
+          ? AccountsPart(id: id, settings: settings)
+          : GeneralPart(id: id, settings: settings),
   };
 }
 

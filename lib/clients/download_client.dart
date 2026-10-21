@@ -115,6 +115,12 @@ abstract interface class PortTestSource {
   Future<PortCheck> testPort({required bool ipv6});
 }
 
+/// A client whose server keeps accounts at file hosts.
+abstract interface class AccountHostsSource {
+  /// Fetches the file hosts the server takes accounts for.
+  Future<List<String>> accountHosts();
+}
+
 /// Why a request to a server failed.
 sealed class ClientFailure implements Exception {
   /// Creates the failure.

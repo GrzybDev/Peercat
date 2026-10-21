@@ -1042,6 +1042,104 @@ void main() {
         ],
       );
     });
+
+    test('lists premium accounts with their traffic, end and problem, and '
+        'manages them by id', () async {
+      final device = _FakeTransport(
+        reachesDevice: true,
+        answer: (path, params) async => switch (path) {
+          '/config/list' => <Object?>[],
+          '/accountsV2/listAccounts' => [
+            {
+              'uuid': 1792400000001,
+              'hostname': 'cloud.example.net',
+              'username': 'whiskers',
+              'enabled': true,
+              'valid': true,
+              'validUntil': 1798675200000,
+              'trafficLeft': 588000000000,
+              'trafficMax': 1000000000000,
+            },
+            {
+              'uuid': 1792400000002,
+              'hostname': 'files.example.org',
+              'username': 'whiskers',
+              'enabled': false,
+              'valid': false,
+              'errorType': 'EXPIRED',
+              'errorString': 'Account expired',
+              'validUntil': 1791936000000,
+              'trafficLeft': -1,
+              'trafficMax': -1,
+            },
+          ],
+          '/accountsV2/listPremiumHoster' => ['cloud.example.net', 7],
+          _ => true,
+        },
+      );
+      final client = JDownloaderClient('desk', device);
+
+      final settings = await client.settings();
+      final hosts = await client.accountHosts();
+      await client.execute(
+        const AddPremiumAccount(
+          host: 'cloud.example.net',
+          username: 'whiskers',
+          password: 'purr',
+        ),
+      );
+      await client.execute(
+        SetAccountsEnabled(['1792400000002'], enabled: true),
+      );
+      await client.execute(RefreshAccounts(['1792400000002']));
+      await client.execute(
+        const ChangeAccountLogin(
+          '1792400000002',
+          username: 'whiskers2',
+          password: 'purr2',
+        ),
+      );
+      await client.execute(RemoveAccounts(['1792400000001']));
+      await client.execute(const ReconnectNow());
+
+      final [cloud, files] = settings.accounts;
+      expect(cloud.id, '1792400000001');
+      expect(cloud.problem, isNull);
+      expect(cloud.validUntil, DateTime.utc(2026, 12, 31));
+      expect(cloud.trafficLeft, 588000000000);
+      expect(files.problem, AccountProblem.expired);
+      expect(files.problemText, 'Account expired');
+      expect(files.enabled, isFalse);
+      expect(files.trafficMax, isNull, reason: 'no limit');
+      expect(hosts, ['cloud.example.net']);
+      expect(
+        [
+          for (final (path, params) in device.calls.skip(3)) [path, ...params],
+        ],
+        [
+          ['/accountsV2/addAccount', 'cloud.example.net', 'whiskers', 'purr'],
+          [
+            '/accountsV2/enableAccounts',
+            [1792400000002],
+          ],
+          [
+            '/accountsV2/refreshAccounts',
+            [1792400000002],
+          ],
+          [
+            '/accountsV2/setUserNameAndPassword',
+            1792400000002,
+            'whiskers2',
+            'purr2',
+          ],
+          [
+            '/accountsV2/removeAccounts',
+            [1792400000001],
+          ],
+          ['/reconnect/doReconnect'],
+        ],
+      );
+    });
   });
 }
 

@@ -214,6 +214,11 @@ final class Formats {
     return _strings.dateTime(_date.format(local), _time.format(local));
   }
 
+  /// A date without the time, such as "12/31/2026".
+  ///
+  /// [moment] the moment.
+  String dayDate(DateTime moment) => _date.format(moment.toLocal());
+
   /// The full name of the day of a moment, such as "Wednesday".
   ///
   /// [moment] the moment.

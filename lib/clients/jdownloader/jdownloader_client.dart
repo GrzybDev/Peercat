@@ -30,7 +30,8 @@ final class JDownloaderClient
         CaptchaSource,
         LinkGrabberSource,
         ChangeSource,
-        SettingsSource {
+        SettingsSource,
+        AccountHostsSource {
   /// Creates a client that calls JDownloader through a transport.
   ///
   /// [serverId] the id of the server profile, for the ids of items.
@@ -165,6 +166,7 @@ final class JDownloaderClient
     Capability.extraction,
     Capability.globalStartStop,
     Capability.serverSettings,
+    Capability.accounts,
   };
 
   /// The id of the server profile.
@@ -507,6 +509,23 @@ final class JDownloaderClient
         throw const Unsupported(.itemSpeedLimits);
       case SetJDownloaderOptions(:final options):
         await _setOptions(options);
+      case AddPremiumAccount(:final host, :final username, :final password):
+        await _call('/accountsV2/addAccount', [host, username, password]);
+      case SetAccountsEnabled(:final ids, :final enabled):
+        await _call(
+          '/accountsV2/${enabled ? 'enableAccounts' : 'disableAccounts'}',
+          [_accountIds(ids)],
+        );
+      case RefreshAccounts(:final ids):
+        await _call('/accountsV2/refreshAccounts', [_accountIds(ids)]);
+      case RemoveAccounts(:final ids):
+        await _call('/accountsV2/removeAccounts', [_accountIds(ids)]);
+      case ChangeAccountLogin(:final id, :final username, :final password):
+        await _call('/accountsV2/setUserNameAndPassword', [
+          int.parse(id),
+          username,
+          password,
+        ]);
       case ReconnectNow():
         await _call('/reconnect/doReconnect');
       case SetDaemonOptions() || UpdateBlocklist():
@@ -543,6 +562,14 @@ final class JDownloaderClient
       accounts: [for (final account in _maps(accounts)) accountOf(account)],
     );
   }
+
+  @override
+  Future<List<String>> accountHosts() async => [
+    for (final host
+        in (await _call('/accountsV2/listPremiumHoster') as List<Object?>? ??
+            const []))
+      if (host is String) host,
+  ];
 
   @override
   Future<AddResult> add(AddRequest request) async {
@@ -985,6 +1012,10 @@ final class JDownloaderClient
       await _setting('ClipboardMonitored', watch, _windowSettings);
     }
   }
+
+  static List<int> _accountIds(List<String> ids) => [
+    for (final id in ids) int.parse(id),
+  ];
 
   Future<void> _inBothLists(
     List<ItemId> ids,

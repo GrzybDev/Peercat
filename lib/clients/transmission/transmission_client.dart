@@ -383,6 +383,9 @@ final class TransmissionClient
     SolveCaptcha() || SkipCaptcha() => throw const Unsupported(.captchas),
     AnswerDialog() => throw const Unsupported(.dialogs),
     SetJDownloaderOptions() ||
+    AddPremiumAccount() ||
+    AccountsCommand() ||
+    ChangeAccountLogin() ||
     ReconnectNow() => throw const Unsupported(.accounts),
   };
 
