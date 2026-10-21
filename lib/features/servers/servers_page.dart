@@ -17,6 +17,7 @@ import 'package:peercat/data/secret_store.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
+import 'package:peercat/features/servers/server_transfer_view.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
@@ -44,6 +45,15 @@ class ServersPage extends ConsumerWidget {
                 icon: const Icon(Symbols.arrow_back_rounded),
               )
             : null,
+        actions: [
+          if (canTransfer(profiles))
+            IconButton(
+              tooltip: strings.transferServers,
+              onPressed: () => unawaited(showServerTransfer(context, ref)),
+              icon: const Icon(Symbols.qr_code_2_rounded),
+            ),
+          const SizedBox(width: 4),
+        ],
         title: Column(
           crossAxisAlignment: .start,
           children: [

@@ -417,12 +417,41 @@
   },
   "addByAddress": "Add by address",
   "qrScan": "Scan a QR code",
+  "qrScanShort": "QR code",
+  "qrScanServersHint": "Servers from Peercat on a computer",
   "qrSource": "Scan QR",
   "qrSourceHint": "A magnet link or addresses",
-  "qrHint": "A magnet link or addresses",
+  "qrHint": "A magnet link, addresses or servers from a computer",
   "qrTorch": "Flashlight",
   "qrDenied": "Peercat needs the camera to read the code. It can be allowed in the app's settings.",
   "qrNoCamera": "This device has no camera",
+  "qrNothing": "This code holds no link to add",
+  "transferServers": "Move to a phone",
+  "transferTitle": "Move servers to a phone",
+  "transferSteps": "On the phone, scan the code with Peercat (Add server › Scan a QR code), then type the code above. The passwords travel encrypted with it.",
+  "transferTooMany": "Too many servers for one QR code",
+  "transferLocalStays": "{count, plural, =1{1 server stays here: its address (localhost) works only on this computer} other{{count} servers stay here: their addresses (localhost) work only on this computer}}",
+  "@transferLocalStays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importTitle": "Servers from another device",
+  "importBody": "The code shown beside the QR code",
+  "transferCode": "Code",
+  "transferWrongCode": "This code does not fit",
+  "transferUnreadable": "This QR code comes from another version of Peercat",
+  "importAdd": "Add servers",
+  "serversImported": "{count, plural, =1{Added 1 server} other{Added {count} servers}}",
+  "@serversImported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "next": "Next",
   "fieldName": "Name",
   "fieldAddresses": "Addresses, in the order they are tried",

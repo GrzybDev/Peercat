@@ -11,9 +11,11 @@ import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/cat_logo.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/features/add/qr_scan.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/desktop/associations.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
+import 'package:peercat/platform/mobile/qr_scanner.dart';
 
 /// What the dashboard shows before the first server: what Peercat is, the
 /// ways to add a server and, on a desktop, becoming the default for magnet
@@ -67,13 +69,25 @@ class FirstRun extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () => context.go('/servers/search'),
-                  icon: const Icon(Symbols.wifi_find_rounded),
-                  label: Text(strings.lanSearch),
-                ),
+              Row(
+                spacing: 10,
+                children: [
+                  if (ref.watch(qrScannerProvider) != null)
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => unawaited(scanToAdd(context, ref)),
+                        icon: const Icon(Symbols.qr_code_scanner_rounded),
+                        label: Text(strings.qrScanShort),
+                      ),
+                    ),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => context.go('/servers/search'),
+                      icon: const Icon(Symbols.wifi_find_rounded),
+                      label: Text(strings.lanSearch),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               TextButton(onPressed: onTryDemo, child: Text(strings.tryDemo)),

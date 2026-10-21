@@ -22,10 +22,12 @@ import 'package:peercat/clients/transmission/transmission_client.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/data/secret_store.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/add/qr_scan.dart';
 import 'package:peercat/features/servers/connection_test.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/sessions/client_factory.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat/platform/mobile/qr_scanner.dart';
 
 /// Adds the sample servers, for trying Peercat without a server.
 ///
@@ -334,6 +336,14 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
         Overline(strings.otherWays),
         GroupCard(
           children: [
+            if (ref.watch(qrScannerProvider) != null)
+              ListTile(
+                leading: const Icon(Symbols.qr_code_scanner_rounded),
+                title: Text(strings.qrScan),
+                subtitle: Text(strings.qrScanServersHint),
+                trailing: const Icon(Symbols.chevron_right_rounded),
+                onTap: () => unawaited(scanToAdd(context, ref)),
+              ),
             ListTile(
               leading: const Icon(Symbols.wifi_find_rounded),
               title: Text(strings.lanSearch),
