@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -22,6 +21,7 @@ import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/local_paths.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/add/clipboard_suggestion.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
@@ -199,7 +199,7 @@ final class ItemActions {
   /// [text] the text.
   /// [message] what was copied.
   Future<void> copy(String text, String message) async {
-    await Clipboard.setData(ClipboardData(text: text));
+    await copyToClipboard(ref, text);
     if (context.mounted) _message(message);
   }
 

@@ -12,6 +12,7 @@ import 'package:peercat/app/theme/peercat_theme.dart';
 import 'package:peercat/app/window_title_bar.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/features/add/clipboard_suggestion.dart';
 import 'package:peercat/features/add/drop_zone.dart';
 import 'package:peercat/features/add/intake_listener.dart';
 import 'package:peercat/l10n/app_localizations.dart';
@@ -76,8 +77,10 @@ class PeercatApp extends ConsumerWidget {
             builder: (context, visible, child) =>
                 TickerMode(enabled: visible, child: child!),
             child: IntakeListener(
-              // The title bar stays above the drop overlay.
-              child: _framed(_droppable(child!), desktop),
+              child: ClipboardSuggestion(
+                // The title bar stays above the drop overlay.
+                child: _framed(_droppable(child!), desktop),
+              ),
             ),
           ),
         ),

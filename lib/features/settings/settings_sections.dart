@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/desktop_controller.dart';
+import 'package:peercat/app/layout.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
@@ -177,6 +178,18 @@ class AddingSettings extends ConsumerWidget {
               value: settings.startRightAway,
               onChanged: (value) =>
                   notifier.update((s) => s.copyWith(startRightAway: value)),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Symbols.content_paste_search_rounded),
+              title: Text(strings.suggestClipboard),
+              subtitle: Text(
+                AppLayout.of(context).isDesktop
+                    ? strings.suggestClipboardHintDesktop
+                    : strings.suggestClipboardHintPhone,
+              ),
+              value: settings.suggestClipboard,
+              onChanged: (value) =>
+                  notifier.update((s) => s.copyWith(suggestClipboard: value)),
             ),
           ],
         ),

@@ -2110,6 +2110,26 @@
   "liveModeHint": "While the screen is on, notifications come at once and a lasting notification shows what downloads. It ends when nothing is underway.",
   "refreshNote": "Details are fetched only for the open tab, and between full lists servers send only what changed.",
   "startRightAwaySetting": "the starting state of the switch in the review",
+  "suggestClipboard": "Offer links from the clipboard",
+  "suggestClipboardHintPhone": "when coming back to the app; Android shows a notice that the clipboard was read",
+  "suggestClipboardHintDesktop": "when the window comes back; it shows an offer and adds nothing by itself",
+  "clipboardOfferOne": "Add “{name}” from the clipboard?",
+  "@clipboardOfferOne": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clipboardOfferMany": "{count, plural, =1{Add a link from the clipboard?} other{Add {count} links from the clipboard?}}",
+  "@clipboardOfferMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clipboardAdd": "Review",
   "defaultServer": "Default server",
   "defaultTorrents": "Torrents: magnet links and .torrent files",
   "defaultTorrentsHint": "“Ask” shows the server tiles",

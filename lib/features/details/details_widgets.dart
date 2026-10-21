@@ -1,9 +1,10 @@
-import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
 import 'package:peercat/app/widgets/live_values.dart';
+import 'package:peercat/features/add/clipboard_suggestion.dart';
 
 /// The padding of a details tab's scrolling content.
 const detailsTabPadding = EdgeInsets.fromLTRB(16, 14, 16, 32);
@@ -101,20 +102,20 @@ class FactGrid extends StatelessWidget {
   }
 }
 
-class _FactCell extends StatelessWidget {
+class _FactCell extends ConsumerWidget {
   const new(this.fact);
 
   final Fact fact;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = PeercatColors.of(context);
     final text = Theme.of(context).textTheme;
     final valueStyle = fact.mono
         ? PeercatTypography.mono.copyWith(fontSize: 13.5, color: colors.ink)
         : text.bodyLarge!.copyWith(fontWeight: .w700, height: 1.25);
     return InkWell(
-      onLongPress: () => Clipboard.setData(ClipboardData(text: fact.value)),
+      onLongPress: () => copyToClipboard(ref, fact.value),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         child: Column(
