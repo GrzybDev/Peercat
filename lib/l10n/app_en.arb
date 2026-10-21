@@ -1628,6 +1628,28 @@
   "limits": "Limits",
   "serverStats": "Server statistics",
   "serverStatsHint": "this run and in all",
+  "serverSettings": "Server settings",
+  "serverSettingsShared": "Changes are saved on the server at once and apply to every app that uses it.",
+  "serverSettingsOffline": "The settings come once the server is connected.",
+  "serverSettingsFailed": "The server did not send its settings.",
+  "settingRefused": "The server did not take the change: {reason}",
+  "@settingRefused": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "serverConnectionAndLook": "Connection and look of the server",
+  "serverConnectionAndLookHint": "Addresses, sign-in, colour, path mapping",
+  "daemonDownloading": "Downloading",
+  "partFiles": ".part files",
+  "partExtension": ".part extension",
+  "partExtensionHint": "for unfinished files",
+  "startAdded": "Start added torrents",
+  "startAddedHint": "new torrents start at once",
+  "trashTorrents": ".torrent files to the trash",
+  "trashTorrentsHint": "once added from the watched folder",
   "noTotals": "This server does not report what it moved in all.",
   "rowDownloaded": "Downloaded",
   "rowUploaded": "Uploaded",

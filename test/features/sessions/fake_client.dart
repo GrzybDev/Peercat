@@ -11,7 +11,12 @@ import 'package:peercat/features/sessions/client_factory.dart';
 
 /// A server whose answers the test decides: each poll returns the next
 /// queued result, or the last snapshot again.
-final class FakeClient implements DownloadClient {
+base class FakeClient implements DownloadClient {
+  /// Creates the server.
+  ///
+  /// [serverId] the id of its profile.
+  /// [kind] the program connecting reports.
+  /// [capabilities] what connecting reports it can do.
   new({
     this.serverId = 'nas',
     this.kind = ClientKind.transmission,

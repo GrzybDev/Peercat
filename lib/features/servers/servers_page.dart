@@ -14,6 +14,7 @@ import 'package:peercat/clients/http/address.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/data/secret_store.dart';
+import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/sessions/session.dart';
@@ -406,7 +407,7 @@ class SessionPill extends StatelessWidget {
   }
 }
 
-enum _Action { test, edit, remove }
+enum _Action { test, settings, edit, remove }
 
 class _Menu extends ConsumerWidget {
   const new(this.profile);
@@ -421,11 +422,20 @@ class _Menu extends ConsumerWidget {
       icon: const Icon(Symbols.more_vert_rounded),
       onSelected: (action) => switch (action) {
         .test => ref.read(sessionProvider(profile.id).notifier).retryNow(),
+        .settings => context.go('/servers/${profile.id}/settings'),
         .edit => context.go('/servers/${profile.id}/edit'),
         .remove => unawaited(_remove(context, ref)),
       },
       itemBuilder: (context) => [
         PopupMenuItem(value: .test, child: Text(strings.serverTest)),
+        if (ref.watch(
+          sessionProvider(profile.id).select(
+            (s) =>
+                s.info?.capabilities.contains(Capability.serverSettings) ??
+                false,
+          ),
+        ))
+          PopupMenuItem(value: .settings, child: Text(strings.serverSettings)),
         if (profile.connection is! DemoConnection)
           PopupMenuItem(value: .edit, child: Text(strings.serverEdit)),
         PopupMenuItem(value: .remove, child: Text(strings.serverRemove)),

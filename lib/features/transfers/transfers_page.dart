@@ -518,6 +518,12 @@ class _ServerSummary extends ConsumerWidget {
                     run(SetAlternativeSpeed(enabled: !alternative)),
                   ),
                 ),
+              if (capabilities.contains(Capability.serverSettings))
+                _ServerAction(
+                  icon: Symbols.tune_rounded,
+                  label: strings.serverSettings,
+                  onTap: () => context.go('/servers/${profile.id}/settings'),
+                ),
             ],
           ),
         ],

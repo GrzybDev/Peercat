@@ -10,6 +10,7 @@ import 'package:peercat/features/add/add_page.dart';
 import 'package:peercat/features/attention/attention_page.dart';
 import 'package:peercat/features/attention/captcha_page.dart';
 import 'package:peercat/features/dashboard/dashboard_page.dart';
+import 'package:peercat/features/servers/server_settings_page.dart';
 import 'package:peercat/features/servers/server_wizard.dart';
 import 'package:peercat/features/servers/servers_page.dart';
 import 'package:peercat/features/settings/settings_page.dart';
@@ -101,6 +102,18 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
             _drill(
               ':id/edit',
               (state) => ServerWizard(editing: state.pathParameters['id']),
+            ),
+            _drill(
+              ':id/settings',
+              (state) => ServerSettingsPage(id: state.pathParameters['id']!),
+            ),
+            _drill(
+              ':id/settings/:part',
+              (state) => ServerSettingsPage(
+                id: state.pathParameters['id']!,
+                part: SettingsPart.values
+                    .asNameMap()[state.pathParameters['part']],
+              ),
             ),
           ],
         ),
