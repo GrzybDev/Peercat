@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -16,6 +14,7 @@ import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/sessions/ticking.dart';
 import 'package:peercat/features/transfers/item_presentation.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
@@ -132,7 +131,7 @@ class ItemRow extends ConsumerWidget {
                     alignment: .baseline,
                     baseline: .alphabetic,
                     style: small,
-                    child: _Countdown(
+                    child: Ticking.countdown(
                       until: removalAt!,
                       builder: (context, now) => Text(
                         '  ·  ${strings.inSeconds(_secondsLeft(now))}',
@@ -334,7 +333,7 @@ class CountdownChip extends StatelessWidget {
         spacing: 4,
         children: [
           Icon(Symbols.timer_rounded, size: 14, color: colors.attnText),
-          _Countdown(
+          Ticking.countdown(
             until: until,
             builder: (context, now) => Text(
               Formats.of(context).countdown(until.difference(now)),
@@ -346,56 +345,6 @@ class CountdownChip extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Builds its child again each second until a moment; it stops while
-/// Peercat is hidden.
-class _Countdown extends ConsumerStatefulWidget {
-  const new({required this.until, required this.builder});
-
-  final DateTime until;
-
-  final Widget Function(BuildContext context, DateTime now) builder;
-
-  @override
-  ConsumerState<_Countdown> createState() => _CountdownState();
-}
-
-class _CountdownState extends ConsumerState<_Countdown> {
-  Timer? _timer;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _schedule();
-  }
-
-  @override
-  void didUpdateWidget(_Countdown oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _schedule();
-  }
-
-  // One wake-up per shown second, and none while hidden or after the end.
-  void _schedule() {
-    _timer?.cancel();
-    final left = widget.until.difference(ref.read(clockProvider)());
-    if (!TickerMode.valuesOf(context).enabled || left.isNegative) return;
-    _timer = Timer(Duration(milliseconds: left.inMilliseconds % 1000 + 1), () {
-      if (!mounted) return;
-      setState(_schedule);
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      widget.builder(context, ref.read(clockProvider)());
 }
 
 /// The ring that empties over the seconds before a removal is sent.

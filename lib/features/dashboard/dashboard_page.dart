@@ -30,6 +30,7 @@ import 'package:peercat/features/dashboard/speed_figure.dart';
 import 'package:peercat/features/details/details_page.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/servers/server_wizard.dart';
+import 'package:peercat/features/sessions/reconnect_banner.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/stats/limits_sheet.dart';
 import 'package:peercat/features/stats/speed_chart.dart';
@@ -228,80 +229,21 @@ class _CompactSpeeds extends ConsumerWidget {
   }
 }
 
-/// F12.2: a banner above the rest for each server that stopped answering;
-/// the other servers keep working below it.
+/// A banner above the rest for each server that stopped answering; the
+/// other servers keep working below it.
 class _UnreachableBanners extends ConsumerWidget {
   const new();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final strings = AppLocalizations.of(context);
-    final colors = PeercatColors.of(context);
-    final text = Theme.of(context).textTheme;
-    final formats = Formats.of(context);
-    final lost = [
-      for (final (profile, session) in ref.watch(allSessionsProvider))
-        if (session.phase == .retrying) (profile, session),
-    ];
-    final now = ref.read(clockProvider)();
-    return MotionSize(
-      duration: Motion.toggle,
-      child: Column(
-        children: [
-          for (final (profile, session) in lost)
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-              decoration: BoxDecoration(
-                color: colors.badSoft,
-                borderRadius: BorderRadius.circular(Radii.tile),
-              ),
-              child: Row(
-                spacing: 12,
-                children: [
-                  Icon(Symbols.cloud_off_rounded, color: colors.badText),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: .start,
-                      children: [
-                        Text(
-                          strings.serverUnreachable(profile.name),
-                          style: text.titleSmall!.copyWith(
-                            color: colors.badText,
-                          ),
-                        ),
-                        Text(
-                          strings.retryingIn(
-                            session.updatedAt == null
-                                ? '—'
-                                : formats.time(session.updatedAt!),
-                            session.retryAt == null
-                                ? 0
-                                : session.retryAt!
-                                      .difference(now)
-                                      .inSeconds
-                                      .clamp(0, 999),
-                          ),
-                          style: text.bodySmall!.copyWith(
-                            color: colors.badText,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  OutlinedButton(
-                    onPressed: ref
-                        .read(sessionProvider(profile.id).notifier)
-                        .retryNow,
-                    child: Text(strings.tryNow),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => MotionSize(
+    duration: Motion.toggle,
+    child: Column(
+      children: [
+        for (final profile in bannerServers(ref.watch(allSessionsProvider)))
+          ReconnectBanner(profile, key: ValueKey(profile.id)),
+      ],
+    ),
+  );
 }
 
 /// A field for a link right on the dashboard; what it takes opens in the

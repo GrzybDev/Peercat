@@ -45,6 +45,24 @@ abstract interface class DownloadClient {
   Future<void> close();
 }
 
+/// How one route to a server fares as a client connects.
+enum RouteState {
+  /// The client tries the route now.
+  trying,
+
+  /// The route did not answer.
+  failed,
+
+  /// The route answered and carries the connection.
+  answered,
+}
+
+/// Hears which route a client tries as it connects and how it fares.
+///
+/// [route] the route, the address as written in the server's profile.
+/// [state] how it fares.
+typedef RouteListener = void Function(String route, RouteState state);
+
 /// What a poll is for.
 enum PollScope {
   /// Everything the screens show.

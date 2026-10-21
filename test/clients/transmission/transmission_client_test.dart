@@ -81,10 +81,14 @@ final class _Replay {
         username: 'peercat',
       ),
       password: password,
+      onRoute: (route, state) => routes.add((route, state)),
       adapter: adapter,
       clock: () => now,
     );
   }
+
+  /// The routes tried as the client connected, in order.
+  final routes = <(String, RouteState)>[];
 
   final _Daemon daemon;
   final FixtureAdapter adapter;
@@ -319,6 +323,12 @@ void main() {
       final info = await replay.client.connect();
 
       expect(info.route, '${_v413.address}');
+      expect(replay.routes, [
+        ('$dead', RouteState.trying),
+        ('$dead', RouteState.failed),
+        ('${_v413.address}', RouteState.trying),
+        ('${_v413.address}', RouteState.answered),
+      ]);
       await replay.finish();
     });
 

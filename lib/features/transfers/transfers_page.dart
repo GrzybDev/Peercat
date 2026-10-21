@@ -22,7 +22,9 @@ import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/dashboard/speed_figure.dart';
 import 'package:peercat/features/details/details_page.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
+import 'package:peercat/features/sessions/reconnect_banner.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/sessions/ticking.dart';
 import 'package:peercat/features/transfers/filter_sheet.dart';
 import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/features/transfers/transfer_list.dart';
@@ -111,7 +113,22 @@ class ServerPage extends ConsumerWidget {
       profilesProvider.select((p) => p.firstWhereOrNull((p) => p.id == id)),
     );
     if (profile == null) return const Scaffold();
-    final info = ref.watch(sessionProvider(id).select((s) => s.info));
+    final (info, away, updatedAt) = ref.watch(
+      sessionProvider(id)
+          .select((s) => (s.info, s.hasData && !s.isConnected, s.updatedAt)),
+    );
+    Widget subtitle([String? age]) => Text(
+      [
+        if (info != null) '${programName(strings, info.kind)} ${info.version}',
+        if (age != null)
+          age
+        else if (info?.route case final route?)
+          Uri.tryParse(route)?.host ?? route,
+      ].join(' · '),
+      maxLines: 1,
+      overflow: .ellipsis,
+      style: text.bodySmall!.copyWith(color: colors.muted),
+    );
     return _TransfersFrame(
       scope: id,
       appBar: AppBar(
@@ -133,17 +150,18 @@ class ServerPage extends ConsumerWidget {
                     profile.name,
                     style: text.titleLarge!.copyWith(fontSize: 21),
                   ),
-                  Text(
-                    [
-                      if (info != null)
-                        '${programName(strings, info.kind)} ${info.version}',
-                      if (info?.route case final route?)
-                        Uri.tryParse(route)?.host ?? route,
-                    ].join(' · '),
-                    maxLines: 1,
-                    overflow: .ellipsis,
-                    style: text.bodySmall!.copyWith(color: colors.muted),
-                  ),
+                  if (away && updatedAt != null)
+                    Ticking.age(
+                      since: updatedAt,
+                      builder: (context, now) => subtitle(
+                        strings.dataAge(
+                          Formats.of(context)
+                              .duration(now.difference(updatedAt)),
+                        ),
+                      ),
+                    )
+                  else
+                    subtitle(),
                 ],
               ),
             ),
@@ -159,6 +177,10 @@ class ServerPage extends ConsumerWidget {
         ],
       ),
       header: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: ReconnectBanner(profile),
+        ),
         _ServerSummary(profile: profile),
         SearchRow(hint: strings.searchOn(profile.name)),
         QuickFilters(scope: id),
@@ -178,6 +200,12 @@ class _TransfersFrame extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final scope = this.scope;
+    final away =
+        scope != null &&
+        ref.watch(
+          sessionProvider(scope).select((s) => s.hasData && !s.isConnected),
+        );
     final selection = ref.watch(selectionProvider);
     final layout = AppLayout.of(context);
     final focused = ref.watch(focusedItemProvider);
@@ -193,7 +221,14 @@ class _TransfersFrame extends ConsumerWidget {
               : _SelectionSummary(selection: selection),
         ),
         Divider(height: 1, thickness: 1, color: colors.line),
-        Expanded(child: TransferList(scope: scope)),
+        // The last data stays while the server is away, dimmed.
+        Expanded(
+          child: AnimatedOpacity(
+            duration: motion(context, Motion.toggle),
+            opacity: away ? 0.55 : 1,
+            child: TransferList(scope: scope),
+          ),
+        ),
       ],
     );
     final table =

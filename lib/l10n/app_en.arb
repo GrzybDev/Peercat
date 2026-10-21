@@ -785,6 +785,43 @@
     }
   },
   "tryNow": "Try now",
+  "reconnectingRoute": "Reconnecting to {name}… attempt {current} of {total}",
+  "@reconnectingRoute": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "routesFailedNow": "{count, plural, =1{{names} does not answer; now through {current}} other{{names} do not answer; now through {current}}}",
+  "@routesFailedNow": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "current": {
+        "type": "String"
+      }
+    }
+  },
+  "and": "and",
+  "dataAge": "data {age} old",
+  "@dataAge": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
   "refreshedAgo": "Refreshed {ago}",
   "@refreshedAgo": {
     "placeholders": {

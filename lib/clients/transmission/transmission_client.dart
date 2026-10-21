@@ -26,6 +26,7 @@ final class TransmissionClient
   /// [serverId] the id of the server profile.
   /// [_connection] how to reach the daemon.
   /// [_password] the password for HTTP authentication, if any.
+  /// [_onRoute] hears each address tried as the client connects.
   /// [_adapter] replaces the HTTP transport, for tests.
   /// [_clock] tells the time, which decides when to fetch the full list;
   /// tests replace it.
@@ -33,6 +34,7 @@ final class TransmissionClient
     required this.serverId,
     required this._connection,
     this._password,
+    this._onRoute,
     @visibleForTesting this._adapter,
     @visibleForTesting this._clock = DateTime.now,
   });
@@ -128,6 +130,7 @@ final class TransmissionClient
 
   final TransmissionConnection _connection;
   final String? _password;
+  final RouteListener? _onRoute;
   final HttpClientAdapter? _adapter;
   final DateTime Function() _clock;
 
@@ -169,10 +172,14 @@ final class TransmissionClient
       );
       if (_adapter case final adapter?) http.dio.httpClientAdapter = adapter;
       final rpc = TransmissionRpc(http);
+      _onRoute?.call('$address', .trying);
       try {
-        return _start(rpc, await rpc.negotiate(_sessionFields), address);
+        final info = _start(rpc, await rpc.negotiate(_sessionFields), address);
+        _onRoute?.call('$address', .answered);
+        return info;
       } on ClientFailure catch (error) {
         rpc.close();
+        _onRoute?.call('$address', .failed);
         if (error is! Unreachable && error is! TimedOut) rethrow;
         failure = error;
       }

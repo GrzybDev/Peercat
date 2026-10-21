@@ -36,7 +36,13 @@ abstract interface class ClientFactory {
   ///
   /// [profile] the server profile.
   /// [password] the password typed for this session, if any.
-  Future<DownloadClient> create(ServerProfile profile, {String? password});
+  /// [onRoute] hears each route tried as the client connects, where a
+  /// server has several.
+  Future<DownloadClient> create(
+    ServerProfile profile, {
+    String? password,
+    RouteListener? onRoute,
+  });
 }
 
 /// Creates clients with the secrets kept in secure storage.
@@ -52,6 +58,7 @@ final class StoredSecretsClientFactory implements ClientFactory {
   Future<DownloadClient> create(
     ServerProfile profile, {
     String? password,
+    RouteListener? onRoute,
   }) async {
     final id = profile.id;
     switch (profile.connection) {
@@ -69,6 +76,7 @@ final class StoredSecretsClientFactory implements ClientFactory {
           serverId: id,
           connection: connection,
           password: secret,
+          onRoute: onRoute,
         );
       case final MyJDownloaderConnection connection:
         final secrets = await _secrets.myJDownloader(id);

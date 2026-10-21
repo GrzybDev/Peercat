@@ -70,6 +70,10 @@ final class const SessionState({
 
   /// When the next attempt starts, while retrying.
   final DateTime? retryAt,
+
+  /// How each route fared in the latest attempt to connect, by the route
+  /// as the profile writes it.
+  final Map<String, RouteState> routes = const {},
 }) {
   /// Creates the state.
   this;
@@ -91,6 +95,7 @@ final class const SessionState({
   /// [failure] why the last request failed; cleared when null.
   /// [attempt] the failed attempts in a row.
   /// [retryAt] when the next attempt starts; cleared when null.
+  /// [routes] how each route fared.
   SessionState copyWith({
     SessionPhase? phase,
     ServerInfo? info,
@@ -101,6 +106,7 @@ final class const SessionState({
     Object? failure,
     int? attempt,
     DateTime? retryAt,
+    Map<String, RouteState>? routes,
   }) => SessionState(
     phase: phase ?? this.phase,
     info: info ?? this.info,
@@ -111,6 +117,7 @@ final class const SessionState({
     failure: failure,
     attempt: attempt ?? this.attempt,
     retryAt: retryAt,
+    routes: routes ?? this.routes,
   );
 }
 
@@ -156,6 +163,7 @@ class SessionNotifier extends Notifier<SessionState> {
   static const _averaging = Duration(seconds: 30);
 
   int _generation = 0;
+  int _attempts = 0;
   final _averages = <String, ({double down, double up})>{};
   DownloadClient? _client;
   Timer? _timer;
@@ -223,7 +231,11 @@ class SessionNotifier extends Notifier<SessionState> {
     final profile = _profile;
     if (profile == null) return;
     _timer?.cancel();
-    state = state.copyWith(phase: .connecting, attempt: state.attempt);
+    // A server away stays away, with its banner, while the attempt runs.
+    state = state.copyWith(
+      phase: state.phase == .retrying ? null : .connecting,
+      attempt: state.attempt,
+    );
     unawaited(_connect(_generation, profile));
   }
 
@@ -258,28 +270,49 @@ class SessionNotifier extends Notifier<SessionState> {
       _client ?? (throw const Unreachable('Not connected'));
 
   Future<void> _connect(int generation, ServerProfile profile) async {
+    final attempt = ++_attempts;
+    // An attempt started meanwhile, as by [retryNow], takes over; this one
+    // then ends without a word.
+    bool current() => generation == _generation && attempt == _attempts;
     _closeClient();
+    void onRoute(String route, RouteState routeState) {
+      if (current()) {
+        state = _keeping(routes: {...state.routes, route: routeState});
+      }
+    }
+
     try {
       final client = await ref
           .read(clientFactoryProvider)
-          .create(profile, password: _password);
-      if (generation != _generation) {
+          .create(profile, password: _password, onRoute: onRoute);
+      if (!current()) {
         unawaited(client.close());
         return;
       }
       _client = client;
+      if (state.routes.isNotEmpty) state = _keeping(routes: const {});
       final info = await client.connect();
-      if (generation != _generation) return;
+      if (!current()) {
+        // Closing does not stop a connect under way, which may have opened a
+        // connection since.
+        unawaited(client.close());
+        return;
+      }
       state = state.copyWith(info: info, attempt: state.attempt);
       await _poll(generation);
     } on PasswordNeeded {
-      _settle(generation, .needsPassword);
+      if (current()) _settle(generation, .needsPassword);
     } on SignInNeeded {
-      _settle(generation, .needsSignIn);
+      if (current()) _settle(generation, .needsSignIn);
     } on ClientFailure catch (failure) {
-      _fail(generation, failure);
+      if (current()) _fail(generation, failure);
     }
   }
+
+  // Whether a request through [client] still speaks for the session, which
+  // a newer attempt or build may have handed to a client of its own.
+  bool _holds(int generation, DownloadClient client) =>
+      generation == _generation && identical(client, _client);
 
   Future<void> _poll(int generation) async {
     final client = _client;
@@ -293,10 +326,11 @@ class SessionNotifier extends Notifier<SessionState> {
     var failed = false;
     try {
       final snapshot = await client.poll(scope: _visible ? .front : .hidden);
-      if (generation != _generation) return;
+      if (!_holds(generation, client)) return;
       _publish(snapshot);
       _listenForChanges(generation, client);
     } on ClientFailure catch (failure) {
+      if (!_holds(generation, client)) return;
       failed = true;
       _fail(generation, failure);
     } finally {
@@ -339,8 +373,17 @@ class SessionNotifier extends Notifier<SessionState> {
       stats: snapshot.stats,
       attention: snapshot.attention,
       updatedAt: now,
+      routes: state.routes,
     );
   }
+
+  // Unlike [SessionState.copyWith], keeps the failure and the retry time.
+  SessionState _keeping({Map<String, RouteState>? routes}) => state.copyWith(
+    attempt: state.attempt,
+    failure: state.failure,
+    retryAt: state.retryAt,
+    routes: routes,
+  );
 
   // An exponential mean of the reported speeds, with the time left worked
   // out from it; an item that stops shows zero at once.

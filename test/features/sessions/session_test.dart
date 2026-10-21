@@ -40,12 +40,56 @@ class _Settings extends SettingsNotifier {
       state = change(state);
 }
 
+/// A server whose connect waits until the test lets it answer or fail; as
+/// with a real client, closing it does not stop a connect under way.
+final class _Waiting extends FakeClient {
+  final _answer = Completer<ClientFailure?>();
+
+  /// Whether the client holds a connection.
+  bool open = false;
+
+  /// Lets the connect end.
+  ///
+  /// [failure] what it throws, or null to answer.
+  void answer([ClientFailure? failure]) => _answer.complete(failure);
+
+  @override
+  Future<ServerInfo> connect() async {
+    if (await _answer.future case final failure?) throw failure;
+    open = true;
+    return await super.connect();
+  }
+
+  @override
+  Future<void> close() async {
+    open = false;
+    await super.close();
+  }
+}
+
+/// Hands out the next client for each attempt, as the real factory makes a
+/// new one each time.
+final class _EachAttempt implements ClientFactory {
+  new(this._clients);
+
+  final List<FakeClient> _clients;
+  var _made = 0;
+
+  @override
+  Future<DownloadClient> create(
+    ServerProfile profile, {
+    String? password,
+    RouteListener? onRoute,
+  }) async => _clients[_made++];
+}
+
 /// A session against [client] in fake time, kept alive the way the tray
 /// keeps it while no screen shows it.
 ({ProviderContainer container, ValueNotifier<bool> visible}) _start(
   FakeAsync async,
   FakeClient client, {
   LiveMode? live,
+  ClientFactory? factory,
 }) {
   final visible = ValueNotifier(true);
   final start = DateTime.utc(2026, 10, 20, 12);
@@ -55,7 +99,7 @@ class _Settings extends SettingsNotifier {
       settingsProvider.overrideWith(_Settings.new),
       appVisibilityProvider.overrideWithValue(visible),
       clientFactoryProvider.overrideWithValue(
-        FakeClientFactory({'nas': client}),
+        factory ?? FakeClientFactory({'nas': client}),
       ),
       clockProvider.overrideWithValue(() => start.add(async.elapsed)),
       liveModeProvider.overrideWithValue(live),
@@ -245,6 +289,53 @@ void main() {
           .update((s) => s.copyWith(averageSpeeds: false));
       async.elapse(const Duration(seconds: 5));
       expect(shown().downloadRate, 2000000);
+    });
+  });
+
+  test('an attempt that a newer one replaced ends quietly: it neither throws '
+      'the connected session back nor stays open', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    fakeAsync((async) {
+      final first = FakeClient()
+        ..results.addAll([
+          Snapshot(items: [torrent('a')], stats: const ServerStats()),
+          const Unreachable('Connection refused'),
+        ]);
+      final timed = _Waiting();
+      final tapped = _Waiting();
+      final again = _Waiting();
+      final (:container, visible: _) = _start(
+        async,
+        first,
+        factory: _EachAttempt([first, timed, tapped, again]),
+      );
+      final session = container.read(sessionProvider('nas').notifier);
+      async
+        ..flushMicrotasks()
+        ..elapse(const Duration(seconds: 7));
+      expect(
+        container.read(sessionProvider('nas')).phase,
+        SessionPhase.retrying,
+      );
+
+      session.retryNow();
+      async.flushMicrotasks();
+      session.retryNow();
+      async.flushMicrotasks();
+      again.answer();
+      async.flushMicrotasks();
+      timed.answer();
+      tapped.answer(const TimedOut());
+      async.elapse(const Duration(seconds: 12));
+
+      expect(
+        container.read(sessionProvider('nas')).phase,
+        SessionPhase.connected,
+      );
+      expect(again.polls, 3);
+      expect(again.open, isTrue);
+      expect(timed.open, isFalse, reason: 'it connected after it was closed');
+      expect(timed.polls + tapped.polls, 0);
     });
   });
 

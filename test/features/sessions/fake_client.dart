@@ -124,11 +124,18 @@ final class FakeClientFactory implements ClientFactory {
   /// The client of each server, by its id.
   final Map<String, FakeClient> clients;
 
+  /// What hears the routes of each server's latest client.
+  final routeListeners = <String, RouteListener?>{};
+
   @override
   Future<DownloadClient> create(
     ServerProfile profile, {
     String? password,
-  }) async => clients[profile.id]!;
+    RouteListener? onRoute,
+  }) async {
+    routeListeners[profile.id] = onRoute;
+    return clients[profile.id]!;
+  }
 }
 
 /// A torrent item of 1 GB with the values a test cares about.
