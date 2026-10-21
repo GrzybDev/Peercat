@@ -20,6 +20,7 @@ final class DemoClient
     implements
         DownloadClient,
         CaptchaSource,
+        LinkCheckSource,
         SettingsSource,
         PortTestSource,
         AccountHostsSource,
@@ -44,6 +45,7 @@ final class DemoClient
   final DateTime Function() _clock;
   final _torrents = <String, _Torrent>{};
   final _packages = <String, _Package>{};
+  final _checks = <String, ({DateTime started, List<_Package> packages})>{};
   final _attention = <AttentionItem>[];
   DateTime? _lastPoll;
   var _paused = false;
@@ -478,6 +480,39 @@ final class DemoClient
           unwanted: {...request.unwantedFiles},
         );
         return AddResult(id: ItemId(serverId, torrent.infoHash));
+      case AddLinks(:final checked?):
+        final check = _checks.remove(checked.check);
+        for (final package in [...?check?.packages]) {
+          final links = [
+            for (final link in package.links)
+              if (!checked.skipped.contains(ItemId(serverId, link.uuid)))
+                _Link(
+                  uuid: link.uuid,
+                  name: link.name,
+                  host: link.host,
+                  url: link.url,
+                  size: link.size,
+                  availability: link.availability,
+                  state: link.availability == .offline
+                      ? .error
+                      : request.startPaused
+                      ? .stopped
+                      : .downloading,
+                  rate: 3 * _megabyte,
+                ),
+          ];
+          if (links.isEmpty) continue;
+          _packages[package.uuid] = _Package(
+            uuid: package.uuid,
+            name:
+                checked.packageNames[ItemId(serverId, package.uuid)] ??
+                package.name,
+            folder: request.destination ?? package.folder,
+            added: now,
+            links: links,
+          );
+        }
+        return const AddResult();
       case AddLinks(:final links, :final packageName):
         if (_isTorrents) throw const Unsupported(.addLinks);
         _packages[id] = _Package(
@@ -569,6 +604,85 @@ final class DemoClient
           configDir: '/var/lib/transmission/.config/transmission-daemon',
         )
       : JDownloaderSettings(options: _jdownloader, accounts: [..._accounts]);
+
+  @override
+  Future<String> checkLinks(List<Uri> links) async {
+    if (_isTorrents) throw const Unsupported(.addLinks);
+    final id = '${_nextId++}';
+    final now = _clock();
+    final byName = <String, List<_Link>>{};
+    for (final (index, link) in links.indexed) {
+      final name =
+          link.pathSegments.where((s) => s.isNotEmpty).lastOrNull ?? link.host;
+      final gone = RegExp(
+        'extras|deleted|removed',
+        caseSensitive: false,
+      ).hasMatch(name);
+      final stem = name.replaceFirst(
+        RegExp(r'(\.part\d+)?\.\w{2,4}$', caseSensitive: false),
+        '',
+      );
+      (byName[stem] ??= []).add(
+        _Link(
+          uuid: 'check$id-$index',
+          name: name,
+          host: link.host,
+          url: '$link',
+          size: gone ? 0 : (1000 + name.hashCode % 900) * _megabyte,
+          state: .stopped,
+          availability: gone
+              ? .offline
+              : link.host.startsWith('drive.')
+              ? .unknown
+              : .online,
+        ),
+      );
+    }
+    _checks[id] = (
+      started: now,
+      packages: [
+        for (final (index, MapEntry(key: name, value: links))
+            in byName.entries.indexed)
+          _Package(
+            uuid: 'check$id-p$index',
+            name: name,
+            folder: r'D:\Downloads',
+            added: now,
+            links: links,
+          ),
+      ],
+    );
+    return id;
+  }
+
+  @override
+  Future<LinkGrabberSnapshot> checked(String check) async {
+    final now = _clock();
+    final found = _checks[check];
+    final collecting =
+        found != null &&
+        now.difference(found.started) < const Duration(milliseconds: 1200);
+    return LinkGrabberSnapshot(
+      packages: [
+        for (final package in [...?found?.packages])
+          LinkGrabberPackage(
+            id: ItemId(serverId, package.uuid),
+            name: package.name,
+            links: [
+              for (final link in package.links)
+                link.link(serverId, now, withUrl: true, checking: collecting),
+            ],
+            sizeBytes: package.links.fold(0, (sum, link) => sum! + link.size),
+            savePath: package.folder,
+            hosts: {for (final link in package.links) link.host}.toList(),
+          ),
+      ],
+      collecting: collecting,
+    );
+  }
+
+  @override
+  Future<void> dropCheck(String check) async => _checks.remove(check);
 
   // Every folder of an invented server sits on its one disk.
   @override
@@ -1333,7 +1447,12 @@ final class _Link {
   bool enabled = true;
   HosterPriority priority = .normal;
 
-  HosterLink link(String serverId, DateTime now, {bool withUrl = false}) {
+  HosterLink link(
+    String serverId,
+    DateTime now, {
+    bool withUrl = false,
+    bool checking = false,
+  }) {
     final speed = state == .downloading
         ? (rate *
                   (0.8 +
@@ -1364,7 +1483,7 @@ final class _Link {
       waitUntil: state == .waitingForHost ? waitUntil : null,
       enabled: enabled,
       priority: priority,
-      availability: availability,
+      availability: checking ? .unknown : availability,
       errorText: error,
     );
   }

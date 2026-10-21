@@ -1,0 +1,1311 @@
+[
+  {
+    "path": "/jd/version",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": 48637
+    }
+  },
+  {
+    "path": "/jd/getCoreRevision",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": 50639
+    }
+  },
+  {
+    "path": "/config/get",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "DefaultDownloadFolder"
+    ],
+    "status": 200,
+    "response": {
+      "data": "/output"
+    }
+  },
+  {
+    "path": "/linkgrabberv2/addLinks",
+    "params": [
+      {
+        "links": "http://peercat-jd-files:8000/files/sample-small.bin\nhttp://peercat-jd-files:8000/files/peercat-gone.bin\nhttp://peercat-jd-files:8000/busy/sample-medium.bin",
+        "autostart": false,
+        "assignJobID": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": {
+        "id": 1792582739400
+      }
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinkCrawlerJobs",
+    "params": [
+      {
+        "jobIds": [
+          1792582739400
+        ],
+        "collectorInfo": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "jobId": 1792582739400,
+          "crawlerId": 1792582739401,
+          "crawling": true
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinks",
+    "params": [
+      {
+        "jobUUIDs": [
+          1792582739400
+        ],
+        "availability": true,
+        "bytesTotal": true,
+        "host": true,
+        "url": true,
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinkCrawlerJobs",
+    "params": [
+      {
+        "jobIds": [
+          1792582739400
+        ],
+        "collectorInfo": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "jobId": 1792582739400,
+          "crawlerId": 1792582739401,
+          "crawled": 3
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinks",
+    "params": [
+      {
+        "jobUUIDs": [
+          1792582739400
+        ],
+        "availability": true,
+        "bytesTotal": true,
+        "host": true,
+        "url": true,
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "host": "http links",
+          "name": "sample-small.bin",
+          "availability": "ONLINE",
+          "packageUUID": 1792582739582,
+          "uuid": 1792582739583,
+          "bytesTotal": 65536,
+          "url": "http://peercat-jd-files:8000/files/sample-small.bin"
+        },
+        {
+          "host": "http links",
+          "name": "peercat-gone.bin",
+          "availability": "OFFLINE",
+          "packageUUID": 1792582739839,
+          "uuid": 1792582739840,
+          "url": "http://peercat-jd-files:8000/files/peercat-gone.bin"
+        },
+        {
+          "host": "http links",
+          "name": "sample-medium.bin",
+          "availability": "TEMP_UNKNOWN",
+          "packageUUID": 1792582739846,
+          "uuid": 1792582739847,
+          "url": "http://peercat-jd-files:8000/busy/sample-medium.bin"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryPackages",
+    "params": [
+      {
+        "packageUUIDs": [
+          1792582739582,
+          1792582739839,
+          1792582739846
+        ],
+        "bytesTotal": true,
+        "hosts": true,
+        "saveTo": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "saveTo": "/output/sample-small",
+          "hosts": [
+            "http links"
+          ],
+          "name": "sample-small",
+          "uuid": 1792582739582,
+          "bytesTotal": 65536
+        },
+        {
+          "saveTo": "/output/peercat-gone",
+          "hosts": [
+            "http links"
+          ],
+          "name": "peercat-gone",
+          "uuid": 1792582739839
+        },
+        {
+          "saveTo": "/output/sample-medium",
+          "hosts": [
+            "http links"
+          ],
+          "name": "sample-medium",
+          "uuid": 1792582739846
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinkCrawlerJobs",
+    "params": [
+      {
+        "jobIds": [
+          1792582739400
+        ]
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "jobId": 1792582739400,
+          "crawlerId": 1792582739401
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/isCollecting",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": false
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinks",
+    "params": [
+      {
+        "jobUUIDs": [
+          1792582739400
+        ],
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "name": "sample-small.bin",
+          "packageUUID": 1792582739582,
+          "uuid": 1792582739583
+        },
+        {
+          "name": "peercat-gone.bin",
+          "packageUUID": 1792582739839,
+          "uuid": 1792582739840
+        },
+        {
+          "name": "sample-medium.bin",
+          "packageUUID": 1792582739846,
+          "uuid": 1792582739847
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/removeLinks",
+    "params": [
+      [
+        1792582739840
+      ],
+      []
+    ],
+    "status": 200,
+    "response": {
+      "data": ""
+    }
+  },
+  {
+    "path": "/linkgrabberv2/renamePackage",
+    "params": [
+      1792582739582,
+      "Checked by Peercat"
+    ],
+    "status": 200,
+    "response": {
+      "data": ""
+    }
+  },
+  {
+    "path": "/linkgrabberv2/setDownloadDirectory",
+    "params": [
+      "/output/Checked",
+      [
+        1792582739582,
+        1792582739846
+      ]
+    ],
+    "status": 200,
+    "response": {
+      "data": ""
+    }
+  },
+  {
+    "path": "/extraction/getArchiveInfo",
+    "params": [
+      [
+        1792582739583,
+        1792582739847
+      ],
+      []
+    ],
+    "status": 200,
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "path": "/linkgrabberv2/moveToDownloadlist",
+    "params": [
+      [
+        1792582739583,
+        1792582739847
+      ],
+      []
+    ],
+    "status": 200,
+    "response": {
+      "data": ""
+    }
+  },
+  {
+    "path": "/downloadsV2/getStructureChangeCounter",
+    "params": [
+      -1
+    ],
+    "status": 200,
+    "response": {
+      "data": 1792503537868
+    }
+  },
+  {
+    "path": "/dialogs/list",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": [
+        1792505926504
+      ]
+    }
+  },
+  {
+    "path": "/polling/poll",
+    "params": [
+      {
+        "aggregatedNumbers": true,
+        "jdState": true,
+        "captchasWaiting": true,
+        "downloadProgress": null
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "eventData": {
+            "data": []
+          },
+          "eventName": "downloadProgress"
+        },
+        {
+          "eventData": {
+            "data": "RUNNING"
+          },
+          "eventName": "jdState"
+        },
+        {
+          "eventData": {
+            "data": []
+          },
+          "eventName": "captchasWaiting"
+        },
+        {
+          "eventData": {
+            "data": {
+              "connections": 0,
+              "crawledLinksCount": 1,
+              "crawledPackageCount": 1,
+              "crawledStatusOffline": 0,
+              "crawledStatusOnline": 1,
+              "crawledStatusUnknown": 0,
+              "downloadSpeed": 0,
+              "eta": 0,
+              "linksCount": 10,
+              "loadedBytes": 85828,
+              "packageCount": 10,
+              "running": 1,
+              "totalBytes": 282436,
+              "totalCrawledBytes": 4000000
+            }
+          },
+          "eventName": "aggregatedNumbers"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/toolbar/getStatus",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": {
+        "running": true,
+        "reconnect": true,
+        "premium": true,
+        "download_complete": 282436,
+        "stopafter": false,
+        "limit": false,
+        "limitspeed": 0,
+        "state": "RUNNING",
+        "download_current": 85828,
+        "clipboard": true,
+        "speed": 0,
+        "pause": false
+      }
+    }
+  },
+  {
+    "path": "/downloadsV2/queryPackages",
+    "params": [
+      {
+        "bytesLoaded": true,
+        "bytesTotal": true,
+        "comment": true,
+        "enabled": true,
+        "eta": true,
+        "finished": true,
+        "hosts": true,
+        "priority": true,
+        "running": true,
+        "saveTo": true,
+        "speed": true,
+        "status": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "bytesLoaded": 20292,
+          "saveTo": "/output/Moved notes",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Notes archive (renamed)",
+          "statusIconKey": "true",
+          "finished": true,
+          "uuid": 1792505926156,
+          "bytesTotal": 20292,
+          "enabled": true,
+          "status": "Finished"
+        },
+        {
+          "bytesLoaded": 0,
+          "saveTo": "/output/Disabled part",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Disabled part",
+          "uuid": 1792505929236,
+          "bytesTotal": 4000000
+        },
+        {
+          "bytesLoaded": 0,
+          "saveTo": "/output/Busy host",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Busy host",
+          "statusIconKey": "kc.5661db5cc03f07a36df1222b4da60a65",
+          "uuid": 1792505926154,
+          "enabled": true,
+          "status": "503-Service Unavailable (peercat-jd-files)"
+        },
+        {
+          "bytesLoaded": 839680,
+          "saveTo": "/output/Slow large",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Slow large",
+          "uuid": 1792505926155,
+          "bytesTotal": 31457280
+        },
+        {
+          "bytesLoaded": 65536,
+          "saveTo": "/output/From container",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Container samples",
+          "statusIconKey": "true",
+          "finished": true,
+          "uuid": 1792505945693,
+          "bytesTotal": 65536,
+          "enabled": true,
+          "status": "Finished"
+        },
+        {
+          "bytesLoaded": 0,
+          "saveTo": "/output/sample-medium",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "sample-medium",
+          "uuid": 1792505945694,
+          "bytesTotal": 4000000
+        },
+        {
+          "bytesLoaded": 0,
+          "saveTo": "/output/From busy container",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "busy-first",
+          "statusIconKey": "kc.5661db5cc03f07a36df1222b4da60a65",
+          "uuid": 1792505946746,
+          "bytesTotal": 65536,
+          "enabled": true,
+          "status": "503-Service Unavailable (peercat-jd-files)"
+        },
+        {
+          "bytesLoaded": 0,
+          "saveTo": "/output/From busy container",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "busy-second",
+          "statusIconKey": "kc.5661db5cc03f07a36df1222b4da60a65",
+          "uuid": 1792505946747,
+          "bytesTotal": 65536,
+          "enabled": true,
+          "status": "503-Service Unavailable (peercat-jd-files)"
+        },
+        {
+          "running": true,
+          "bytesLoaded": 0,
+          "eta": -2147483648,
+          "saveTo": "/output/Checked",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Checked by Peercat",
+          "uuid": 1792582740517,
+          "bytesTotal": 65536,
+          "enabled": true,
+          "status": "Running"
+        },
+        {
+          "running": true,
+          "bytesLoaded": 0,
+          "eta": -2147483648,
+          "saveTo": "/output/Checked",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "sample-medium",
+          "uuid": 1792582740518,
+          "enabled": true,
+          "status": "Running"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/downloadsV2/queryLinks",
+    "params": [
+      {
+        "addedDate": true,
+        "advancedStatus": true,
+        "bytesLoaded": true,
+        "bytesTotal": true,
+        "enabled": true,
+        "eta": true,
+        "extractionStatus": true,
+        "finished": true,
+        "finishedDate": true,
+        "host": true,
+        "priority": true,
+        "running": true,
+        "skipped": true,
+        "speed": true,
+        "status": true,
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "addedDate": 1792505925119,
+          "statusIconKey": "kc.370e711242839ea27f9f92017c21c769",
+          "finished": true,
+          "packageUUID": 1792505926156,
+          "uuid": 1792505925574,
+          "speed": 0,
+          "enabled": true,
+          "bytesLoaded": 20292,
+          "advancedStatus": {
+            "PluginProgress": {
+              "current": 0,
+              "total": 145788,
+              "eta": -1,
+              "iconKey": "kc.370e711242839ea27f9f92017c21c769",
+              "label": "Extracting",
+              "id": "EXTRACTION"
+            },
+            "FinalLinkState": {
+              "iconKey": "true",
+              "label": "Finished",
+              "id": "FINISHED"
+            },
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "peercat-notes.zip",
+          "bytesTotal": 20292,
+          "finishedDate": 1792505926412,
+          "status": "Extracting"
+        },
+        {
+          "bytesLoaded": 0,
+          "addedDate": 1792505928211,
+          "advancedStatus": {
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-medium.bin",
+          "packageUUID": 1792505929236,
+          "uuid": 1792505928237,
+          "bytesTotal": 4000000,
+          "speed": 0
+        },
+        {
+          "addedDate": 1792505925123,
+          "statusIconKey": "kc.9ee0afbc66968155a8a9a2361a9f8484",
+          "packageUUID": 1792505926154,
+          "priority": "HIGHEST",
+          "uuid": 1792505925210,
+          "speed": 0,
+          "enabled": true,
+          "bytesLoaded": 0,
+          "advancedStatus": {
+            "AvailableStatus": {
+              "iconKey": "help",
+              "label": "Temporarily uncheckable",
+              "id": "UNCHECKABLE"
+            },
+            "ConditionalSkipReason": {
+              "cause": "FILE_TEMP_UNAVAILABLE",
+              "iconKey": "kc.9ee0afbc66968155a8a9a2361a9f8484",
+              "label": "503-Service Unavailable",
+              "id": "WaitingSkipReason",
+              "timeout": 654963
+            }
+          },
+          "host": "http links",
+          "name": "sample-medium.bin",
+          "bytesTotal": 0,
+          "status": "503-Service Unavailable"
+        },
+        {
+          "bytesLoaded": 839680,
+          "addedDate": 1792505925128,
+          "advancedStatus": {
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-large.bin",
+          "packageUUID": 1792505926155,
+          "uuid": 1792505925570,
+          "bytesTotal": 31457280,
+          "speed": 0
+        },
+        {
+          "addedDate": 1792505929247,
+          "statusIconKey": "true",
+          "finished": true,
+          "packageUUID": 1792505945693,
+          "uuid": 1792505929323,
+          "speed": 0,
+          "enabled": true,
+          "bytesLoaded": 65536,
+          "advancedStatus": {
+            "FinalLinkState": {
+              "iconKey": "true",
+              "label": "Finished",
+              "id": "FINISHED"
+            },
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-small.bin",
+          "bytesTotal": 65536,
+          "finishedDate": 1792505945946,
+          "status": "Finished"
+        },
+        {
+          "bytesLoaded": 0,
+          "addedDate": 1792505929247,
+          "advancedStatus": {
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-medium.bin",
+          "packageUUID": 1792505945694,
+          "uuid": 1792505929577,
+          "bytesTotal": 4000000,
+          "speed": 0
+        },
+        {
+          "bytesLoaded": 0,
+          "addedDate": 1792505946225,
+          "advancedStatus": {
+            "AvailableStatus": {
+              "iconKey": "help",
+              "label": "Temporarily uncheckable",
+              "id": "UNCHECKABLE"
+            },
+            "ConditionalSkipReason": {
+              "cause": "FILE_TEMP_UNAVAILABLE",
+              "iconKey": "kc.9ee0afbc66968155a8a9a2361a9f8484",
+              "label": "503-Service Unavailable",
+              "id": "WaitingSkipReason",
+              "timeout": 681279
+            }
+          },
+          "host": "http links",
+          "name": "busy-first.bin",
+          "statusIconKey": "kc.9ee0afbc66968155a8a9a2361a9f8484",
+          "packageUUID": 1792505946746,
+          "uuid": 1792505946342,
+          "bytesTotal": 65536,
+          "speed": 0,
+          "enabled": true,
+          "status": "503-Service Unavailable"
+        },
+        {
+          "bytesLoaded": 0,
+          "addedDate": 1792505946225,
+          "advancedStatus": {
+            "AvailableStatus": {
+              "iconKey": "help",
+              "label": "Temporarily uncheckable",
+              "id": "UNCHECKABLE"
+            },
+            "ConditionalSkipReason": {
+              "cause": "FILE_TEMP_UNAVAILABLE",
+              "iconKey": "kc.9ee0afbc66968155a8a9a2361a9f8484",
+              "label": "503-Service Unavailable",
+              "id": "WaitingSkipReason",
+              "timeout": 681302
+            }
+          },
+          "host": "http links",
+          "name": "busy-second.bin",
+          "statusIconKey": "kc.9ee0afbc66968155a8a9a2361a9f8484",
+          "packageUUID": 1792505946747,
+          "uuid": 1792505946350,
+          "bytesTotal": 65536,
+          "speed": 0,
+          "enabled": true,
+          "status": "503-Service Unavailable"
+        },
+        {
+          "addedDate": 1792582739401,
+          "statusIconKey": "run",
+          "packageUUID": 1792582740517,
+          "uuid": 1792582739583,
+          "speed": 0,
+          "enabled": true,
+          "running": true,
+          "bytesLoaded": 0,
+          "advancedStatus": {
+            "SingleDownloadController": {
+              "iconKey": "run",
+              "label": "Starting..."
+            },
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-small.bin",
+          "bytesTotal": 65536,
+          "status": "Starting..."
+        },
+        {
+          "addedDate": 1792582739401,
+          "statusIconKey": "run",
+          "packageUUID": 1792582740518,
+          "uuid": 1792582739847,
+          "speed": 0,
+          "enabled": true,
+          "running": true,
+          "bytesLoaded": 0,
+          "advancedStatus": {
+            "SingleDownloadController": {
+              "iconKey": "run",
+              "label": "Starting..."
+            },
+            "AvailableStatus": {
+              "iconKey": "help",
+              "label": "Temporarily uncheckable",
+              "id": "UNCHECKABLE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-medium.bin",
+          "bytesTotal": 0,
+          "status": "Starting..."
+        }
+      ]
+    }
+  },
+  {
+    "path": "/system/getStorageInfos",
+    "params": [
+      "/output"
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "error": null,
+          "free": 364309028864,
+          "path": "/output",
+          "size": 1999228628992
+        }
+      ]
+    }
+  },
+  {
+    "path": "/dialogs/get",
+    "params": [
+      1792505926504,
+      false,
+      true
+    ],
+    "status": 200,
+    "response": {
+      "data": {
+        "type": "jd.controlling.downloadcontroller.IfFileExistsDialogInterface",
+        "properties": {
+          "okbuttontext": "Ok",
+          "filepath": "/output/Notes archive/peercat-notes/readme.txt",
+          "packageid": "Notes archive_1792505925573",
+          "packagename": "Notes archive",
+          "host": "http links",
+          "flags": "32",
+          "cancelbuttontext": "Cancel",
+          "title": "File exists",
+          "timeout": "0"
+        }
+      }
+    }
+  },
+  {
+    "path": "/dialogs/getTypeInfo",
+    "params": [
+      "jd.controlling.downloadcontroller.IfFileExistsDialogInterface"
+    ],
+    "status": 200,
+    "response": {
+      "data": {
+        "in": {
+          "dontshowagainselected": "boolean",
+          "closereason": "class org.appwork.uio.CloseReason",
+          "action": "class org.jdownloader.settings.IfFileExistsAction"
+        },
+        "out": {
+          "okbuttontext": "class java.lang.String",
+          "filepath": "class java.lang.String",
+          "packageid": "class java.lang.String",
+          "packagename": "class java.lang.String",
+          "host": "class java.lang.String",
+          "flags": "int",
+          "cancelbuttontext": "class java.lang.String",
+          "title": "class java.lang.String",
+          "timeout": "int"
+        }
+      }
+    }
+  },
+  {
+    "path": "/config/listEnum",
+    "params": [
+      "org.jdownloader.settings.IfFileExistsAction"
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "name": "OVERWRITE_FILE",
+          "label": "Overwrite the file"
+        },
+        {
+          "name": "SKIP_FILE",
+          "label": "Skip the file"
+        },
+        {
+          "name": "AUTO_RENAME",
+          "label": "Auto-Rename the new File"
+        },
+        {
+          "name": "ASK_FOR_EACH_FILE",
+          "label": "Ask me"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/downloadsV2/cleanup",
+    "params": [
+      [],
+      [
+        1792582740517,
+        1792582740518
+      ],
+      "DELETE_ALL",
+      "REMOVE_LINKS_AND_DELETE_FILES",
+      "SELECTED"
+    ],
+    "status": 200,
+    "response": {
+      "data": ""
+    }
+  },
+  {
+    "path": "/linkgrabberv2/addLinks",
+    "params": [
+      {
+        "links": "http://peercat-jd-files:8000/files/sample-small.bin",
+        "autostart": false,
+        "assignJobID": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": {
+        "id": 1792582740607
+      }
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinkCrawlerJobs",
+    "params": [
+      {
+        "jobIds": [
+          1792582740607
+        ],
+        "collectorInfo": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "jobId": 1792582740607,
+          "crawlerId": 1792582740608,
+          "crawling": true
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinks",
+    "params": [
+      {
+        "jobUUIDs": [
+          1792582740607
+        ],
+        "availability": true,
+        "bytesTotal": true,
+        "host": true,
+        "url": true,
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinkCrawlerJobs",
+    "params": [
+      {
+        "jobIds": [
+          1792582740607
+        ],
+        "collectorInfo": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "jobId": 1792582740607,
+          "crawlerId": 1792582740608,
+          "crawled": 1
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinks",
+    "params": [
+      {
+        "jobUUIDs": [
+          1792582740607
+        ],
+        "availability": true,
+        "bytesTotal": true,
+        "host": true,
+        "url": true,
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "host": "http links",
+          "name": "sample-small.bin",
+          "availability": "ONLINE",
+          "packageUUID": 1792582740742,
+          "uuid": 1792582740743,
+          "bytesTotal": 65536,
+          "url": "http://peercat-jd-files:8000/files/sample-small.bin"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryPackages",
+    "params": [
+      {
+        "packageUUIDs": [
+          1792582740742
+        ],
+        "bytesTotal": true,
+        "hosts": true,
+        "saveTo": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "saveTo": "/output/sample-small",
+          "hosts": [
+            "http links"
+          ],
+          "name": "sample-small",
+          "uuid": 1792582740742,
+          "bytesTotal": 65536
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/abort",
+    "params": [
+      1792582740607
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/linkgrabberv2/isCollecting",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": false
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinkCrawlerJobs",
+    "params": [
+      {
+        "jobIds": [
+          1792582740607
+        ]
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "jobId": 1792582740607,
+          "crawlerId": 1792582740608
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinks",
+    "params": [
+      {
+        "jobUUIDs": [
+          1792582740607
+        ],
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "name": "sample-small.bin",
+          "packageUUID": 1792582740742,
+          "uuid": 1792582740743
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/removeLinks",
+    "params": [
+      [
+        1792582740743
+      ],
+      []
+    ],
+    "status": 200,
+    "response": {
+      "data": ""
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinkCrawlerJobs",
+    "params": [
+      {
+        "jobIds": [
+          1792582740607
+        ],
+        "collectorInfo": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "jobId": 1792582740607,
+          "crawlerId": 1792582740608,
+          "crawled": 1
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinks",
+    "params": [
+      {
+        "jobUUIDs": [
+          1792582740607
+        ],
+        "availability": true,
+        "bytesTotal": true,
+        "host": true,
+        "url": true,
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "path": "/linkgrabberv2/addLinks",
+    "params": [
+      {
+        "links": "http://peercat-jd-files:8000/files/sample-small.bin\nhttp://peercat-jd-files:8000/files/peercat-gone.bin\nhttp://peercat-jd-files:8000/busy/sample-medium.bin",
+        "autostart": false,
+        "assignJobID": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": {
+        "id": 1792582741657
+      }
+    }
+  },
+  {
+    "path": "/linkgrabberv2/abort",
+    "params": [
+      1792582741657
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinkCrawlerJobs",
+    "params": [
+      {
+        "jobIds": [
+          1792582741657
+        ]
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "jobId": 1792582741657,
+          "crawlerId": 1792582741658
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/isCollecting",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": false
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinks",
+    "params": [
+      {
+        "jobUUIDs": [
+          1792582741657
+        ],
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinkCrawlerJobs",
+    "params": [
+      {
+        "jobIds": [
+          1792582741657
+        ],
+        "collectorInfo": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "jobId": 1792582741657,
+          "crawlerId": 1792582741658
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinks",
+    "params": [
+      {
+        "jobUUIDs": [
+          1792582741657
+        ],
+        "availability": true,
+        "bytesTotal": true,
+        "host": true,
+        "url": true,
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": []
+    }
+  }
+]

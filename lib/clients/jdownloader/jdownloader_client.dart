@@ -29,6 +29,7 @@ final class JDownloaderClient
         DownloadClient,
         CaptchaSource,
         LinkGrabberSource,
+        LinkCheckSource,
         ChangeSource,
         SettingsSource,
         AccountHostsSource,
@@ -129,6 +130,8 @@ final class JDownloaderClient
   static const _freeSpaceAge = Duration(minutes: 1);
   static const _crawlCheck = Duration(milliseconds: 500);
   static const _crawlChecks = 20;
+  // A checked add waits as long as the review follows a check.
+  static const _linkCheckChecks = 60;
 
   // The package list, its links and the toolbar are read again on a change
   // of the structure or of the running packages, and else at this pace;
@@ -586,21 +589,10 @@ final class JDownloaderClient
   @override
   Future<AddResult> add(AddRequest request) async {
     switch (request) {
-      case AddLinks(:final links, :final packageName, :final destination):
-        await _call('$_grabber/addLinks', [
-          {
-            'links': links.join('\n'),
-            'packageName': ?packageName,
-            'destinationFolder': ?destination,
-            'extractPassword': ?request.archivePassword,
-            // Otherwise JDownloader's own rules may replace the chosen name
-            // and folder.
-            'overwritePackagizerRules':
-                packageName != null || destination != null,
-            'autostart': !request.startPaused,
-            'assignJobID': true,
-          },
-        ]);
+      case AddLinks(:final checked?):
+        await _addChecked(request, checked);
+      case AddLinks():
+        await _addLinks(request);
       case AddContainer(:final content, :final type, :final destination):
         // Adding a container takes neither a folder nor a start, and its
         // links carry no job id: the packages it makes are those that were
@@ -631,6 +623,23 @@ final class JDownloaderClient
     return const AddResult();
   }
 
+  Future<void> _addLinks(AddLinks request) async {
+    final AddLinks(:links, :packageName, :destination) = request;
+    await _call('$_grabber/addLinks', [
+      {
+        'links': links.join('\n'),
+        'packageName': ?packageName,
+        'destinationFolder': ?destination,
+        'extractPassword': ?request.archivePassword,
+        // Otherwise JDownloader's own rules may replace the chosen name and
+        // folder.
+        'overwritePackagizerRules': packageName != null || destination != null,
+        'autostart': !request.startPaused,
+        'assignJobID': true,
+      },
+    ]);
+  }
+
   Future<Set<int>> _grabberPackages() async => {
     for (final package in _maps(
       await _call('$_grabber/queryPackages', [<String, Object?>{}]),
@@ -639,10 +648,11 @@ final class JDownloaderClient
   };
 
   // The links of a crawl reach the link grabber's packages only after it,
-  // which is waited for a while at most; without a job, for every crawl.
-  Future<void> _collected([Object? job]) async {
+  // which is waited for [checks] times at most; without a job, for every
+  // crawl. Returns whether the crawls are over.
+  Future<bool> _collected([Object? job, int checks = _crawlChecks]) async {
     final jobIds = [if (job case {'id': final int id}) id];
-    for (var check = 0; check < _crawlChecks; check++) {
+    for (var check = 0; check < checks; check++) {
       // A crawl just asked for may not have begun yet.
       if (job != null || check > 0) await Future<void>.delayed(_crawlCheck);
       final [jobs, collecting] = await Future.wait([
@@ -653,9 +663,10 @@ final class JDownloaderClient
       ]);
       if (collecting != true &&
           !_maps(jobs).any((job) => job['crawling'] == true)) {
-        return;
+        return true;
       }
     }
+    return false;
   }
 
   @override
@@ -676,30 +687,170 @@ final class JDownloaderClient
       }),
       _call('$_grabber/isCollecting'),
     ]);
-    final linksOfPackage = groupBy(
-      links! as List<Map<String, Object?>>,
-      _packageUuidOf,
-    );
     return LinkGrabberSnapshot(
-      packages: [
-        for (final package in _maps(packages))
-          LinkGrabberPackage(
-            id: ItemId(serverId, '$linkGrabberPrefix${package['uuid']}'),
-            name: package['name'] as String? ?? '',
-            links: [
-              for (final link in [...?linksOfPackage[_uuidOf(package)]])
-                linkOf(link, serverId: serverId, now: now, inLinkGrabber: true),
-            ],
-            sizeBytes: switch (package['bytesTotal']) {
-              final int bytes when bytes >= 0 => bytes,
-              _ => null,
-            },
-            savePath: package['saveTo'] as String?,
-            hosts: [...?(package['hosts'] as List?)?.whereType<String>()],
-          ),
-      ],
+      packages: _grabberPackagesOf(
+        _maps(packages),
+        links! as List<Map<String, Object?>>,
+        now,
+      ),
       collecting: collecting == true,
     );
+  }
+
+  @override
+  Future<String> checkLinks(List<Uri> links) async {
+    final job = await _call('$_grabber/addLinks', [
+      {'links': links.join('\n'), 'autostart': false, 'assignJobID': true},
+    ]);
+    if (job case {'id': final int id}) return '$id';
+    throw const ProtocolError('No job for the check');
+  }
+
+  @override
+  Future<LinkGrabberSnapshot> checked(String check) async {
+    final now = _clock();
+    final job = int.parse(check);
+    final [jobs, found] = await Future.wait([
+      _call('$_grabber/queryLinkCrawlerJobs', [
+        {
+          'jobIds': [job],
+          'collectorInfo': true,
+        },
+      ]),
+      _queryLinks('$_grabber/queryLinks', {
+        'jobUUIDs': [job],
+        'availability': true,
+        'bytesTotal': true,
+        'host': true,
+        'url': true,
+      }),
+    ]);
+    final links = found! as List<Map<String, Object?>>;
+    final packages = {for (final link in links) _packageUuidOf(link)};
+    final state = _maps(jobs).firstOrNull ?? const {};
+    return LinkGrabberSnapshot(
+      packages: packages.isEmpty
+          ? const []
+          : _grabberPackagesOf(
+              _maps(
+                await _call('$_grabber/queryPackages', [
+                  {
+                    'packageUUIDs': [...packages],
+                    'bytesTotal': true,
+                    'hosts': true,
+                    'saveTo': true,
+                  },
+                ]),
+              ),
+              links,
+              now,
+            ),
+      // A job that has not begun yet shows neither flag nor count.
+      collecting:
+          state['crawling'] == true ||
+          state['checking'] == true ||
+          (links.isEmpty && (state['crawled'] ?? 0) == 0),
+    );
+  }
+
+  @override
+  Future<void> dropCheck(String check) async {
+    final job = int.parse(check);
+    // A check still going would hand links over after the removal; those on
+    // their way when it stops still arrive.
+    await _call('$_grabber/abort', [job]);
+    await _collected({'id': job});
+    final links = [
+      for (final link in await _linksOfCheck(check)) _uuidOf(link),
+    ];
+    if (links.isEmpty) return;
+    await _call('$_grabber/removeLinks', [links, <int>[]]);
+  }
+
+  // Links the check had not reached when the review ended are taken along
+  // once it is over. A check still going after the wait is stopped, as what
+  // it found later would arrive without the choices; one that found nothing
+  // gives way to the plain add, whose choices reach what is found later.
+  Future<void> _addChecked(AddLinks request, CheckedLinks checked) async {
+    final id = int.parse(checked.check);
+    if (!await _collected({'id': id}, _linkCheckChecks)) {
+      await _call('$_grabber/abort', [id]);
+      await _collected({'id': id});
+    }
+    final found = await _linksOfCheck(checked.check);
+    if (found.isEmpty) return await _addLinks(request);
+    final skipped = {for (final id in checked.skipped) _intOf(id)};
+    final kept = <int>[];
+    final left = <int>[];
+    final packages = <int>{};
+    for (final link in found) {
+      if (skipped.contains(_uuidOf(link))) {
+        left.add(_uuidOf(link));
+      } else {
+        kept.add(_uuidOf(link));
+        packages.add(_packageUuidOf(link));
+      }
+    }
+    if (left.isNotEmpty) await _call('$_grabber/removeLinks', [left, <int>[]]);
+    if (kept.isEmpty) return;
+    for (final MapEntry(key: id, value: name) in checked.packageNames.entries) {
+      await _call('$_grabber/renamePackage', [_intOf(id), name]);
+    }
+    if (request.destination case final folder?) {
+      await _call('$_grabber/setDownloadDirectory', [
+        folder,
+        [...packages],
+      ]);
+    }
+    if (request.archivePassword case final password?) {
+      // Set on each archive of the links, as the add itself would, and not
+      // on the list of passwords JDownloader tries for every archive.
+      final archives = await _call('/extraction/getArchiveInfo', [
+        kept,
+        <int>[],
+      ]);
+      for (final archive in _maps(archives)) {
+        await _call('/extraction/setArchiveSettings', [
+          archive['archiveId'],
+          {
+            'passwords': [password],
+          },
+        ]);
+      }
+    }
+    if (!request.startPaused) {
+      await _call('$_grabber/moveToDownloadlist', [kept, <int>[]]);
+    }
+  }
+
+  Future<List<Map<String, Object?>>> _linksOfCheck(String check) =>
+      _queryLinks('$_grabber/queryLinks', {
+        'jobUUIDs': [int.parse(check)],
+      });
+
+  List<LinkGrabberPackage> _grabberPackagesOf(
+    List<Map<String, Object?>> packages,
+    List<Map<String, Object?>> links,
+    DateTime now,
+  ) {
+    final linksOfPackage = groupBy(links, _packageUuidOf);
+    return [
+      for (final package in packages)
+        LinkGrabberPackage(
+          id: ItemId(serverId, '$linkGrabberPrefix${package['uuid']}'),
+          name: package['name'] as String? ?? '',
+          links: [
+            for (final link in [...?linksOfPackage[_uuidOf(package)]])
+              linkOf(link, serverId: serverId, now: now, inLinkGrabber: true),
+          ],
+          sizeBytes: switch (package['bytesTotal']) {
+            final int bytes when bytes >= 0 => bytes,
+            _ => null,
+          },
+          savePath: package['saveTo'] as String?,
+          hosts: [...?(package['hosts'] as List?)?.whereType<String>()],
+        ),
+    ];
   }
 
   @override

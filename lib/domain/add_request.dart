@@ -121,6 +121,8 @@ final class AddLinks extends AddRequest {
   /// [links] the links.
   /// [packageName] the package name, or null to let the client choose.
   /// [archivePassword] the password for unpacking, if any.
+  /// [checked] what the review kept of the server's check of the links,
+  /// whose links are then added instead of [links].
   /// [destination] the folder to download to.
   /// [startPaused] whether the links wait in review instead of starting.
   /// [labels] the labels the package gets.
@@ -128,6 +130,7 @@ final class AddLinks extends AddRequest {
     this.links, {
     this.packageName,
     this.archivePassword,
+    this.checked,
     super.destination,
     super.startPaused,
     super.labels,
@@ -141,6 +144,33 @@ final class AddLinks extends AddRequest {
 
   /// The password for unpacking, if any.
   final String? archivePassword;
+
+  /// What the review kept of the server's check of the links, if it made
+  /// one.
+  final CheckedLinks? checked;
+}
+
+/// What the review kept of the links a server checked before adding them.
+final class CheckedLinks {
+  /// Creates the choice.
+  ///
+  /// [check] the check's id, as the server gave it.
+  /// [skipped] the checked links left out.
+  /// [packageNames] new names for the packages the check made.
+  const new(
+    this.check, {
+    this.skipped = const {},
+    this.packageNames = const {},
+  });
+
+  /// The check's id, as the server gave it.
+  final String check;
+
+  /// The checked links left out.
+  final Set<ItemId> skipped;
+
+  /// New names for the packages the check made.
+  final Map<ItemId, String> packageNames;
 }
 
 /// Adds the links of a container file such as `.dlc`.

@@ -71,6 +71,17 @@ void main() {
     },
   );
 
+  test('records the link checks', skip: skip, () async {
+    final recorder = RecordingAdapter()..recording = true;
+
+    await checkScenario(
+      localClient(recorder, address: address!),
+      ScenarioRun(),
+    );
+
+    recorder.save('local_check');
+  });
+
   test('records the settings', skip: skip, () async {
     final recorder = RecordingAdapter()..recording = true;
 

@@ -110,6 +110,26 @@ abstract interface class LinkGrabberSource {
   Future<LinkGrabberSnapshot> linkGrabber();
 }
 
+/// A client whose server checks links before they are added: whether their
+/// file hosts still have the files, and how they make packages.
+abstract interface class LinkCheckSource {
+  /// Starts checking links, which wait apart from the downloads meanwhile.
+  ///
+  /// [links] the links.
+  /// Returns the check's id, for [checked], [dropCheck] and [CheckedLinks].
+  Future<String> checkLinks(List<Uri> links);
+
+  /// Reads what a check found so far; it still runs while it is collecting.
+  ///
+  /// [check] the check's id.
+  Future<LinkGrabberSnapshot> checked(String check);
+
+  /// Removes the links of a check that will not be added.
+  ///
+  /// [check] the check's id.
+  Future<void> dropCheck(String check);
+}
+
 /// A client whose server tells when something changed, so the app can poll
 /// at once instead of waiting for the next tick.
 abstract interface class ChangeSource {

@@ -46,6 +46,9 @@ final class ScenarioRun {
 
   final Calls? _calls;
 
+  /// Whether the run replays recorded answers, which need no waiting.
+  bool get replaying => _calls != null;
+
   /// What each step returned or threw.
   final results = <String, Object?>{};
 
@@ -262,4 +265,83 @@ Future<void> settingsScenario(JDownloaderClient client, ScenarioRun run) async {
     'restore',
     () => client.execute(SetJDownloaderOptions(before!.options)),
   );
+}
+
+/// Checks three links, adds the two that may download under a folder and a
+/// new package name, removes them again with their files, drops a second
+/// check once it is over and a third one at once, leaving JDownloader as it
+/// was.
+///
+/// [client] the client under test.
+/// [run] collects what each step returned and sent.
+Future<void> checkScenario(JDownloaderClient client, ScenarioRun run) async {
+  await run.step('connect', client.connect);
+  Future<LinkGrabberSnapshot> settled(String name, String check) async {
+    var found = (await run.step('$name 0', () => client.checked(check)))!;
+    for (var round = 1; found.collecting && round < 20; round++) {
+      if (!run.replaying) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+      found = (await run.step('$name $round', () => client.checked(check)))!;
+    }
+    run.results[name] = found;
+    return found;
+  }
+
+  final links = [
+    Uri.parse('$filesServer/files/sample-small.bin'),
+    Uri.parse('$filesServer/files/peercat-gone.bin'),
+    Uri.parse('$filesServer/busy/sample-medium.bin'),
+  ];
+  final check = (await run.step('check', () => client.checkLinks(links)))!;
+  final found = await settled('checked', check);
+  final gone = found.packages
+      .expand((package) => package.links)
+      .firstWhere((link) => link.availability == .offline);
+  final small = found.packages.firstWhere(
+    (package) => package.links.any((link) => link.name == 'sample-small.bin'),
+  );
+  await run.step(
+    'add',
+    () => client.add(
+      AddLinks(
+        links,
+        archivePassword: 'peercat',
+        destination: '/output/Checked',
+        checked: CheckedLinks(
+          check,
+          skipped: {gone.id},
+          packageNames: {small.id: 'Checked by Peercat'},
+        ),
+      ),
+    ),
+  );
+  final added = (await run.step(
+    'poll',
+    client.poll,
+  ))!.items.where((item) => item.savePath == '/output/Checked').toList();
+  run.results['added'] = added;
+  await run.step(
+    'remove',
+    () => client.execute(
+      RemoveItems([for (final item in added) item.id], deleteData: true),
+    ),
+  );
+
+  final second = (await run.step(
+    'second check',
+    () => client.checkLinks([links.first]),
+  ))!;
+  await settled('second checked', second);
+  await run.step('drop', () => client.dropCheck(second));
+  await run.step('dropped', () => client.checked(second));
+
+  final third = (await run.step(
+    'third check',
+    () => client.checkLinks(links),
+  ))!;
+  await run.step('drop at once', () => client.dropCheck(third));
+  // Long enough for a check left going to hand its links over.
+  if (!run.replaying) await Future<void>.delayed(const Duration(seconds: 3));
+  await run.step('after the drop', () => client.checked(third));
 }

@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_client.dart';
@@ -753,6 +756,129 @@ void main() {
     });
   });
 
+  group('link checks against recorded JDownloader answers', () {
+    late ReplayAdapter jd;
+    late ScenarioRun run;
+
+    setUpAll(() async {
+      jd = ReplayAdapter.scenario('local_check');
+      run = ScenarioRun(jd.calls);
+      await checkScenario(localClient(jd), run);
+    });
+
+    LinkGrabberSnapshot found(String step) =>
+        run.results[step]! as LinkGrabberSnapshot;
+
+    int numberOf(ItemId id) =>
+        int.parse(id.nativeId.substring(linkGrabberPrefix.length));
+
+    test('asks exactly what was recorded and JDownloader accepted', () {
+      expect(jd.unexpected, isEmpty);
+      expect(jd.unused, isEmpty);
+      expect(run.results.values.whereType<Exception>(), isEmpty);
+    });
+
+    test('checks links in the link grabber without starting them and tells '
+        'when the check is over', () {
+      final added = run.calls['check']!.single;
+      expect(added.path, '/linkgrabberv2/addLinks');
+      expect(added.params.single, {
+        'links': [
+          '$filesServer/files/sample-small.bin',
+          '$filesServer/files/peercat-gone.bin',
+          '$filesServer/busy/sample-medium.bin',
+        ].join('\n'),
+        'autostart': false,
+        'assignJobID': true,
+      });
+      expect(found('checked 0').collecting, isTrue);
+      final done = found('checked');
+      expect(done.collecting, isFalse);
+      expect(done.packages.map((package) => package.name), [
+        'sample-small',
+        'peercat-gone',
+        'sample-medium',
+      ]);
+      expect(
+        {
+          for (final link in done.packages.expand((package) => package.links))
+            link.name: link.availability,
+        },
+        {
+          'sample-small.bin': LinkAvailability.online,
+          'peercat-gone.bin': LinkAvailability.offline,
+          'sample-medium.bin': LinkAvailability.unknown,
+        },
+        reason: 'a busy host is checked again when the download starts',
+      );
+    });
+
+    test('adds what the review kept: the skipped link goes, the others get '
+        'the new name, the folder and the password of their archives and '
+        'move to the downloads', () {
+      final done = found('checked');
+      final gone = done.packages[1].links.single;
+      final kept = [
+        numberOf(done.packages[0].links.single.id),
+        numberOf(done.packages[2].links.single.id),
+      ];
+      final calls = {for (final call in run.calls['add']!) call.path: call};
+
+      expect(calls['/linkgrabberv2/removeLinks']!.params, [
+        [numberOf(gone.id)],
+        <int>[],
+      ]);
+      expect(calls['/linkgrabberv2/renamePackage']!.params, [
+        numberOf(done.packages[0].id),
+        'Checked by Peercat',
+      ]);
+      expect(
+        calls['/linkgrabberv2/setDownloadDirectory']!.params.first,
+        '/output/Checked',
+      );
+      expect(calls['/extraction/getArchiveInfo']!.params, [kept, <int>[]]);
+      expect(
+        calls.keys,
+        isNot(contains('/extraction/setArchiveSettings')),
+        reason: 'no archive among the links',
+      );
+      expect(calls['/linkgrabberv2/moveToDownloadlist']!.params, [
+        kept,
+        <int>[],
+      ]);
+      expect(
+        calls.keys,
+        isNot(contains('/linkgrabberv2/abort')),
+        reason: 'the check was over',
+      );
+      expect(
+        (run.results['added']! as List<DownloadItem>).map((item) => item.name),
+        unorderedEquals(['Checked by Peercat', 'sample-medium']),
+      );
+    });
+
+    test('drops a check by stopping it and removing every link it found', () {
+      final drop = run.calls['drop']!;
+      expect(drop.first.path, '/linkgrabberv2/abort');
+      expect(drop.last.path, '/linkgrabberv2/removeLinks');
+      expect(drop.last.params.first, [
+        numberOf(found('second checked').packages.single.links.single.id),
+      ]);
+      expect(found('dropped').packages, isEmpty);
+      expect(found('dropped').collecting, isFalse);
+    });
+
+    test('drops a check made a moment ago by stopping it, so that none of '
+        'its links arrives later', () {
+      final drop = run.calls['drop at once']!;
+      expect(drop.first.path, '/linkgrabberv2/abort');
+      expect(drop.first.params, [
+        int.parse(run.results['third check']! as String),
+      ]);
+      expect(found('after the drop').packages, isEmpty);
+    });
+  });
+
   group('with a fake transport', () {
     test('stays silent through the relay', () async {
       final relay = _FakeTransport(reachesDevice: false);
@@ -1060,6 +1186,172 @@ void main() {
       expect(await client.freeSpaceAt('/missing'), isNull);
       expect(device.calls.first.$1, '/system/getStorageInfos');
       expect(device.calls.first.$2, ['/output/films']);
+    });
+
+    group('a check', () {
+      final links = [
+        for (var i = 0; i < 40; i++)
+          Uri.parse('https://cloud.example.net/f/$i/copperwing.part$i.rar'),
+      ];
+      List<String> paths(_FakeTransport device) => [
+        for (final (path, _) in device.calls) path,
+      ];
+      List<Object?> paramsOf(_FakeTransport device, String path) =>
+          device.calls.lastWhere((call) => call.$1 == path).$2;
+
+      // A job that hands links over until JDownloader is done with it or it
+      // is aborted, when the links on their way still arrive.
+      _FakeTransport job({
+        required int Function() handedOver,
+        required bool Function() going,
+        void Function()? onAbort,
+      }) => _FakeTransport(
+        reachesDevice: true,
+        answer: (path, _) async {
+          switch (path) {
+            case '/linkgrabberv2/abort':
+              onAbort?.call();
+              return true;
+            case '/linkgrabberv2/queryLinkCrawlerJobs':
+              return [
+                {'jobId': 77, 'crawlerId': 78, if (going()) 'checking': true},
+              ];
+            case '/linkgrabberv2/isCollecting':
+              return going();
+            case '/linkgrabberv2/queryLinks':
+              return [
+                for (var i = 0; i < handedOver(); i++)
+                  {'uuid': 1000 + i, 'packageUUID': 900},
+              ];
+            case '/linkgrabberv2/addLinks':
+              return {'id': 79};
+          }
+          return null;
+        },
+      );
+
+      test('added while it runs is waited for as long as the review follows '
+          'it, and every link it hands over is added', () {
+        fakeAsync((async) {
+          // One link of 40 every half second: the check takes 20 s.
+          int handedOver() => min(async.elapsed.inMilliseconds ~/ 500, 40);
+          final device = job(
+            handedOver: handedOver,
+            going: () => handedOver() < 40,
+          );
+
+          unawaited(
+            JDownloaderClient(
+              'desk',
+              device,
+            ).add(AddLinks(links, checked: const CheckedLinks('77'))),
+          );
+          async.elapse(const Duration(minutes: 1));
+
+          expect(paths(device), isNot(contains('/linkgrabberv2/abort')));
+          expect(
+            paramsOf(device, '/linkgrabberv2/moveToDownloadlist').first,
+            hasLength(40),
+          );
+        });
+      });
+
+      test('still going after that wait is stopped before the links are '
+          'taken, so that none arrives without the choices', () {
+        fakeAsync((async) {
+          var aborted = false;
+          Duration? abortedAt;
+          final device = job(
+            handedOver: () => aborted ? 3 : 2,
+            going: () => !aborted,
+            onAbort: () {
+              aborted = true;
+              abortedAt = async.elapsed;
+            },
+          );
+
+          unawaited(
+            JDownloaderClient('desk', device).add(
+              AddLinks(
+                links,
+                destination: '/output/Copperwing',
+                checked: const CheckedLinks('77'),
+              ),
+            ),
+          );
+          async.elapse(const Duration(minutes: 2));
+
+          expect(paramsOf(device, '/linkgrabberv2/abort'), [77]);
+          expect(abortedAt, greaterThanOrEqualTo(const Duration(seconds: 30)));
+          expect(paramsOf(device, '/linkgrabberv2/setDownloadDirectory'), [
+            '/output/Copperwing',
+            [900],
+          ]);
+          expect(paramsOf(device, '/linkgrabberv2/moveToDownloadlist'), [
+            [1000, 1001, 1002],
+            <int>[],
+          ]);
+        });
+      });
+
+      test('that found nothing gives way to the plain add, whose choices '
+          'reach what JDownloader finds later', () {
+        fakeAsync((async) {
+          // A link protector's folder waits for its captcha.
+          var aborted = false;
+          final device = job(
+            handedOver: () => 0,
+            going: () => !aborted,
+            onAbort: () => aborted = true,
+          );
+
+          unawaited(
+            JDownloaderClient('desk', device).add(
+              AddLinks(
+                links.take(1).toList(),
+                destination: '/output/Copperwing',
+                archivePassword: 'whiskers',
+                checked: const CheckedLinks('77'),
+              ),
+            ),
+          );
+          async.elapse(const Duration(minutes: 2));
+
+          expect(paths(device), contains('/linkgrabberv2/abort'));
+          expect(paths(device).last, '/linkgrabberv2/addLinks');
+          expect(paramsOf(device, '/linkgrabberv2/addLinks'), [
+            {
+              'links': '${links.first}',
+              'destinationFolder': '/output/Copperwing',
+              'extractPassword': 'whiskers',
+              'overwritePackagizerRules': true,
+              'autostart': true,
+              'assignJobID': true,
+            },
+          ]);
+        });
+      });
+
+      test('dropped while it runs is stopped first, and what it handed over '
+          'meanwhile is removed', () {
+        fakeAsync((async) {
+          var aborted = false;
+          final device = job(
+            handedOver: () => aborted ? 1 : 0,
+            going: () => !aborted,
+            onAbort: () => aborted = true,
+          );
+
+          unawaited(JDownloaderClient('desk', device).dropCheck('77'));
+          async.elapse(const Duration(seconds: 2));
+
+          expect(paths(device).first, '/linkgrabberv2/abort');
+          expect(paramsOf(device, '/linkgrabberv2/removeLinks'), [
+            [1000],
+            <int>[],
+          ]);
+        });
+      });
     });
 
     test('lists premium accounts with their traffic, end and problem, and '
