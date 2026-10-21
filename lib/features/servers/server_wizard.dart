@@ -536,7 +536,7 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
             password: password,
           ),
           _ => throw StateError('No test for $connection'),
-        };
+        } as DownloadClient;
         try {
           return await client.connect();
         } finally {

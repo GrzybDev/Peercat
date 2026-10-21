@@ -70,6 +70,17 @@ void main() {
       recorder.save('local_events');
     },
   );
+
+  test('records the settings', skip: skip, () async {
+    final recorder = RecordingAdapter()..recording = true;
+
+    await settingsScenario(
+      localClient(recorder, address: address!),
+      ScenarioRun(),
+    );
+
+    recorder.save('local_settings');
+  });
 }
 
 Future<void> _prepare(JdTransport api) async {

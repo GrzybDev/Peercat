@@ -111,6 +111,7 @@ String partSummary(
       'RPC ${settings.rpcVersion}',
       if (settings.jsonRpc) 'JSON-RPC 2.0',
     ],
+    .general => const <String>[],
   };
   return parts.join(' · ');
 }
@@ -151,7 +152,7 @@ class DaemonPart extends ConsumerWidget {
       .blocklist => _Blocklist(id: id, settings: settings, set: set),
       .scripts => _Scripts(settings: settings, set: set),
       .trackers => _Trackers(settings: settings, set: set),
-      .info => _Info(settings: settings),
+      .info || .general => _Info(settings: settings),
     };
   }
 }

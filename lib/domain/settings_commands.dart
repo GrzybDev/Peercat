@@ -16,3 +16,20 @@ final class UpdateBlocklist extends ClientCommand {
   /// Creates the command.
   const new();
 }
+
+/// Changes options of a JDownloader.
+final class SetJDownloaderOptions extends ClientCommand {
+  /// Creates the command.
+  ///
+  /// [options] the options that change; the others stay.
+  const new(this.options);
+
+  /// The options that change.
+  final JDownloaderOptions options;
+}
+
+/// Reconnects the internet connection now for a new address.
+final class ReconnectNow extends ClientCommand {
+  /// Creates the command.
+  const new();
+}

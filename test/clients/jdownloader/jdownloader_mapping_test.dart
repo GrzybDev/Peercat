@@ -396,4 +396,35 @@ void main() {
       'whiskers.part3.rar': ArchivePartState.missing,
     });
   });
+
+  test('an account with its traffic used up keeps its limit, while -1 '
+      'means no limit and no end', () {
+    Map<String, Object?> account(Map<String, Object?> fields) => {
+      'uuid': 1792400000001,
+      'hostname': 'cloud.example.net',
+      'username': 'whiskers',
+      'enabled': true,
+      'valid': true,
+      ...fields,
+    };
+
+    final used = accountOf(
+      account({
+        'validUntil': 1798675200000,
+        'trafficLeft': 0,
+        'trafficMax': 10000000000,
+      }),
+    );
+    final unlimited = accountOf(
+      account({'validUntil': -1, 'trafficLeft': -1, 'trafficMax': -1}),
+    );
+
+    expect(used.problem, isNull);
+    expect(used.trafficLeft, 0);
+    expect(used.trafficMax, 10000000000);
+    expect(used.validUntil, DateTime.utc(2026, 12, 31));
+    expect(unlimited.trafficLeft, isNull);
+    expect(unlimited.trafficMax, isNull);
+    expect(unlimited.validUntil, isNull);
+  });
 }

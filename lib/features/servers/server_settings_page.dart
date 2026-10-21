@@ -17,6 +17,7 @@ import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/server_settings.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/servers/daemon_settings_view.dart';
+import 'package:peercat/features/servers/jdownloader_settings_view.dart';
 import 'package:peercat/features/servers/server_settings_provider.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/l10n/app_localizations.dart';
@@ -49,7 +50,10 @@ enum SettingsPart {
   trackers,
 
   /// What a daemon tells about itself.
-  info;
+  info,
+
+  /// JDownloader's downloads, limit, reconnection and clipboard.
+  general;
 
   /// The parts a server's settings have.
   ///
@@ -66,6 +70,7 @@ enum SettingsPart {
       if (options.defaultTrackers != null) .trackers,
       .info,
     ],
+    JDownloaderSettings() => const [.general],
   };
 
   /// The part's name.
@@ -81,6 +86,7 @@ enum SettingsPart {
     .scripts => strings.daemonScripts,
     .trackers => strings.daemonTrackers,
     .info => strings.daemonInfo,
+    .general => strings.jdGeneral,
   };
 
   /// The part's name as the title of its own page.
@@ -103,6 +109,7 @@ enum SettingsPart {
           .scripts => Symbols.terminal_rounded,
           .trackers => Symbols.campaign_rounded,
           .info => Symbols.info_rounded,
+          .general => Symbols.tune_rounded,
           .speed => Symbols.speed_rounded,
         }, size: size);
 }
@@ -159,8 +166,8 @@ class ServerSettingsPage extends ConsumerWidget {
             children: [
               if (part == null && value is DaemonSettings)
                 _PartList(id: id, settings: value)
-              else if (part != null)
-                PartBody(id: id, settings: value, part: part),
+              else
+                PartBody(id: id, settings: value, part: part ?? .general),
             ],
           ),
           _ => const Center(child: CircularProgressIndicator()),
@@ -428,6 +435,10 @@ class PartBody extends StatelessWidget {
       id: id,
       settings: settings,
       part: part,
+    ),
+    final JDownloaderSettings settings => GeneralPart(
+      id: id,
+      settings: settings,
     ),
   };
 }

@@ -60,6 +60,11 @@ class ServerSettingsNotifier extends AsyncNotifier<ServerSettings> {
       state = AsyncData(switch ((before, command)) {
         (final DaemonSettings settings, SetDaemonOptions(:final options)) =>
           settings.merge(options),
+        (
+          final JDownloaderSettings settings,
+          SetJDownloaderOptions(:final options),
+        ) =>
+          settings.merge(options),
         _ => before,
       });
     }

@@ -382,6 +382,8 @@ final class TransmissionClient
     MoveToDownloadList() => throw const Unsupported(.linkGrabber),
     SolveCaptcha() || SkipCaptcha() => throw const Unsupported(.captchas),
     AnswerDialog() => throw const Unsupported(.dialogs),
+    SetJDownloaderOptions() ||
+    ReconnectNow() => throw const Unsupported(.accounts),
   };
 
   @override

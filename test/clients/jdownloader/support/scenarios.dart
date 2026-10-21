@@ -10,6 +10,7 @@ import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/domain/server_settings.dart';
 
 import 'recorded_api.dart';
 
@@ -224,4 +225,41 @@ Future<int> eventsScenario(JDownloaderClient client, ScenarioRun run) async {
   await stop;
   await changes.cancel();
   return told;
+}
+
+/// Reads the settings, changes some, lifts the limit per file host and puts
+/// them back as they were.
+///
+/// [client] the client under test.
+/// [run] collects what each step returned and sent.
+Future<void> settingsScenario(JDownloaderClient client, ScenarioRun run) async {
+  await run.step('connect', client.connect);
+  final before = await run.step('settings', client.settings);
+  await run.step(
+    'change',
+    () => client.execute(
+      const SetJDownloaderOptions(
+        JDownloaderOptions(
+          simultaneousDownloads: 4,
+          perHostDownloads: 2,
+          speedLimited: true,
+          speedLimit: 1000000,
+          autoReconnect: false,
+          clipboardMonitoring: false,
+        ),
+      ),
+    ),
+  );
+  await run.step('changed', client.settings);
+  await run.step(
+    'no host limit',
+    () => client.execute(
+      const SetJDownloaderOptions(JDownloaderOptions(perHostDownloads: 0)),
+    ),
+  );
+  await run.step('unlimited', client.settings);
+  await run.step(
+    'restore',
+    () => client.execute(SetJDownloaderOptions(before!.options)),
+  );
 }

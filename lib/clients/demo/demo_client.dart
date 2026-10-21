@@ -41,7 +41,6 @@ final class DemoClient
   final _attention = <AttentionItem>[];
   DateTime? _lastPoll;
   var _paused = false;
-  int? _jdownloaderLimit;
   late var _daemon = DaemonOptions(
     downloadDir: '/mnt/data/downloads',
     incompleteDirEnabled: server == .nas,
@@ -92,6 +91,15 @@ final class DemoClient
     defaultTrackers:
         'udp://tracker.example.org:6969/announce\n'
         'https://tracker.example.net/announce',
+  );
+  var _jdownloader = const JDownloaderOptions(
+    simultaneousDownloads: 3,
+    perHostDownloads: 1,
+    speedLimited: false,
+    speedLimit: 10 * _megabyte,
+    useAccounts: true,
+    autoReconnect: true,
+    clipboardMonitoring: true,
   );
   var _nextId = 1000;
 
@@ -155,6 +163,7 @@ final class DemoClient
               .dialogs,
               .extraction,
               .globalStartStop,
+              .serverSettings,
             },
       route: switch (server) {
         .nas => 'http://192.168.1.20:9091/transmission/rpc',
@@ -319,7 +328,12 @@ final class DemoClient
             ),
           );
         } else {
-          _jdownloaderLimit = downloadBytesPerSecond;
+          _jdownloader = _jdownloader.merge(
+            JDownloaderOptions(
+              speedLimited: downloadBytesPerSecond != null,
+              speedLimit: downloadBytesPerSecond,
+            ),
+          );
         }
       case SetAlternativeSpeed(:final enabled):
         _onlyTorrents(Capability.alternativeSpeed);
@@ -329,6 +343,11 @@ final class DemoClient
         _daemon = _daemon.merge(options);
       case UpdateBlocklist():
         _onlyTorrents(Capability.serverSettings);
+      case SetJDownloaderOptions(:final options):
+        _onlyPackages(Capability.serverSettings);
+        _jdownloader = _jdownloader.merge(options);
+      case ReconnectNow():
+        _onlyPackages(Capability.serverSettings);
       case ControlDownloads(:final control):
         _paused = control != .start;
         if (_isTorrents) {
@@ -451,28 +470,31 @@ final class DemoClient
     if (!_isTorrents) throw Unsupported(capability);
   }
 
+  void _onlyPackages(Capability capability) {
+    if (_isTorrents) throw Unsupported(capability);
+  }
+
   bool get _slow => _daemon.slowMode ?? false;
 
   int? get _downloadLimit => _isTorrents
       ? (_daemon.downloadLimited ?? false ? _daemon.downloadLimit : null)
-      : _jdownloaderLimit;
+      : (_jdownloader.speedLimited ?? false ? _jdownloader.speedLimit : null);
 
   int? get _uploadLimit => _isTorrents && (_daemon.uploadLimited ?? false)
       ? _daemon.uploadLimit
       : null;
 
   @override
-  Future<ServerSettings> settings() async {
-    _onlyTorrents(Capability.serverSettings);
-    return DaemonSettings(
-      options: _daemon,
-      version: server == .nas ? '4.1.3' : '4.0.6',
-      rpcVersion: server == .nas ? '6.0.1' : '5.3.0',
-      jsonRpc: server == .nas,
-      blocklistSize: server == .nas ? 412803 : 0,
-      configDir: '/var/lib/transmission/.config/transmission-daemon',
-    );
-  }
+  Future<ServerSettings> settings() async => _isTorrents
+      ? DaemonSettings(
+          options: _daemon,
+          version: server == .nas ? '4.1.3' : '4.0.6',
+          rpcVersion: server == .nas ? '6.0.1' : '5.3.0',
+          jsonRpc: server == .nas,
+          blocklistSize: server == .nas ? 412803 : 0,
+          configDir: '/var/lib/transmission/.config/transmission-daemon',
+        )
+      : JDownloaderSettings(options: _jdownloader);
 
   @override
   Future<PortCheck> testPort({required bool ipv6}) async {

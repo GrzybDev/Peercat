@@ -15,6 +15,7 @@ import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/domain/server_settings.dart';
 
 import '../http/connection_failures.dart';
 import 'support/recorded_api.dart';
@@ -644,6 +645,113 @@ void main() {
       );
     });
   }
+
+  group('settings against recorded JDownloader answers', () {
+    late ReplayAdapter jd;
+    late ScenarioRun run;
+
+    setUpAll(() async {
+      jd = ReplayAdapter.scenario('local_settings');
+      run = ScenarioRun(jd.calls);
+      await settingsScenario(localClient(jd), run);
+    });
+
+    JDownloaderOptions options(String step) =>
+        (run.results[step]! as JDownloaderSettings).options;
+
+    test('asks exactly what was recorded', () {
+      expect(jd.unexpected, isEmpty);
+      expect(jd.unused, isEmpty);
+    });
+
+    test('reads every option with one question and the accounts with '
+        'another', () {
+      final before = options('settings');
+
+      expect(run.calls['settings'], hasLength(2));
+      expect(before.simultaneousDownloads, 3);
+      expect(before.perHostDownloads, 0, reason: 'no limit per host');
+      expect(before.speedLimited, isFalse);
+      expect(before.speedLimit, 512000);
+      expect(before.useAccounts, isTrue);
+      expect(before.autoReconnect, isTrue);
+      expect(before.clipboardMonitoring, isTrue);
+      expect(
+        (run.results['settings']! as JDownloaderSettings).accounts,
+        isEmpty,
+      );
+    });
+
+    test('changes only the options given, each in its own settings', () {
+      final changed = options('changed');
+
+      expect(
+        [
+          for (final call in run.calls['change']!)
+            [call.params[0], call.params[2], call.params[3]],
+        ],
+        [
+          [
+            'org.jdownloader.settings.GeneralSettings',
+            'MaxSimultaneDownloads',
+            4,
+          ],
+          [
+            'org.jdownloader.settings.GeneralSettings',
+            'MaxSimultaneDownloadsPerHost',
+            2,
+          ],
+          [
+            'org.jdownloader.settings.GeneralSettings',
+            'MaxDownloadsPerHostEnabled',
+            true,
+          ],
+          [
+            'org.jdownloader.settings.GeneralSettings',
+            'DownloadSpeedLimit',
+            1000000,
+          ],
+          [
+            'org.jdownloader.settings.GeneralSettings',
+            'DownloadSpeedLimitEnabled',
+            true,
+          ],
+          [
+            'jd.controlling.reconnect.ReconnectConfig',
+            'AutoReconnectEnabled',
+            false,
+          ],
+          [
+            'org.jdownloader.settings.GraphicalUserInterfaceSettings',
+            'ClipboardMonitored',
+            false,
+          ],
+        ],
+      );
+      expect(changed.simultaneousDownloads, 4);
+      expect(changed.perHostDownloads, 2);
+      expect(changed.speedLimited, isTrue);
+      expect(changed.speedLimit, 1000000);
+      expect(changed.autoReconnect, isFalse);
+      expect(changed.clipboardMonitoring, isFalse);
+      expect(changed.useAccounts, isTrue);
+    });
+
+    test('lifts the limit per file host by switching it off', () {
+      expect(
+        [for (final call in run.calls['no host limit']!) call.params],
+        [
+          [
+            'org.jdownloader.settings.GeneralSettings',
+            null,
+            'MaxDownloadsPerHostEnabled',
+            false,
+          ],
+        ],
+      );
+      expect(options('unlimited').perHostDownloads, 0);
+    });
+  });
 
   group('with a fake transport', () {
     test('stays silent through the relay', () async {

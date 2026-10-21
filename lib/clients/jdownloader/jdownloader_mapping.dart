@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:peercat/domain/item.dart';
+import 'package:peercat/domain/server_settings.dart';
 
 /// Starts the ids of packages and links in the link grabber, which
 /// JDownloader handles with methods of their own.
@@ -466,4 +467,32 @@ DateTime? _date(Object? value) {
   return milliseconds == null || milliseconds <= 0
       ? null
       : DateTime.fromMillisecondsSinceEpoch(milliseconds);
+}
+
+/// Builds a premium account from JDownloader's description of it.
+///
+/// [account] the fields `accountsV2/listAccounts` returns.
+PremiumAccount accountOf(Map<String, Object?> account) {
+  // JDownloader says -1 for what an account has no limit of, and 0 for
+  // traffic used up.
+  final until = _int(account['validUntil']);
+  return PremiumAccount(
+    id: '${account['uuid']}',
+    host: '${account['hostname'] ?? ''}',
+    username: '${account['username'] ?? ''}',
+    enabled: account['enabled'] == true,
+    problem: switch (account['errorType']) {
+      'EXPIRED' => .expired,
+      'INVALID' => .invalid,
+      'TEMP_DISABLED' => .waiting,
+      'PLUGIN_ERROR' => .failed,
+      _ => account['valid'] == false ? .failed : null,
+    },
+    problemText: account['errorString'] as String?,
+    validUntil: until == null || until <= 0
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(until, isUtc: true),
+    trafficLeft: _positive(account['trafficLeft']),
+    trafficMax: _positive(account['trafficMax']),
+  );
 }

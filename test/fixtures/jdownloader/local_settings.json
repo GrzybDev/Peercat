@@ -1,0 +1,507 @@
+[
+  {
+    "path": "/jd/version",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": 48637
+    }
+  },
+  {
+    "path": "/config/get",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "DefaultDownloadFolder"
+    ],
+    "status": 200,
+    "response": {
+      "data": "/output"
+    }
+  },
+  {
+    "path": "/jd/getCoreRevision",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": 50639
+    }
+  },
+  {
+    "path": "/accountsV2/listAccounts",
+    "params": [
+      {
+        "userName": true,
+        "validUntil": true,
+        "trafficLeft": true,
+        "trafficMax": true,
+        "enabled": true,
+        "valid": true,
+        "error": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "path": "/config/list",
+    "params": [
+      ".*[.](MaxSimultaneDownloads|MaxSimultaneDownloadsPerHost|MaxDownloadsPerHostEnabled|DownloadSpeedLimit|DownloadSpeedLimitEnabled|UseAvailableAccounts|AutoReconnectEnabled|ClipboardMonitored)",
+      false,
+      true,
+      false,
+      false
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "abstractType": "INT",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "int",
+          "value": 1,
+          "key": "MaxSimultaneDownloadsPerHost"
+        },
+        {
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "boolean",
+          "value": false,
+          "key": "MaxDownloadsPerHostEnabled"
+        },
+        {
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "boolean",
+          "value": false,
+          "key": "DownloadSpeedLimitEnabled"
+        },
+        {
+          "docs": "How many downloads should JDownloader attempt to download at once? Global max limit is 20.",
+          "abstractType": "INT",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "int",
+          "value": 3,
+          "key": "MaxSimultaneDownloads"
+        },
+        {
+          "docs": "Use available Accounts?",
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "boolean",
+          "value": true,
+          "key": "UseAvailableAccounts"
+        },
+        {
+          "docs": "Download Speed limit in bytes.",
+          "abstractType": "INT",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "int",
+          "value": 512000,
+          "key": "DownloadSpeedLimit"
+        },
+        {
+          "docs": "Enable/disable Clipboard monitoring",
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.settings.GraphicalUserInterfaceSettings",
+          "type": "boolean",
+          "value": true,
+          "key": "ClipboardMonitored"
+        },
+        {
+          "docs": "AutoReconnect enabled?",
+          "abstractType": "BOOLEAN",
+          "interfaceName": "jd.controlling.reconnect.ReconnectConfig",
+          "type": "boolean",
+          "value": true,
+          "key": "AutoReconnectEnabled"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "MaxSimultaneDownloads",
+      4
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "MaxSimultaneDownloadsPerHost",
+      2
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "MaxDownloadsPerHostEnabled",
+      true
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "DownloadSpeedLimit",
+      1000000
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "DownloadSpeedLimitEnabled",
+      true
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "jd.controlling.reconnect.ReconnectConfig",
+      null,
+      "AutoReconnectEnabled",
+      false
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.settings.GraphicalUserInterfaceSettings",
+      null,
+      "ClipboardMonitored",
+      false
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/accountsV2/listAccounts",
+    "params": [
+      {
+        "userName": true,
+        "validUntil": true,
+        "trafficLeft": true,
+        "trafficMax": true,
+        "enabled": true,
+        "valid": true,
+        "error": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "path": "/config/list",
+    "params": [
+      ".*[.](MaxSimultaneDownloads|MaxSimultaneDownloadsPerHost|MaxDownloadsPerHostEnabled|DownloadSpeedLimit|DownloadSpeedLimitEnabled|UseAvailableAccounts|AutoReconnectEnabled|ClipboardMonitored)",
+      false,
+      true,
+      false,
+      false
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "abstractType": "INT",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "int",
+          "value": 2,
+          "key": "MaxSimultaneDownloadsPerHost"
+        },
+        {
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "boolean",
+          "value": true,
+          "key": "MaxDownloadsPerHostEnabled"
+        },
+        {
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "boolean",
+          "value": true,
+          "key": "DownloadSpeedLimitEnabled"
+        },
+        {
+          "docs": "How many downloads should JDownloader attempt to download at once? Global max limit is 20.",
+          "abstractType": "INT",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "int",
+          "value": 4,
+          "key": "MaxSimultaneDownloads"
+        },
+        {
+          "docs": "Use available Accounts?",
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "boolean",
+          "value": true,
+          "key": "UseAvailableAccounts"
+        },
+        {
+          "docs": "Download Speed limit in bytes.",
+          "abstractType": "INT",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "int",
+          "value": 1000000,
+          "key": "DownloadSpeedLimit"
+        },
+        {
+          "docs": "Enable/disable Clipboard monitoring",
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.settings.GraphicalUserInterfaceSettings",
+          "type": "boolean",
+          "value": false,
+          "key": "ClipboardMonitored"
+        },
+        {
+          "docs": "AutoReconnect enabled?",
+          "abstractType": "BOOLEAN",
+          "interfaceName": "jd.controlling.reconnect.ReconnectConfig",
+          "type": "boolean",
+          "value": false,
+          "key": "AutoReconnectEnabled"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "MaxDownloadsPerHostEnabled",
+      false
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/accountsV2/listAccounts",
+    "params": [
+      {
+        "userName": true,
+        "validUntil": true,
+        "trafficLeft": true,
+        "trafficMax": true,
+        "enabled": true,
+        "valid": true,
+        "error": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "path": "/config/list",
+    "params": [
+      ".*[.](MaxSimultaneDownloads|MaxSimultaneDownloadsPerHost|MaxDownloadsPerHostEnabled|DownloadSpeedLimit|DownloadSpeedLimitEnabled|UseAvailableAccounts|AutoReconnectEnabled|ClipboardMonitored)",
+      false,
+      true,
+      false,
+      false
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "abstractType": "INT",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "int",
+          "value": 2,
+          "key": "MaxSimultaneDownloadsPerHost"
+        },
+        {
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "boolean",
+          "value": false,
+          "key": "MaxDownloadsPerHostEnabled"
+        },
+        {
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "boolean",
+          "value": true,
+          "key": "DownloadSpeedLimitEnabled"
+        },
+        {
+          "docs": "How many downloads should JDownloader attempt to download at once? Global max limit is 20.",
+          "abstractType": "INT",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "int",
+          "value": 4,
+          "key": "MaxSimultaneDownloads"
+        },
+        {
+          "docs": "Use available Accounts?",
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "boolean",
+          "value": true,
+          "key": "UseAvailableAccounts"
+        },
+        {
+          "docs": "Download Speed limit in bytes.",
+          "abstractType": "INT",
+          "interfaceName": "org.jdownloader.settings.GeneralSettings",
+          "type": "int",
+          "value": 1000000,
+          "key": "DownloadSpeedLimit"
+        },
+        {
+          "docs": "Enable/disable Clipboard monitoring",
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.settings.GraphicalUserInterfaceSettings",
+          "type": "boolean",
+          "value": false,
+          "key": "ClipboardMonitored"
+        },
+        {
+          "docs": "AutoReconnect enabled?",
+          "abstractType": "BOOLEAN",
+          "interfaceName": "jd.controlling.reconnect.ReconnectConfig",
+          "type": "boolean",
+          "value": false,
+          "key": "AutoReconnectEnabled"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "MaxSimultaneDownloads",
+      3
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "MaxDownloadsPerHostEnabled",
+      false
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "DownloadSpeedLimit",
+      512000
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "DownloadSpeedLimitEnabled",
+      false
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.settings.GeneralSettings",
+      null,
+      "UseAvailableAccounts",
+      true
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "jd.controlling.reconnect.ReconnectConfig",
+      null,
+      "AutoReconnectEnabled",
+      true
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.settings.GraphicalUserInterfaceSettings",
+      null,
+      "ClipboardMonitored",
+      true
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  }
+]

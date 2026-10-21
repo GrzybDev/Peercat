@@ -18,13 +18,19 @@ import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/domain/server_settings.dart';
 
 /// A JDownloader 2, reached through My.JDownloader or its local API.
 ///
 /// Items are the packages of the download list; the link grabber, where
 /// added links wait for review, is read with [linkGrabber].
 final class JDownloaderClient
-    implements DownloadClient, CaptchaSource, LinkGrabberSource, ChangeSource {
+    implements
+        DownloadClient,
+        CaptchaSource,
+        LinkGrabberSource,
+        ChangeSource,
+        SettingsSource {
   /// Creates a client that calls JDownloader through a transport.
   ///
   /// [serverId] the id of the server profile, for the ids of items.
@@ -95,6 +101,24 @@ final class JDownloaderClient
   static const _downloads = '/downloadsV2';
   static const _grabber = '/linkgrabberv2';
   static const _generalSettings = 'org.jdownloader.settings.GeneralSettings';
+  static const _reconnectSettings = 'jd.controlling.reconnect.ReconnectConfig';
+  static const _windowSettings =
+      'org.jdownloader.settings.GraphicalUserInterfaceSettings';
+  // JDownloader matches the pattern against the whole "interface.key", and
+  // takes no backslash in it.
+  static const _optionsPattern =
+      '.*[.](MaxSimultaneDownloads|MaxSimultaneDownloadsPerHost|'
+      'MaxDownloadsPerHostEnabled|DownloadSpeedLimit|DownloadSpeedLimitEnabled|'
+      'UseAvailableAccounts|AutoReconnectEnabled|ClipboardMonitored)';
+  static const Map<String, Object?> _accountQuery = {
+    'userName': true,
+    'validUntil': true,
+    'trafficLeft': true,
+    'trafficMax': true,
+    'enabled': true,
+    'valid': true,
+    'error': true,
+  };
   static const _top = -1;
 
   // Pages keep a relay answer small enough, as each link with its status
@@ -140,6 +164,7 @@ final class JDownloaderClient
     Capability.dialogs,
     Capability.extraction,
     Capability.globalStartStop,
+    Capability.serverSettings,
   };
 
   /// The id of the server profile.
@@ -480,9 +505,43 @@ final class JDownloaderClient
         throw const Unsupported(.trackers);
       case SetTorrentOptions():
         throw const Unsupported(.itemSpeedLimits);
+      case SetJDownloaderOptions(:final options):
+        await _setOptions(options);
+      case ReconnectNow():
+        await _call('/reconnect/doReconnect');
       case SetDaemonOptions() || UpdateBlocklist():
         throw const Unsupported(.serverSettings);
     }
+  }
+
+  @override
+  Future<JDownloaderSettings> settings() async {
+    final [entries, accounts] = await Future.wait([
+      _call('/config/list', [_optionsPattern, false, true, false, false]),
+      _call('/accountsV2/listAccounts', [_accountQuery]),
+    ]);
+    final values = {
+      for (final entry in _maps(entries)) entry['key']: entry['value'],
+    };
+    int number(String key) => switch (values[key]) {
+      final num value => value.toInt(),
+      _ => 0,
+    };
+    bool flag(String key) => values[key] == true;
+    return JDownloaderSettings(
+      options: JDownloaderOptions(
+        simultaneousDownloads: number('MaxSimultaneDownloads'),
+        perHostDownloads: flag('MaxDownloadsPerHostEnabled')
+            ? number('MaxSimultaneDownloadsPerHost')
+            : 0,
+        speedLimited: flag('DownloadSpeedLimitEnabled'),
+        speedLimit: number('DownloadSpeedLimit'),
+        useAccounts: flag('UseAvailableAccounts'),
+        autoReconnect: flag('AutoReconnectEnabled'),
+        clipboardMonitoring: flag('ClipboardMonitored'),
+      ),
+      accounts: [for (final account in _maps(accounts)) accountOf(account)],
+    );
   }
 
   @override
@@ -896,8 +955,36 @@ final class JDownloaderClient
     ]);
   }
 
-  Future<void> _setting(String key, Object value) =>
-      _call('/config/set', [_generalSettings, null, key, value]);
+  Future<void> _setting(
+    String key,
+    Object value, [
+    String settings = _generalSettings,
+  ]) => _call('/config/set', [settings, null, key, value]);
+
+  Future<void> _setOptions(JDownloaderOptions options) async {
+    if (options.simultaneousDownloads case final count?) {
+      await _setting('MaxSimultaneDownloads', count);
+    }
+    if (options.perHostDownloads case final count?) {
+      if (count > 0) await _setting('MaxSimultaneDownloadsPerHost', count);
+      await _setting('MaxDownloadsPerHostEnabled', count > 0);
+    }
+    if (options.speedLimit case final limit?) {
+      await _setting('DownloadSpeedLimit', limit);
+    }
+    if (options.speedLimited case final limited?) {
+      await _setting('DownloadSpeedLimitEnabled', limited);
+    }
+    if (options.useAccounts case final use?) {
+      await _setting('UseAvailableAccounts', use);
+    }
+    if (options.autoReconnect case final reconnect?) {
+      await _setting('AutoReconnectEnabled', reconnect, _reconnectSettings);
+    }
+    if (options.clipboardMonitoring case final watch?) {
+      await _setting('ClipboardMonitored', watch, _windowSettings);
+    }
+  }
 
   Future<void> _inBothLists(
     List<ItemId> ids,

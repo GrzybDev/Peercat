@@ -276,3 +276,117 @@ enum PortCheck {
   /// The daemon could not tell, as without that kind of address.
   unknown,
 }
+
+/// The options of a JDownloader.
+///
+/// Read from JDownloader every option is set; given as a change, only the
+/// options that are not null change.
+@immutable
+final class const JDownloaderOptions({
+  /// How many links download at once.
+  final int? simultaneousDownloads,
+
+  /// How many links of one file host download at once, or 0 for as many as
+  /// [simultaneousDownloads].
+  final int? perHostDownloads,
+
+  /// Whether the download speed is limited.
+  final bool? speedLimited,
+
+  /// The download limit in bytes per second, kept while it is off.
+  final int? speedLimit,
+
+  /// Whether the premium accounts are used.
+  final bool? useAccounts,
+
+  /// Whether JDownloader reconnects by itself for a new address when a file
+  /// host makes it wait.
+  final bool? autoReconnect,
+
+  /// Whether JDownloader picks up links copied on its computer.
+  final bool? clipboardMonitoring,
+}) {
+  /// Creates the options.
+  this;
+
+  /// Returns these options with the options of [changes] that are not null.
+  ///
+  /// [changes] the options that change.
+  JDownloaderOptions merge(JDownloaderOptions changes) => JDownloaderOptions(
+    simultaneousDownloads:
+        changes.simultaneousDownloads ?? simultaneousDownloads,
+    perHostDownloads: changes.perHostDownloads ?? perHostDownloads,
+    speedLimited: changes.speedLimited ?? speedLimited,
+    speedLimit: changes.speedLimit ?? speedLimit,
+    useAccounts: changes.useAccounts ?? useAccounts,
+    autoReconnect: changes.autoReconnect ?? autoReconnect,
+    clipboardMonitoring: changes.clipboardMonitoring ?? clipboardMonitoring,
+  );
+}
+
+/// What is wrong with a premium account.
+enum AccountProblem {
+  /// The account has run out.
+  expired,
+
+  /// The file host refused the login.
+  invalid,
+
+  /// The account is resting for a while, as after its traffic ran out.
+  waiting,
+
+  /// The file host's plugin failed to check the account.
+  failed,
+}
+
+/// An account at a file host that JDownloader downloads with.
+@immutable
+final class const PremiumAccount({
+  /// The account's id in JDownloader.
+  required final String id,
+
+  /// The file host.
+  required final String host,
+
+  /// The login name.
+  required final String username,
+
+  /// Whether JDownloader uses the account.
+  required final bool enabled,
+
+  /// What is wrong with the account, or null when nothing is.
+  final AccountProblem? problem,
+
+  /// The file host's own words about the problem.
+  final String? problemText,
+
+  /// When the account runs out, or null for never.
+  final DateTime? validUntil,
+
+  /// The traffic left in bytes, or null without a limit.
+  final int? trafficLeft,
+
+  /// The traffic the account allows in bytes, or null without a limit.
+  final int? trafficMax,
+}) {
+  /// Creates the account.
+  this;
+}
+
+/// A JDownloader's settings and its premium accounts.
+final class const JDownloaderSettings({
+  /// The options that can be changed.
+  required final JDownloaderOptions options,
+
+  /// The premium accounts in JDownloader's order.
+  final List<PremiumAccount> accounts = const [],
+}) extends ServerSettings {
+  /// Creates the settings.
+  this;
+
+  /// Returns the settings with the options of [changes] that are not null.
+  ///
+  /// [changes] the options that change.
+  JDownloaderSettings merge(JDownloaderOptions changes) =>
+      JDownloaderSettings(options: options.merge(changes), accounts: accounts);
+}
