@@ -19,6 +19,7 @@ import 'package:peercat/features/dashboard/customize_sheet.dart';
 import 'package:peercat/features/settings/licence_text.dart';
 import 'package:peercat/features/settings/notification_settings.dart';
 import 'package:peercat/features/settings/settings_sections.dart';
+import 'package:peercat/features/settings/updates.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/links.dart';
 import 'package:peercat_ads/peercat_ads.dart';
@@ -537,6 +538,7 @@ class AboutSettings extends ConsumerWidget {
             ),
           ],
         ),
+        const UpdatesSection(),
         const AdPrivacyTile(),
       ],
     );

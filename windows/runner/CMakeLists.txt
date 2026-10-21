@@ -8,6 +8,7 @@ add_executable(${BINARY_NAME} WIN32
   "main.cpp"
   "single_instance.cpp"
   "utils.cpp"
+  "velopack_hooks.cpp"
   "win32_window.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
   "Runner.rc"
@@ -27,6 +28,8 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "${VELOPACK_LIBRARY}.lib")
+target_include_directories(${BINARY_NAME} PRIVATE "${VELOPACK_DIR}/include")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # The Flutter tool's part of the build.

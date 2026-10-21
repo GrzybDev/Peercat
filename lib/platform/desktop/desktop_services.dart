@@ -79,10 +79,23 @@ class DesktopServices {
   /// The key combination that shows or hides the window from anywhere.
   final GlobalShortcut shortcut = GlobalShortcut();
 
-  /// Removes the tray icon and ends the app.
+  /// Runs as the app ends, such as to install a downloaded update; returns
+  /// whether native work that cannot be stopped still runs, so the app must
+  /// end at once.
+  bool Function()? beforeQuit;
+
+  /// Removes the tray icon and ends the app, also when [beforeQuit] fails.
   void quit() {
-    tray.dispose();
-    window.quit();
+    var atOnce = false;
+    try {
+      atOnce = beforeQuit?.call() ?? false;
+    } finally {
+      tray.dispose();
+      // The engine would wait for that work's isolate, and the process would
+      // stay without window or tray, keeping the single instance's lock.
+      if (atOnce) exit(0);
+      window.quit();
+    }
   }
 
   static Associations _associations() {

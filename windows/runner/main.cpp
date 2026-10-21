@@ -5,9 +5,17 @@
 #include "flutter_window.h"
 #include "single_instance.h"
 #include "utils.h"
+#include "velopack_hooks.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // Velopack's hooks run while it installs, updates or removes Peercat, with
+  // no window and no hand-over to a running instance.
+  if (IsVelopackHook()) {
+    RunVelopackHook();
+    return EXIT_SUCCESS;
+  }
+
   // A later launch (a link or file opened from the system) hands its arguments
   // to the running instance and exits before starting an engine of its own.
   SingleInstance single_instance;

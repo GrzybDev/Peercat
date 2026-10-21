@@ -79,6 +79,29 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
+# Velopack's C library, pinned and checked against its hash, through which
+# Dart updates an AppImage; it loads only while an update is looked for.
+set(VELOPACK_VERSION "1.2.161")
+set(VELOPACK_SHA256 "31de8f2cf05a47bd5328a9f98b0c41aec1582156f6075f1058b26941f7f17c20")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+  set(VELOPACK_ARCH "arm64")
+else()
+  set(VELOPACK_ARCH "x64")
+endif()
+set(VELOPACK_DIR "${CMAKE_BINARY_DIR}/velopack_${VELOPACK_VERSION}")
+set(VELOPACK_LIBRARY "${VELOPACK_DIR}/lib/velopack_libc_linux_${VELOPACK_ARCH}_gnu.so")
+if(NOT EXISTS "${VELOPACK_LIBRARY}")
+  set(VELOPACK_ZIP "${CMAKE_BINARY_DIR}/velopack_libc_${VELOPACK_VERSION}.zip")
+  file(DOWNLOAD
+    "https://github.com/velopack/velopack/releases/download/${VELOPACK_VERSION}/velopack_libc_${VELOPACK_VERSION}.zip"
+    "${VELOPACK_ZIP}" EXPECTED_HASH SHA256=${VELOPACK_SHA256} TLS_VERIFY ON)
+  file(ARCHIVE_EXTRACT INPUT "${VELOPACK_ZIP}" DESTINATION "${VELOPACK_DIR}"
+    PATTERNS "lib/velopack_libc_linux_${VELOPACK_ARCH}_gnu.so")
+  file(REMOVE "${VELOPACK_ZIP}")
+endif()
+install(FILES "${VELOPACK_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  RENAME "libvelopack_libc.so" COMPONENT Runtime)
+
 foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
   install(FILES "${bundled_library}"
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"

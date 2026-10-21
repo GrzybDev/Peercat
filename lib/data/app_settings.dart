@@ -413,6 +413,10 @@ final class const AppSettings({
   /// The key combination that shows or hides the window from anywhere, such
   /// as `Ctrl+Alt+P`, or empty for none.
   final String showShortcut = 'Ctrl+Alt+P',
+
+  /// Whether an installed desktop Peercat looks for a new version once a
+  /// day and downloads it.
+  final bool checkUpdates = true,
 }) {
   /// Creates the settings.
   this;
@@ -541,6 +545,7 @@ final class const AppSettings({
         final String shortcut => shortcut,
         _ => defaults.showShortcut,
       },
+      checkUpdates: json['checkUpdates'] != false,
     );
   }
 
@@ -610,6 +615,7 @@ final class const AppSettings({
     'trayAlways': trayAlways,
     'tooltipSpeeds': tooltipSpeeds,
     'showShortcut': showShortcut,
+    'checkUpdates': checkUpdates,
   };
 
   /// Returns the settings with the given values replaced.
@@ -654,6 +660,7 @@ final class const AppSettings({
   /// [trayAlways] whether the tray icon shows also with the window open.
   /// [tooltipSpeeds] whether the tray icon's tooltip tells the speeds.
   /// [showShortcut] the key combination that shows or hides the window.
+  /// [checkUpdates] whether new versions are looked for and downloaded.
   AppSettings copyWith({
     ThemeChoice? theme,
     bool? pureBlack,
@@ -695,6 +702,7 @@ final class const AppSettings({
     bool? trayAlways,
     bool? tooltipSpeeds,
     String? showShortcut,
+    bool? checkUpdates,
   }) => AppSettings(
     theme: theme ?? this.theme,
     pureBlack: pureBlack ?? this.pureBlack,
@@ -735,5 +743,6 @@ final class const AppSettings({
     trayAlways: trayAlways ?? this.trayAlways,
     tooltipSpeeds: tooltipSpeeds ?? this.tooltipSpeeds,
     showShortcut: showShortcut ?? this.showShortcut,
+    checkUpdates: checkUpdates ?? this.checkUpdates,
   );
 }

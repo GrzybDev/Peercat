@@ -38,6 +38,23 @@ endfunction()
 set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
 
+# Velopack's C library, pinned and checked against its hash: the runner
+# answers Velopack's install, update and uninstall hooks with it, and Dart
+# checks for updates through it.
+set(VELOPACK_VERSION "1.2.161")
+set(VELOPACK_SHA256 "31de8f2cf05a47bd5328a9f98b0c41aec1582156f6075f1058b26941f7f17c20")
+set(VELOPACK_ZIP "${CMAKE_BINARY_DIR}/velopack_libc_${VELOPACK_VERSION}.zip")
+set(VELOPACK_DIR "${CMAKE_BINARY_DIR}/velopack_${VELOPACK_VERSION}")
+set(VELOPACK_LIBRARY "${VELOPACK_DIR}/lib/velopack_libc_win_x64_msvc.dll")
+if(NOT EXISTS "${VELOPACK_LIBRARY}")
+  file(DOWNLOAD
+    "https://github.com/velopack/velopack/releases/download/${VELOPACK_VERSION}/velopack_libc_${VELOPACK_VERSION}.zip"
+    "${VELOPACK_ZIP}" EXPECTED_HASH SHA256=${VELOPACK_SHA256} TLS_VERIFY ON)
+  file(ARCHIVE_EXTRACT INPUT "${VELOPACK_ZIP}" DESTINATION "${VELOPACK_DIR}"
+    PATTERNS "include/Velopack.h" "lib/velopack_libc_win_x64_msvc.dll*")
+  file(REMOVE "${VELOPACK_ZIP}")
+endif()
+
 add_subdirectory("runner")
 
 include(flutter/generated_plugins.cmake)
@@ -48,6 +65,9 @@ include(flutter/generated_plugins.cmake)
 # so the runner calls neither the engine nor a plugin before SingleInstance
 # decides; a plugin that exports data cannot be delay-loaded and fails the link.
 target_link_options(${BINARY_NAME} PRIVATE "/DELAYLOAD:flutter_windows.dll")
+# Velopack loads only to answer its hooks; its import library names it
+# velopack_libc.dll, the name it ships under.
+target_link_options(${BINARY_NAME} PRIVATE "/DELAYLOAD:velopack_libc.dll")
 foreach(plugin ${FLUTTER_PLUGIN_LIST})
   target_link_options(${BINARY_NAME} PRIVATE
     "/DELAYLOAD:$<TARGET_FILE_NAME:${plugin}_plugin>")
@@ -75,6 +95,22 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
+
+install(FILES "${VELOPACK_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  RENAME "velopack_libc.dll" COMPONENT Runtime)
+
+# The C++ runtime goes along, as a fresh Windows may not have it and its
+# installer needs administrator rights that a per-user install does not.
+set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
+set(CMAKE_INSTALL_UCRT_LIBRARIES FALSE)
+include(InstallRequiredSystemLibraries)
+foreach(library ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS})
+  get_filename_component(name "${library}" NAME)
+  if(name MATCHES "^(msvcp140|vcruntime140|vcruntime140_1)\\.dll$")
+    install(FILES "${library}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+      COMPONENT Runtime)
+  endif()
+endforeach()
 
 if(PLUGIN_BUNDLED_LIBRARIES)
   install(FILES "${PLUGIN_BUNDLED_LIBRARIES}"

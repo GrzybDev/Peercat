@@ -2326,6 +2326,38 @@
   "sourceCodeHint": "This version on GitHub",
   "privacy": "Privacy",
   "privacyHint": "What Peercat keeps, and where",
+  "updates": "Updates",
+  "updatesChecking": "Looking for a new version…",
+  "updatesReady": "Version {version} is ready and installs when Peercat restarts or quits",
+  "@updatesReady": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesFailed": "Could not look for a new version",
+  "updatesInstallFailed": "Could not install version {version}",
+  "@updatesInstallFailed": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesUpToDate": "Peercat is up to date · looked at {time}",
+  "@updatesUpToDate": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesNotYet": "Not looked for yet",
+  "updatesCheck": "Check now",
+  "updatesRestart": "Restart",
+  "updatesDaily": "Look for updates every day",
+  "updatesDailyHint": "In Peercat's releases on GitHub; nothing about this device is sent",
   "startScreen": "Start screen",
   "startDashboardHint": "speeds, attention, servers",
   "startTransfersHint": "the joint list at once",

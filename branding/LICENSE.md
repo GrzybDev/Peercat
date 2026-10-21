@@ -46,6 +46,7 @@ You may use the name, the logo and the icons in these ways:
      collection, such as build settings, file locations, packaging files and the versions of the libraries it is
      built with;
    - leave out files that your build does not use;
+   - turn off the app's own update check;
    - fix a bug or a security problem, if the fix is in the official repository, or you have submitted it there and it
      has not been declined.
 

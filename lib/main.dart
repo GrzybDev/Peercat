@@ -17,11 +17,13 @@ import 'package:peercat/features/notifications/background_check.dart';
 import 'package:peercat/features/notifications/live_controller.dart';
 import 'package:peercat/features/notifications/notice_controller.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/settings/updates.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/app_visibility.dart';
 import 'package:peercat/platform/desktop/autostart_service.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
 import 'package:peercat/platform/desktop/file_opener.dart';
+import 'package:peercat/platform/desktop/updater.dart';
 import 'package:peercat/platform/mobile/background_checks.dart';
 import 'package:peercat/platform/mobile/live_mode.dart';
 import 'package:peercat/platform/notifications/notification_service.dart';
@@ -29,6 +31,16 @@ import 'package:peercat/platform/system_channel.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
+  final updater = Platform.isWindows || Platform.isLinux
+      ? Updater.create()
+      : null;
+  try {
+    // Before any window or tray icon shows.
+    if (updater?.applyOnStart(arguments) ?? false) exit(0);
+  } on Object {
+    // Whatever fails, also loading Velopack, Peercat starts as it is; its
+    // next quit tries again.
+  }
   final minimized = arguments.contains(AutostartService.minimizedFlag);
   // The first frame needs the theme, the language and the servers.
   final preferences = loadPreferences();
@@ -46,8 +58,10 @@ Future<void> main(List<String> arguments) async {
           overrides: [
             notificationServiceProvider.overrideWithValue(notifications),
             desktopServicesProvider.overrideWithValue(desktop),
-            if (Platform.isWindows || Platform.isLinux)
+            if (Platform.isWindows || Platform.isLinux) ...[
               fileOpenerProvider.overrideWithValue(FileOpener()),
+              updaterProvider.overrideWithValue(updater),
+            ],
             preferencesProvider.overrideWithValue(await preferences),
             appVisibilityProvider.overrideWithValue(
               AppVisibility(window: desktop?.window.visible),
@@ -58,6 +72,8 @@ Future<void> main(List<String> arguments) async {
         // Keeps every server's session running while no screen shows it, for
         // the tray and notifications.
         ..listen(allSessionsProvider, (_, _) {})
+        // Looks for updates while Peercat runs, also in the tray.
+        ..listen(updatesProvider, (_, _) {})
         ..read(intakeProvider.notifier).addAll(IntakeItem.parseAll(arguments));
   registerLicences();
   runApp(

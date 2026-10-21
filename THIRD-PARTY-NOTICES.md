@@ -222,6 +222,34 @@ Software License 1.0, which asks no notice for compiled code.
 Its java.time classes are based on code of the ThreeTen project, Copyright (c) 2007-2012, Stephen Colebourne & Michael
 Nascimento Santos, and keep the BSD 3-Clause notice that accompanied it (see "BSD 3-Clause License").
 
+### Velopack
+
+- Website: https://github.com/velopack/velopack
+- Version: 1.2.161
+- Licence: MIT (see "MIT License")
+- Copyright: Copyright © 2021 Caelan Sayler, Copyright © 2024 Velopack Ltd.
+- Builds: Windows and Linux
+- Use: installing and updating Peercat. Its C library, `velopack_libc.dll` in the Windows build and
+  `lib/libvelopack_libc.so` in the Linux build, looks for, downloads and applies updates and, on Windows, answers
+  Velopack's install, update and uninstall hooks; it loads only for that.
+
+Velopack's library is written in Rust and statically includes libraries (crates) under the licences that Velopack
+allows in its `deny.toml`: MIT, Apache-2.0, Apache-2.0 WITH LLVM-exception, BSD-2-Clause, BSD-3-Clause, ISC,
+Unicode-3.0, Zlib, MPL-2.0, 0BSD, Unlicense and CDLA-Permissive-2.0. The crates and their versions are listed in
+https://github.com/velopack/velopack/blob/1.2.161/Cargo.lock, and their source code is available from
+https://crates.io.
+
+### Microsoft Visual C++ runtime
+
+- Website: https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist
+- Version: that of Visual Studio 2022, with which the release builds are made
+- Licence: the Microsoft Visual C++ Runtime 2015-2022 licence terms,
+  https://visualstudio.microsoft.com/license-terms/vs2022-cruntime/
+- Copyright: Copyright (c) Microsoft Corporation
+- Builds: Windows
+- Use: `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll` next to `peercat.exe`, the C++ runtime of Peercat
+  and its native libraries, so that Peercat starts on a system that lacks it.
+
 ### JSON for Modern C++ (in flutter_secure_storage_linux)
 
 - Website: https://json.nlohmann.me (https://github.com/nlohmann/json)
@@ -546,10 +574,13 @@ Copyright Google LLC (AutoValue annotations)
 
 ### MIT License
 
-Applies to JSON for Modern C++. The copyright lines are those of its licence file and source headers, with the
-component each belongs to in brackets. The text is that of JSON for Modern C++'s `LICENSE.MIT`:
+Applies to Velopack and JSON for Modern C++. The copyright lines are those of these projects' licence files, and for
+JSON for Modern C++ also of its source headers; the component each belongs to is given in brackets. The text is that of
+JSON for Modern C++'s `LICENSE.MIT`:
 
 ```text
+Copyright © 2021 Caelan Sayler (Velopack)
+Copyright © 2024 Velopack Ltd. (Velopack)
 Copyright (c) 2013-2022 Niels Lohmann (JSON for Modern C++)
 Copyright (c) 2008-2009 Björn Hoehrmann <bjoern@hoehrmann.de> (JSON for Modern C++)
 Copyright (c) 2009 Florian Loitsch <https://florian.loitsch.com/> (JSON for Modern C++)
