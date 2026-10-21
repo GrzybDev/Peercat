@@ -1648,6 +1648,48 @@
       }
     }
   },
+  "linksChecked": "Checked {done} of {total}",
+  "@linksChecked": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "linksOnline": "{count, plural, =1{1 available} other{{count} available}}",
+  "@linksOnline": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linksUnknown": "{count, plural, =1{1 unknown} other{{count} unknown}}",
+  "@linksUnknown": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linksGone": "{count, plural, =1{1 unavailable} other{{count} unavailable}}",
+  "@linksGone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "removeOffline": "Remove unavailable",
+  "renamePackage": "Rename package",
+  "linkOnline": "Available",
+  "linkChecking": "Checking",
+  "linkUnknown": "Unknown",
+  "linkGone": "file removed",
+  "linkCheckedLater": "checked when it starts",
   "duplicateTitle": "This torrent is already on {server}",
   "@duplicateTitle": {
     "placeholders": {

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
+import 'package:flutter_riverpod/misc.dart'
+    show AsyncNotifierProviderFamily, FutureProviderFamily;
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,12 +26,15 @@ import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/add/add_input.dart';
 import 'package:peercat/features/add/add_targets.dart';
 import 'package:peercat/features/dashboard/first_run.dart';
+import 'package:peercat/features/details/details_actions.dart';
 import 'package:peercat/features/details/details_page.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/item_presentation.dart';
 import 'package:peercat/features/transfers/item_row.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+
+part 'link_check.dart';
 
 /// Sends groups to servers and remembers the folders used.
 final class AddSender {
@@ -176,17 +181,27 @@ class _AddReviewState extends ConsumerState<AddReview> {
     });
   }
 
-  Future<void> _add(ServerProfile server) async {
+  Future<void> _add(ServerProfile server, LinkCheck? check) async {
     final draft = _draft;
     setState(() {
       _sending = true;
       _failure = null;
     });
+    final checking = switch (draft.group) {
+      final LinksGroup group when check != null => ref.read(
+        linkCheckProvider((server.id, group)).notifier,
+      ),
+      _ => null,
+    };
+    checking?.keep();
     try {
       final result = await AddSender(ref).send(
         draft.group,
         server,
-        draft.choices(startDefault: ref.read(settingsProvider).startRightAway),
+        draft.choices(
+          startDefault: ref.read(settingsProvider).startRightAway,
+          check: check,
+        ),
         name: draft.renamed,
       );
       if (!mounted) return;
@@ -196,6 +211,7 @@ class _AddReviewState extends ConsumerState<AddReview> {
         _next();
       }
     } on ClientFailure catch (failure) {
+      checking?.release();
       if (mounted) setState(() => _failure = failure);
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -211,6 +227,11 @@ class _AddReviewState extends ConsumerState<AddReview> {
     final server =
         targets.where((profile) => profile.id == draft.server).firstOrNull ??
         defaultTarget(targets, settings, draft.group);
+    final check = switch ((draft.group, server)) {
+      (final LinksGroup group, final server?) =>
+        ref.watch(linkCheckProvider((server.id, group))).value,
+      _ => null,
+    };
     final many = _drafts.length > 1;
     final duplicate = draft.duplicate;
     final width = switch (draft.group) {
@@ -254,9 +275,9 @@ class _AddReviewState extends ConsumerState<AddReview> {
             ),
           Expanded(
             child: FilledButton(
-              onPressed: _sending || !draft.ready
+              onPressed: _sending || !draft.ready(check)
                   ? null
-                  : () => unawaited(_add(server)),
+                  : () => unawaited(_add(server, check)),
               child: _sending
                   ? const SizedBox.square(
                       dimension: 20,
@@ -265,8 +286,8 @@ class _AddReviewState extends ConsumerState<AddReview> {
                   : Text(switch (draft.group) {
                       LinksGroup() when next == null =>
                         draft.start ?? settings.startRightAway
-                            ? strings.addLinksNow(draft.linkCount)
-                            : strings.addLinksPaused(draft.linkCount),
+                            ? strings.addLinksNow(draft.linkCount(check))
+                            : strings.addLinksPaused(draft.linkCount(check)),
                       _ when next != null => strings.addAndNext(next),
                       _ => strings.add,
                     }, overflow: .ellipsis),
@@ -412,6 +433,9 @@ final class _Draft {
   Set<String> labels = const {};
   Set<int> unwanted = const {};
   Set<Uri> skipped = const {};
+  Map<ItemId, bool> picks = const {};
+  Map<ItemId, String> packageNames = const {};
+  bool hideOffline = false;
   TorrentPriority? priority;
   int? peerLimit;
   bool queueFirst = false;
@@ -421,14 +445,19 @@ final class _Draft {
   Future<ItemDetails>? existing;
   bool showOnly = false;
 
-  bool get ready => switch (group) {
+  bool ready(LinkCheck? check) => switch (group) {
     TorrentGroup(:final torrent) => unwanted.length < torrent.files.length,
-    LinksGroup() => linkCount > 0,
+    LinksGroup() => linkCount(check) > 0,
     _ => true,
   };
 
-  int get linkCount => switch (group) {
-    LinksGroup(:final links) => links.length - skipped.length,
+  // Before a check finds its first link, the group's own links stand in.
+  int linkCount(LinkCheck? check) => switch (group) {
+    LinksGroup(:final links) when check == null =>
+      links.length - skipped.length,
+    LinksGroup(:final links) when check!.running && check.links.isEmpty =>
+      links.length,
+    LinksGroup() => check!.links.where(picked).length,
     _ => 0,
   };
 
@@ -442,18 +471,20 @@ final class _Draft {
     };
   }
 
-  AddChoices choices({bool startDefault = true}) => AddChoices(
-    destination: _text(folder),
-    start: start ?? startDefault,
-    labels: labels,
-    unwantedFiles: unwanted,
-    packageName: _text(packageName),
-    archivePassword: _text(password),
-    skippedLinks: skipped,
-    priority: priority,
-    peerLimit: peerLimit,
-    queueFirst: queueFirst,
-  );
+  AddChoices choices({bool startDefault = true, LinkCheck? check}) =>
+      AddChoices(
+        destination: _text(folder),
+        start: start ?? startDefault,
+        labels: labels,
+        unwantedFiles: unwanted,
+        packageName: _text(packageName),
+        archivePassword: _text(password),
+        skippedLinks: skipped,
+        checkedLinks: check == null ? null : checkedLinks(check),
+        priority: priority,
+        peerLimit: peerLimit,
+        queueFirst: queueFirst,
+      );
 
   static String? _text(TextEditingController controller) {
     final value = controller.text.trim();
@@ -641,6 +672,9 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
     final startDefault = ref.watch(
       settingsProvider.select((s) => s.startRightAway),
     );
+    final check = group is LinksGroup
+        ? ref.watch(linkCheckProvider((server.id, group))).value
+        : null;
     final head = <Widget>[
       _GroupHeader(group: group),
       if (group is TorrentGroup) ...[
@@ -671,16 +705,18 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
         Overline(strings.packageOverline),
         GroupCard(
           children: [
-            _FieldRow(
-              icon: Symbols.package_2_rounded,
-              child: TextField(
-                controller: _draft.packageName,
-                decoration: _bare.copyWith(
-                  labelText: strings.packageName,
-                  hintText: strings.packageNameHint,
+            // A check names each package it made, renamed in the list.
+            if (check == null)
+              _FieldRow(
+                icon: Symbols.package_2_rounded,
+                child: TextField(
+                  controller: _draft.packageName,
+                  decoration: _bare.copyWith(
+                    labelText: strings.packageName,
+                    hintText: strings.packageNameHint,
+                  ),
                 ),
               ),
-            ),
             _FieldRow(
               icon: Symbols.key_rounded,
               child: TextField(
@@ -815,7 +851,9 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
           },
           title: strings.filesOverline,
         ),
-      if (group case LinksGroup(:final links))
+      if ((group, check) case (final LinksGroup group, final check?))
+        ..._checked(context, group, check)
+      else if (group case LinksGroup(:final links))
         ..._files(
           context,
           links.length,
@@ -835,7 +873,7 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
               ),
             );
           },
-          chosen: _draft.linkCount,
+          chosen: _draft.linkCount(null),
           onAll: () {
             _update(() => _draft.skipped = const {});
           },
@@ -890,6 +928,106 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
     );
   }
 
+  List<Widget> _checked(
+    BuildContext context,
+    LinksGroup group,
+    LinkCheck check,
+  ) {
+    final strings = AppLocalizations.of(context);
+    final formats = Formats.of(context);
+    bool shown(HosterLink link) =>
+        !(_draft.hideOffline && link.availability == .offline);
+    final rows = [
+      for (final package in check.found)
+        if (package.links.any(shown)) ...[
+          package,
+          ...package.links.where(shown),
+        ],
+    ];
+    final hasOffline = check.links.any((link) => link.availability == .offline);
+    String subtitleOf(HosterLink link) => [
+      ?link.host,
+      switch (link.availability) {
+        .offline => strings.linkGone,
+        .unknown when !check.running => strings.linkCheckedLater,
+        _ when (link.sizeBytes ?? 0) > 0 => formats.bytes(link.sizeBytes!),
+        _ => null,
+      },
+    ].nonNulls.join(' · ');
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: .stretch,
+            children: [
+              Overline(
+                strings.linksOverline(
+                  _draft.linkCount(check),
+                  check.total(group.links.length),
+                ),
+              ),
+              _CheckSummary(
+                check: check,
+                expected: group.links.length,
+                onRemoveOffline: hasOffline && !_draft.hideOffline
+                    ? () => _update(() => _draft.hideOffline = true)
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: SliverList.builder(
+          itemCount: rows.length,
+          itemBuilder: (context, index) => switch (rows[index]) {
+            final LinkGrabberPackage package => _CheckedPackage(
+              package: package,
+              name: _draft.packageNames[package.id] ?? package.name,
+              links: package.links.where(shown).length,
+              onRename: () async {
+                final name = await askName(
+                  context,
+                  title: strings.renamePackage,
+                  name: _draft.packageNames[package.id] ?? package.name,
+                );
+                if (name == null) return;
+                _update(
+                  () => _draft.packageNames = {
+                    for (final MapEntry(:key, :value)
+                        in _draft.packageNames.entries)
+                      if (key != package.id) key: value,
+                    if (name != package.name) package.id: name,
+                  },
+                );
+              },
+            ),
+            final HosterLink link => SizedBox(
+              height: 58,
+              child: _CheckRow(
+                checked: _draft.picked(link),
+                icon: Symbols.link_rounded,
+                title: link.name,
+                subtitle: subtitleOf(link),
+                trailing: _Availability(
+                  availability: link.availability,
+                  checking: check.running,
+                ),
+                onChanged: (wanted) => _update(
+                  () => _draft.picks = {..._draft.picks, link.id: wanted},
+                ),
+              ),
+            ),
+            _ => const SizedBox.shrink(),
+          },
+        ),
+      ),
+    ];
+  }
+
+  // Lazy, so a torrent with thousands of files builds only what shows.
   List<Widget> _files(
     BuildContext context,
     int count,
@@ -1158,6 +1296,15 @@ class _FolderFieldState extends ConsumerState<_FolderField> {
   late String _path = widget.controller.text.trim();
   Timer? _typing;
 
+  // Another server fills in its own folder, which no typing reports.
+  @override
+  void didUpdateWidget(_FolderField old) {
+    super.didUpdateWidget(old);
+    if (old.server.id == widget.server.id) return;
+    _typing?.cancel();
+    _path = widget.controller.text.trim();
+  }
+
   @override
   void dispose() {
     _typing?.cancel();
@@ -1390,6 +1537,7 @@ class _CheckRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onChanged,
+    this.trailing,
   });
 
   final bool checked;
@@ -1397,6 +1545,7 @@ class _CheckRow extends StatelessWidget {
   final String title;
   final String subtitle;
   final ValueChanged<bool> onChanged;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -1432,6 +1581,7 @@ class _CheckRow extends StatelessWidget {
               ],
             ),
           ),
+          ?trailing,
         ],
       ),
     );

@@ -20,6 +20,7 @@ import 'package:peercat/features/add/add_page.dart';
 import 'package:peercat/features/add/add_targets.dart';
 import 'package:peercat/features/details/details_page.dart';
 import 'package:peercat/features/intake/intake_provider.dart';
+import 'package:peercat/features/sessions/session.dart';
 
 import '../../support/app_harness.dart';
 import '../sessions/fake_client.dart';
@@ -293,6 +294,34 @@ not-a-link ftp:/broken mailto:someone@example.org
     expect((clients['nas']! as _Spacious).asked, ['/data/big']);
   });
 
+  testWidgets('the free space follows the server picked in the review, asked '
+      'of its own last folder', (tester) async {
+    await _phone(tester);
+    final nas = _Spacious();
+    final seedbox = _Spacious(serverId: 'seedbox');
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      factory: FakeClientFactory({'nas': nas, 'seedbox': seedbox}),
+    );
+    container.read(folderHistoryProvider.notifier)
+      ..remember('nas', '/data/films')
+      ..remember('seedbox', '/srv/torrents');
+    container
+        .read(routerProvider)
+        .go('/add', extra: 'magnet:?xt=urn:btih:$_hash&dn=Alpha');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next: review'));
+    await tester.pumpAndSettle();
+    expect(nas.asked, ['/data/films']);
+
+    await tester.tap(find.text('Seedbox'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('/srv/torrents'), findsOneWidget);
+    expect(seedbox.asked, ['/srv/torrents']);
+  });
+
   testWidgets('a torrent the server already has offers only the trackers it '
       'lacks, and adds them to the existing torrent', (tester) async {
     await _phone(tester);
@@ -548,10 +577,257 @@ not-a-link ftp:/broken mailto:someone@example.org
     expect(request.destination, '/output/Holiday');
     expect(request.startPaused, isFalse);
   });
+
+  group('a links group for JDownloader', () {
+    Future<_Checking> open(WidgetTester tester, [_Checking? checking]) async {
+      tester.view
+        ..physicalSize = const Size(1300, 1000)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final computer = checking ?? _Checking();
+      final container = await pumpPeercat(
+        tester,
+        profiles: [
+          ServerProfile(
+            id: 'computer',
+            name: 'Computer',
+            connection: JDownloaderLocalConnection(
+              address: Uri.parse('http://192.168.1.30:3128'),
+            ),
+          ),
+        ],
+        factory: FakeClientFactory({'computer': computer}),
+        settings: const AppSettings(startScreen: .transfers),
+        overrides: [
+          clockProvider.overrideWithValue(() => tester.binding.clock.now()),
+        ],
+      );
+      unawaited(
+        container
+            .read(routerProvider)
+            .push(
+              '/add',
+              extra: AddIntake(
+                groups: parseText(
+                  [
+                    'https://cloud.example.net/f/1/copperwing.part1.rar',
+                    'https://cloud.example.net/f/2/copperwing.part2.rar',
+                    'https://files.example.org/d/extras.zip',
+                  ].join('\n'),
+                ),
+              ),
+            ),
+      );
+      // The bar of a running check moves until it ends, so no settling yet.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      return computer;
+    }
+
+    testWidgets('is checked first: unavailable links start unticked, '
+        'packages take new names and the add keeps what the review chose', (
+      tester,
+    ) async {
+      final computer = await open(tester);
+
+      expect(computer.checks, [hasLength(3)]);
+      expect(find.text('Checking'), findsNWidgets(3));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Checked 3 of 3'), findsOneWidget);
+      expect(find.text('2 available · 1 unavailable'), findsOneWidget);
+      expect(find.text('cloud.example.net · 1.6\u00a0GB'), findsOneWidget);
+      expect(find.text('files.example.org · file removed'), findsOneWidget);
+      expect(find.text('Add 2 links to download'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Rename package').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Copperwing (2025)');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copperwing (2025)'), findsOneWidget);
+
+      await tester.tap(find.text('Remove unavailable'));
+      await tester.pumpAndSettle();
+      expect(find.text('extras.zip'), findsNothing);
+      expect(find.text('Remove unavailable'), findsNothing);
+
+      await tester.tap(find.text('copperwing.part2.rar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add 1 link to download'), findsOneWidget);
+      await tester.ensureVisible(find.text('Start right away'));
+      await tester.tap(find.text('Start right away'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add 1 link to download'), findsNothing);
+      await tester.tap(find.text('Add 1 link'));
+      await tester.pumpAndSettle();
+
+      final added = computer.added.single as AddLinks;
+      expect(added.startPaused, isTrue);
+      final checked = added.checked!;
+      expect(checked.check, 'check-1');
+      expect(checked.skipped, {
+        const ItemId('computer', 'link-1'),
+        const ItemId('computer', 'link-2'),
+      });
+      expect(checked.packageNames, {
+        const ItemId('computer', 'package-0'): 'Copperwing (2025)',
+      });
+      expect(computer.dropped, isEmpty, reason: 'the add took the check');
+    });
+
+    testWidgets('closed without adding, the review drops the check', (
+      tester,
+    ) async {
+      final computer = await open(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      expect(computer.added, isEmpty);
+      expect(computer.dropped, ['check-1']);
+    });
+
+    testWidgets('counts the links it was given until the check finds the '
+        'first one', (tester) async {
+      await open(tester, _Checking(silent: 1));
+
+      expect(find.text('LINKS · 3 OF 3'), findsOneWidget);
+      expect(find.text('Checked 0 of 3'), findsOneWidget);
+      expect(find.text('Add 3 links to download'), findsOneWidget);
+    });
+
+    testWidgets('gives way to the plain add when the check has found nothing '
+        'in its time, as for a link that waits for a captcha', (tester) async {
+      final computer = await open(tester, _Checking(silent: null));
+      for (var second = 0; second < 30; second++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.pumpAndSettle();
+
+      expect(computer.dropped, ['check-1']);
+      expect(find.text('copperwing.part1.rar'), findsOneWidget);
+      expect(find.text('Package name'), findsOneWidget);
+      await tester.tap(find.text('Add 3 links to download'));
+      await tester.pumpAndSettle();
+
+      final added = computer.added.single as AddLinks;
+      expect(added.checked, isNull);
+      expect(added.links, hasLength(3));
+    });
+
+    testWidgets('keeps its check and the choices made through a blip in the '
+        'connection', (tester) async {
+      final computer = await open(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('copperwing.part2.rar'));
+      await tester.pumpAndSettle();
+
+      computer.results.add(const Unreachable('relay hiccup'));
+      await tester.pump(const Duration(seconds: 5));
+      expect(computer.calls, contains('close'), reason: 'the poll failed');
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      expect(computer.checks, hasLength(1));
+      expect(computer.dropped, isEmpty);
+      expect(find.text('Checked 3 of 3'), findsOneWidget);
+      expect(find.text('Add 1 link to download'), findsOneWidget);
+    });
+  });
+}
+
+/// A JDownloader that checks links: the first answer that finds them is
+/// still checking.
+final class _Checking extends FakeClient implements LinkCheckSource {
+  /// Creates the server.
+  ///
+  /// [silent] how many answers find nothing yet; null for a check that
+  /// never finds anything.
+  new({this.silent = 0})
+    : super(
+        serverId: 'computer',
+        kind: .jdownloader,
+        capabilities: const {Capability.addLinks, Capability.addContainers},
+      ) {
+    results.add(const Snapshot(items: [], stats: ServerStats()));
+  }
+
+  final int? silent;
+  final checks = <List<Uri>>[];
+  final dropped = <String>[];
+  var _answers = 0;
+
+  @override
+  Future<String> checkLinks(List<Uri> links) async {
+    checks.add(links);
+    return 'check-${checks.length}';
+  }
+
+  @override
+  Future<LinkGrabberSnapshot> checked(String check) async {
+    final answer = _answers++;
+    final silent = this.silent;
+    if (silent == null || answer < silent) {
+      return const LinkGrabberSnapshot(packages: [], collecting: true);
+    }
+    final done = answer > silent;
+    HosterLink link(
+      int index,
+      String name,
+      String host,
+      int size, {
+      LinkAvailability availability = .online,
+    }) => HosterLink(
+      id: ItemId(serverId, 'link-$index'),
+      name: name,
+      state: .stopped,
+      rawState: '',
+      host: host,
+      sizeBytes: size,
+      availability: done ? availability : .unknown,
+    );
+    return LinkGrabberSnapshot(
+      packages: [
+        LinkGrabberPackage(
+          id: ItemId(serverId, 'package-0'),
+          name: 'copperwing',
+          links: [
+            link(0, 'copperwing.part1.rar', 'cloud.example.net', 1600000000),
+            link(1, 'copperwing.part2.rar', 'cloud.example.net', 1500000000),
+          ],
+          sizeBytes: 3100000000,
+        ),
+        LinkGrabberPackage(
+          id: ItemId(serverId, 'package-1'),
+          name: 'extras',
+          links: [
+            link(
+              2,
+              'extras.zip',
+              'files.example.org',
+              0,
+              availability: .offline,
+            ),
+          ],
+        ),
+      ],
+      collecting: !done,
+    );
+  }
+
+  @override
+  Future<void> dropCheck(String check) async => dropped.add(check);
 }
 
 /// A server that tells the free space of any folder.
 final class _Spacious extends FakeClient implements FreeSpaceSource {
+  new({super.serverId});
+
   final asked = <String>[];
 
   @override

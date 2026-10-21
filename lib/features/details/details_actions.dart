@@ -232,32 +232,12 @@ final class DetailsActions {
   ///
   /// [item] the item.
   Future<void> rename(DownloadItem item) async {
-    final strings = AppLocalizations.of(context);
-    final controller = TextEditingController(text: item.name);
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => DialogControllers(
-        controllers: [controller],
-        child: AlertDialog(
-          title: Text(strings.actionRename),
-          content: SizedBox(
-            width: 420,
-            child: TextField(controller: controller, autofocus: true),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(strings.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, controller.text.trim()),
-              child: Text(strings.save),
-            ),
-          ],
-        ),
-      ),
+    final name = await askName(
+      context,
+      title: AppLocalizations.of(context).actionRename,
+      name: item.name,
     );
-    if (name == null || name.isEmpty || name == item.name) return;
+    if (name == null || name == item.name) return;
     await _items.run([item.id], (_) => RenameItem(item.id, name));
   }
 
@@ -337,6 +317,47 @@ final class DetailsActions {
       await _items.run([item.id], (ids) => SetLabels(ids, next));
     }
   }
+}
+
+/// Asks for a name in a dialog.
+///
+/// [context] a context under the app's navigator.
+/// [title] the dialog's title.
+/// [name] the name the field starts with.
+///
+/// Returns the name without surrounding spaces, or null when the dialog is
+/// cancelled or the name left empty.
+Future<String?> askName(
+  BuildContext context, {
+  required String title,
+  required String name,
+}) async {
+  final strings = AppLocalizations.of(context);
+  final controller = TextEditingController(text: name);
+  final chosen = await showDialog<String>(
+    context: context,
+    builder: (context) => DialogControllers(
+      controllers: [controller],
+      child: AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: 420,
+          child: TextField(controller: controller, autofocus: true),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: Text(strings.save),
+          ),
+        ],
+      ),
+    ),
+  );
+  return chosen == null || chosen.isEmpty ? null : chosen;
 }
 
 enum _LabelMode { add, remove, replace }

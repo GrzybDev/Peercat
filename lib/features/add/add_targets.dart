@@ -125,6 +125,10 @@ final class const AddChoices({
   /// The links of a links group to leave out.
   final Set<Uri> skippedLinks = const {},
 
+  /// What the review kept of the server's check of a links group, if it
+  /// made one.
+  final CheckedLinks? checkedLinks,
+
   /// How strongly a torrent competes for bandwidth, or null for the
   /// server's own choice.
   final TorrentPriority? priority,
@@ -168,6 +172,7 @@ final class const AddChoices({
       ],
       packageName: packageName,
       archivePassword: archivePassword,
+      checked: checkedLinks,
       destination: destination,
       startPaused: !start,
       labels: labels,
