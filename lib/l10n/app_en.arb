@@ -814,6 +814,63 @@
     }
   },
   "and": "and",
+  "quotedName": "“{name}”",
+  "@quotedName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "queuedCommand": "{action} waits until the server is back",
+  "@queuedCommand": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "queuedStart": "Starting {what}",
+  "@queuedStart": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "queuedStop": "Stopping {what}",
+  "@queuedStop": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "queuedRemove": "Removing {what}",
+  "@queuedRemove": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "queuedChange": "A command for {what}",
+  "@queuedChange": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "queuedOther": "A command",
+  "queuedItems": "{count} items",
+  "@queuedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "dataAge": "data {age} old",
   "@dataAge": {
     "placeholders": {

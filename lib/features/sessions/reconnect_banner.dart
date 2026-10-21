@@ -7,13 +7,16 @@ import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/http/address.dart';
 import 'package:peercat/core/format.dart';
+import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/sessions/ticking.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 /// A server that stopped answering, with the chain of its routes as they
-/// are tried; the rest of the screen keeps the last data.
+/// are tried and the commands that wait for it; the rest of the screen
+/// keeps the last data.
 class ReconnectBanner extends ConsumerWidget {
   /// Creates the banner.
   ///
@@ -26,10 +29,11 @@ class ReconnectBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider(profile.id));
+    final shown = session.phase == .retrying || session.queued.isNotEmpty;
     return MotionSize(
       duration: Motion.toggle,
       alignment: Alignment.topCenter,
-      child: session.phase == .retrying
+      child: shown
           ? _Banner(profile: profile, session: session)
           : const SizedBox(width: double.infinity),
     );
@@ -49,6 +53,7 @@ class _Banner extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final formats = Formats.of(context);
     final notifier = ref.read(sessionProvider(profile.id).notifier);
+    final away = session.phase != .connected;
     final routes = _routes(profile);
     final trying = routes.indexWhere(
       (route) => session.routes[route.key] == RouteState.trying,
@@ -66,64 +71,65 @@ class _Banner extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
       decoration: BoxDecoration(
-        color: colors.badSoft,
+        color: away ? colors.badSoft : colors.accentSoft,
         borderRadius: BorderRadius.circular(Radii.tile),
       ),
       child: Column(
         crossAxisAlignment: .stretch,
         spacing: 10,
         children: [
-          Row(
-            spacing: 12,
-            children: [
-              Icon(Symbols.cloud_off_rounded, color: colors.badText),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: .start,
-                  children: [
-                    Text(
-                      chained && trying >= 0
-                          ? strings.reconnectingRoute(
-                              profile.name,
-                              trying + 1,
-                              routes.length,
-                            )
-                          : strings.serverUnreachable(profile.name),
-                      style: text.titleSmall!.copyWith(color: colors.badText),
-                    ),
-                    if (chained && failed.isNotEmpty && trying >= 0)
+          if (away)
+            Row(
+              spacing: 12,
+              children: [
+                Icon(Symbols.cloud_off_rounded, color: colors.badText),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: .start,
+                    children: [
                       Text(
-                        strings.routesFailedNow(
-                          _names(strings, failed),
-                          failed.length,
-                          routes[trying].name(strings),
-                        ),
-                        style: style,
-                      )
-                    else if (session.retryAt case final retryAt?)
-                      Ticking.countdown(
-                        until: retryAt,
-                        builder: (context, now) => Text(
-                          strings.retryingIn(
-                            since,
-                            retryAt.difference(now).inSeconds.clamp(0, 999),
+                        chained && trying >= 0
+                            ? strings.reconnectingRoute(
+                                profile.name,
+                                trying + 1,
+                                routes.length,
+                              )
+                            : strings.serverUnreachable(profile.name),
+                        style: text.titleSmall!.copyWith(color: colors.badText),
+                      ),
+                      if (chained && failed.isNotEmpty && trying >= 0)
+                        Text(
+                          strings.routesFailedNow(
+                            _names(strings, failed),
+                            failed.length,
+                            routes[trying].name(strings),
                           ),
                           style: style,
-                        ),
-                      )
-                    else
-                      Text(strings.retryingIn(since, 0), style: style),
-                  ],
+                        )
+                      else if (session.retryAt case final retryAt?)
+                        Ticking.countdown(
+                          until: retryAt,
+                          builder: (context, now) => Text(
+                            strings.retryingIn(
+                              since,
+                              retryAt.difference(now).inSeconds.clamp(0, 999),
+                            ),
+                            style: style,
+                          ),
+                        )
+                      else
+                        Text(strings.retryingIn(since, 0), style: style),
+                    ],
+                  ),
                 ),
-              ),
-              if (!chained)
-                OutlinedButton(
-                  onPressed: notifier.retryNow,
-                  child: Text(strings.tryNow),
-                ),
-            ],
-          ),
-          if (chained)
+                if (!chained)
+                  OutlinedButton(
+                    onPressed: notifier.retryNow,
+                    child: Text(strings.tryNow),
+                  ),
+              ],
+            ),
+          if (away && chained)
             Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -143,6 +149,31 @@ class _Banner extends ConsumerWidget {
                 TextButton(
                   onPressed: notifier.retryNow,
                   child: Text(strings.tryNow),
+                ),
+              ],
+            ),
+          for (final command in session.queued)
+            Row(
+              spacing: 10,
+              children: [
+                Icon(
+                  Symbols.schedule_send_rounded,
+                  size: 20,
+                  color: away ? colors.badText : colors.accentText,
+                ),
+                Expanded(
+                  child: Text(
+                    strings.queuedCommand(
+                      _describe(strings, command, session.items),
+                    ),
+                    style: text.bodySmall!.copyWith(
+                      color: away ? colors.badText : colors.accentText,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => notifier.cancelQueued(command),
+                  child: Text(strings.cancel),
                 ),
               ],
             ),
@@ -166,6 +197,23 @@ class _Banner extends ConsumerWidget {
         ? names.join()
         : '${names.take(names.length - 1).join(', ')} '
               '${strings.and} ${names.last}';
+  }
+
+  static String _describe(
+    AppLocalizations strings,
+    ClientCommand command,
+    Map<String, DownloadItem> items,
+  ) {
+    String what(List<ItemId> ids) => ids.length == 1
+        ? strings.quotedName(items[ids.single.nativeId]?.name ?? '')
+        : strings.queuedItems(ids.length);
+    return switch (command) {
+      StartItems(:final ids) => strings.queuedStart(what(ids)),
+      StopItems(:final ids) => strings.queuedStop(what(ids)),
+      RemoveItems(:final ids) => strings.queuedRemove(what(ids)),
+      ItemsCommand(:final ids) => strings.queuedChange(what(ids)),
+      _ => strings.queuedOther,
+    };
   }
 }
 
@@ -237,5 +285,5 @@ List<ServerProfile> bannerServers(
   List<(ServerProfile, SessionState)> sessions,
 ) => [
   for (final (profile, session) in sessions)
-    if (session.phase == .retrying) profile,
+    if (session.phase == .retrying || session.queued.isNotEmpty) profile,
 ];

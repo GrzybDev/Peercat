@@ -229,8 +229,8 @@ class _CompactSpeeds extends ConsumerWidget {
   }
 }
 
-/// A banner above the rest for each server that stopped answering; the
-/// other servers keep working below it.
+/// A banner above the rest for each server that stopped answering or has
+/// commands waiting; the other servers keep working below it.
 class _UnreachableBanners extends ConsumerWidget {
   const new();
 

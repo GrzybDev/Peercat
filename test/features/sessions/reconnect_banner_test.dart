@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/app.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/data/app_settings.dart';
+import 'package:peercat/domain/command.dart';
+import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/sessions/session.dart';
 
@@ -34,8 +36,9 @@ void main() {
     ),
   );
 
-  testWidgets('a server away shows each route as it is tried and keeps its '
-      'list dimmed with the age of its data', (tester) async {
+  testWidgets('a server away shows each route as it is tried, keeps its '
+      'list dimmed with the age of its data and holds commands until it '
+      'is back', (tester) async {
     tester.view
       ..physicalSize = const Size(412, 892) * 3
       ..devicePixelRatio = 3;
@@ -65,6 +68,9 @@ void main() {
     listener(lan, RouteState.failed);
     listener(vpn, RouteState.failed);
     listener(internet, RouteState.trying);
+    await container
+        .read(sessionProvider('nas').notifier)
+        .execute(StopItems([const ItemId('nas', 'a')]));
     await tester.pumpAndSettle();
 
     expect(find.text('Reconnecting to NAS… attempt 3 of 3'), findsOneWidget);
@@ -73,6 +79,16 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining(RegExp(r'data \d+ s old')), findsOneWidget);
+    expect(
+      find.text('Stopping “Alpha” waits until the server is back'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('waits until the server'), findsNothing);
+    expect(container.read(sessionProvider('nas')).queued, isEmpty);
   });
 
   testWidgets('while the server is away, the age of its data and the wait '

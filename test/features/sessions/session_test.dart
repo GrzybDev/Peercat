@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
@@ -38,6 +39,31 @@ class _Settings extends SettingsNotifier {
   @override
   void update(AppSettings Function(AppSettings settings) change) =>
       state = change(state);
+}
+
+/// A server that tells when something changed.
+final class _Changing extends FakeClient implements ChangeSource {
+  final _changes = StreamController<void>.broadcast();
+
+  /// Tells the session that something changed.
+  void change() => _changes.add(null);
+
+  @override
+  Stream<void> changes() => _changes.stream;
+}
+
+/// A server whose commands fail as the test decides, in turn; a null lets
+/// one through.
+final class _Failing extends FakeClient {
+  final failures = Queue<ClientFailure?>();
+
+  @override
+  Future<void> execute(ClientCommand command) async {
+    if (failures.isNotEmpty) {
+      if (failures.removeFirst() case final failure?) throw failure;
+    }
+    await super.execute(command);
+  }
 }
 
 /// A server whose connect waits until the test lets it answer or fail; as
@@ -292,6 +318,133 @@ void main() {
     });
   });
 
+  test('a command given while the server is away waits for it, can be '
+      'taken back and goes out once it answers; the routes tried are told', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    fakeAsync((async) {
+      final client = FakeClient()
+        ..results.addAll([
+          Snapshot(items: [torrent('a')], stats: const ServerStats()),
+          const Unreachable('Connection refused'),
+        ]);
+      final factory = FakeClientFactory({'nas': client});
+      final (:container, visible: _) = _start(async, client, factory: factory);
+      final session = container.read(sessionProvider('nas').notifier);
+      async
+        ..flushMicrotasks()
+        ..elapse(const Duration(seconds: 5));
+      client.connectFailure = const TimedOut();
+      final stop = StopItems([const ItemId('nas', 'a')]);
+      final start = StartItems([const ItemId('nas', 'a')]);
+
+      session
+        ..execute(stop).ignore()
+        ..execute(start).ignore();
+      async.flushMicrotasks();
+      session.cancelQueued(start);
+      factory.routeListeners['nas']!(
+        'http://192.168.1.20:9091/transmission/rpc',
+        RouteState.failed,
+      );
+
+      var state = container.read(sessionProvider('nas'));
+      expect(state.phase, SessionPhase.retrying);
+      expect(state.queued, [stop]);
+      expect(state.routes, {
+        'http://192.168.1.20:9091/transmission/rpc': RouteState.failed,
+      });
+      expect(client.commands, isEmpty);
+
+      client.connectFailure = null;
+      async.elapse(const Duration(seconds: 10));
+
+      state = container.read(sessionProvider('nas'));
+      expect(state.phase, SessionPhase.connected);
+      expect(client.commands, [stop]);
+      expect(state.queued, isEmpty);
+    });
+  });
+
+  test('a server that tells of a change before the next attempt is back '
+      'all the same, and what waits for it goes out', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    fakeAsync((async) {
+      final client = _Changing()
+        ..results.addAll([
+          Snapshot(items: [torrent('a')], stats: const ServerStats()),
+          const Unreachable('Connection refused'),
+        ]);
+      final (:container, visible: _) = _start(async, client);
+      async
+        ..flushMicrotasks()
+        ..elapse(const Duration(seconds: 5));
+      final stop = StopItems([const ItemId('nas', 'a')]);
+      container.read(sessionProvider('nas').notifier).execute(stop).ignore();
+      async.flushMicrotasks();
+
+      client.change();
+      async.elapse(const Duration(seconds: 1));
+
+      final state = container.read(sessionProvider('nas'));
+      expect(state.phase, SessionPhase.connected);
+      expect(client.commands, [stop]);
+      expect(state.queued, isEmpty);
+    });
+  });
+
+  test('a replay that finds the server away again keeps what never reached '
+      'it and sends that once the server is back', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    fakeAsync((async) {
+      final client = _Failing()
+        ..results.addAll([
+          Snapshot(
+            items: [torrent('a'), torrent('b'), torrent('c')],
+            stats: const ServerStats(),
+          ),
+          const Unreachable('Connection refused'),
+        ]);
+      final (:container, visible: _) = _start(async, client);
+      final session = container.read(sessionProvider('nas').notifier);
+      SessionState state() => container.read(sessionProvider('nas'));
+      async
+        ..flushMicrotasks()
+        ..elapse(const Duration(seconds: 5));
+      final stop = StopItems([const ItemId('nas', 'a')]);
+      final remove = RemoveItems([const ItemId('nas', 'b')], deleteData: false);
+      final start = StartItems([const ItemId('nas', 'c')]);
+      session
+        ..execute(stop).ignore()
+        ..execute(remove).ignore()
+        ..execute(start).ignore();
+      async.flushMicrotasks();
+
+      client.failures.addAll([
+        const ServerError('No such torrent'),
+        const Unreachable('Connection refused', notConnected: true),
+      ]);
+      async.elapse(const Duration(seconds: 3));
+      expect(state().phase, SessionPhase.retrying);
+      expect(state().queued, [
+        remove,
+        start,
+      ], reason: 'the refused stop is dropped, the rest never went out');
+      expect(client.commands, isEmpty);
+
+      client.failures.add(const TimedOut());
+      async.elapse(const Duration(seconds: 2));
+      expect(state().phase, SessionPhase.retrying);
+      expect(state().queued, [
+        start,
+      ], reason: 'the removal may have reached the server');
+
+      async.elapse(const Duration(seconds: 2));
+      expect(state().phase, SessionPhase.connected);
+      expect(state().queued, isEmpty);
+      expect(client.commands, [start]);
+    });
+  });
+
   test('an attempt that a newer one replaced ends quietly: it neither throws '
       'the connected session back nor stays open', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -336,6 +489,63 @@ void main() {
       expect(again.open, isTrue);
       expect(timed.open, isFalse, reason: 'it connected after it was closed');
       expect(timed.polls + tapped.polls, 0);
+    });
+  });
+
+  test('a command for a server that waits for the user fails at once, and '
+      'what waited for it is dropped', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    fakeAsync((async) {
+      final client = FakeClient()
+        ..results.addAll([
+          Snapshot(items: [torrent('a')], stats: const ServerStats()),
+          const Unreachable('Connection refused'),
+        ]);
+      final (:container, visible: _) = _start(async, client);
+      final session = container.read(sessionProvider('nas').notifier);
+      async
+        ..flushMicrotasks()
+        ..elapse(const Duration(seconds: 5));
+      session.execute(StopItems([const ItemId('nas', 'a')])).ignore();
+      async.flushMicrotasks();
+
+      client.connectFailure = const Unauthorized();
+      async.elapse(const Duration(seconds: 2));
+      final state = container.read(sessionProvider('nas'));
+      expect(state.phase, SessionPhase.unauthorized);
+      expect(state.queued, isEmpty);
+
+      Object? failure;
+      unawaited(
+        session
+            .execute(StartItems([const ItemId('nas', 'a')]))
+            .catchError((Object error) => failure = error),
+      );
+      async.flushMicrotasks();
+
+      expect(failure, isA<Unauthorized>());
+      expect(container.read(sessionProvider('nas')).queued, isEmpty);
+      expect(client.commands, isEmpty);
+    });
+  });
+
+  test('a command with no data from the server yet fails at once', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    fakeAsync((async) {
+      final client = FakeClient()..connectFailure = const TimedOut();
+      final (:container, visible: _) = _start(async, client);
+      async.flushMicrotasks();
+
+      Object? failure;
+      unawaited(
+        container
+            .read(sessionProvider('nas').notifier)
+            .execute(StopItems([const ItemId('nas', 'a')]))
+            .catchError((Object error) => failure = error),
+      );
+      async.flushMicrotasks();
+
+      expect(failure, isA<Unreachable>());
     });
   });
 

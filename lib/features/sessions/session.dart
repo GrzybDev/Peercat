@@ -74,6 +74,9 @@ final class const SessionState({
   /// How each route fared in the latest attempt to connect, by the route
   /// as the profile writes it.
   final Map<String, RouteState> routes = const {},
+
+  /// The commands given while the server was away, sent once it is back.
+  final List<ClientCommand> queued = const [],
 }) {
   /// Creates the state.
   this;
@@ -96,6 +99,7 @@ final class const SessionState({
   /// [attempt] the failed attempts in a row.
   /// [retryAt] when the next attempt starts; cleared when null.
   /// [routes] how each route fared.
+  /// [queued] the commands waiting for the server.
   SessionState copyWith({
     SessionPhase? phase,
     ServerInfo? info,
@@ -107,6 +111,7 @@ final class const SessionState({
     int? attempt,
     DateTime? retryAt,
     Map<String, RouteState>? routes,
+    List<ClientCommand>? queued,
   }) => SessionState(
     phase: phase ?? this.phase,
     info: info ?? this.info,
@@ -118,6 +123,7 @@ final class const SessionState({
     attempt: attempt ?? this.attempt,
     retryAt: retryAt,
     routes: routes ?? this.routes,
+    queued: queued ?? this.queued,
   );
 }
 
@@ -201,14 +207,38 @@ class SessionNotifier extends Notifier<SessionState> {
     return const SessionState(phase: .connecting);
   }
 
-  /// Carries out a command and fetches its effect soon after.
+  /// Carries out a command and fetches its effect soon after; while the
+  /// server is away after it answered once and the session tries to reach
+  /// it again, the command waits for it to come back.
   ///
   /// [command] what to do.
   Future<void> execute(ClientCommand command) async {
+    if (!state.isConnected) {
+      if (!state.hasData) throw const Unreachable('Not connected');
+      if (state.phase
+          case .needsPassword || .unauthorized || .needsSignIn || .untrusted) {
+        throw switch (state.failure) {
+          final ClientFailure failure => failure,
+          _ => const Unreachable('Not connected'),
+        };
+      }
+      state = _keeping(queued: [...state.queued, command]);
+      return;
+    }
     final client = _requireClient();
     await client.execute(command);
     _pollSoon(_afterCommand);
   }
+
+  /// Drops a command that waits for the server to come back.
+  ///
+  /// [command] the command.
+  void cancelQueued(ClientCommand command) => state = _keeping(
+    queued: [
+      for (final queued in state.queued)
+        if (!identical(queued, command)) queued,
+    ],
+  );
 
   /// Adds a link or a file and fetches the new item soon after.
   ///
@@ -344,6 +374,9 @@ class SessionNotifier extends Notifier<SessionState> {
         }
       }
     }
+    // Any poll that ends an outage sends what waited, not only a reconnect's:
+    // a server that tells of a change can be back before the next attempt.
+    if (!failed) await _sendQueued(generation, client);
   }
 
   void _publish(Snapshot snapshot) {
@@ -374,15 +407,61 @@ class SessionNotifier extends Notifier<SessionState> {
       attention: snapshot.attention,
       updatedAt: now,
       routes: state.routes,
+      queued: state.queued,
     );
   }
 
+  // Each command goes out once; one the server refuses now, as for an item
+  // removed meanwhile, is dropped like the others. Once the server is away
+  // again, those not sent wait for it again.
+  Future<void> _sendQueued(int generation, DownloadClient client) async {
+    final queued = state.queued;
+    if (queued.isEmpty || generation != _generation || !state.isConnected) {
+      return;
+    }
+    state = _keeping(queued: const []);
+    void wait(Iterable<ClientCommand> unsent) {
+      if (generation == _generation) {
+        state = _keeping(queued: [...unsent, ...state.queued]);
+      }
+    }
+
+    for (final (index, command) in queued.indexed) {
+      if (!_holds(generation, client)) {
+        wait(queued.skip(index));
+        return;
+      }
+      try {
+        await client.execute(command);
+      } on ClientFailure catch (failure) {
+        if (failure case ServerError() || Unsupported() || ProtocolError()) {
+          continue;
+        }
+        // A change whose connection broke under it may have been carried
+        // out, so only one that never reached the server goes out again.
+        final mayHaveReached = switch (failure) {
+          Unreachable(:final notConnected) => !notConnected,
+          TimedOut() => true,
+          _ => false,
+        };
+        wait(queued.skip(mayHaveReached ? index + 1 : index));
+        if (_holds(generation, client)) _fail(generation, failure);
+        return;
+      }
+    }
+    if (_holds(generation, client)) _pollSoon(_afterCommand);
+  }
+
   // Unlike [SessionState.copyWith], keeps the failure and the retry time.
-  SessionState _keeping({Map<String, RouteState>? routes}) => state.copyWith(
+  SessionState _keeping({
+    Map<String, RouteState>? routes,
+    List<ClientCommand>? queued,
+  }) => state.copyWith(
     attempt: state.attempt,
     failure: state.failure,
     retryAt: state.retryAt,
     routes: routes,
+    queued: queued,
   );
 
   // An exponential mean of the reported speeds, with the time left worked
@@ -413,10 +492,12 @@ class SessionNotifier extends Notifier<SessionState> {
     );
   }
 
+  // What waits for the server is dropped, as only the user can bring it
+  // back now.
   void _settle(int generation, SessionPhase phase, [Object? failure]) {
     if (generation != _generation) return;
     _closeClient();
-    state = state.copyWith(phase: phase, failure: failure);
+    state = state.copyWith(phase: phase, failure: failure, queued: const []);
   }
 
   void _fail(int generation, ClientFailure failure) {
