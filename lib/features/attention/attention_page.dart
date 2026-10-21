@@ -4,7 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
-import 'package:peercat/app/widgets/motion.dart';
+import 'package:peercat/app/widgets/entering.dart';
 import 'package:peercat/features/attention/attention.dart';
 import 'package:peercat/features/attention/attention_tile.dart';
 import 'package:peercat/l10n/app_localizations.dart';
@@ -119,31 +119,11 @@ class _AttentionPageState extends ConsumerState<AttentionPage> {
                     itemCount: shown.length,
                     separatorBuilder: (_, _) =>
                         const SizedBox(height: Spacing.cardGap),
-                    itemBuilder: (context, index) {
-                      // The first rows enter one after another.
-                      final delay =
-                          Motion.rowStagger *
-                          index.clamp(0, Motion.rowStaggerLimit);
-                      final total = Motion.rowIn + delay;
-                      return TweenAnimationBuilder<double>(
-                        key: ValueKey(shown[index].key),
-                        tween: Tween(begin: 0, end: 1),
-                        duration: motion(context, total),
-                        curve: Interval(
-                          delay.inMilliseconds / total.inMilliseconds,
-                          1,
-                          curve: Easing.standardDecelerate,
-                        ),
-                        builder: (context, t, child) => Opacity(
-                          opacity: t,
-                          child: Transform.translate(
-                            offset: Offset(0, (1 - t) * Motion.rowInOffset),
-                            child: child,
-                          ),
-                        ),
-                        child: AttentionTile(entry: shown[index]),
-                      );
-                    },
+                    itemBuilder: (context, index) => Entering(
+                      key: ValueKey(shown[index].key),
+                      index: index,
+                      child: AttentionTile(entry: shown[index]),
+                    ),
                   ),
           ),
         ],

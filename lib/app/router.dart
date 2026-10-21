@@ -5,11 +5,13 @@ import 'package:peercat/app/shell.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/motion.dart';
+import 'package:peercat/clients/lan_search.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/add/add_page.dart';
 import 'package:peercat/features/attention/attention_page.dart';
 import 'package:peercat/features/attention/captcha_page.dart';
 import 'package:peercat/features/dashboard/dashboard_page.dart';
+import 'package:peercat/features/servers/lan_search_page.dart';
 import 'package:peercat/features/servers/server_settings_page.dart';
 import 'package:peercat/features/servers/server_wizard.dart';
 import 'package:peercat/features/servers/servers_page.dart';
@@ -98,7 +100,11 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
           '/servers',
           (_) => const ServersPage(),
           routes: [
-            _drill('new', (_) => const ServerWizard()),
+            _drill(
+              'new',
+              (state) => ServerWizard(found: state.extra as FoundServer?),
+            ),
+            _drill('search', (_) => const LanSearchPage()),
             _drill(
               ':id/edit',
               (state) => ServerWizard(editing: state.pathParameters['id']),

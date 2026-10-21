@@ -37,7 +37,9 @@ void main() {
 
     expect(find.text('Add the first server'), findsOneWidget);
     expect(find.text('Add server'), findsOneWidget);
+    expect(find.text('Search the network'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Try it on sample data'));
     await tester.tap(find.text('Try it on sample data'));
     await tester.pumpAndSettle();
 

@@ -17,6 +17,7 @@ import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/http/address.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_client.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
+import 'package:peercat/clients/lan_search.dart';
 import 'package:peercat/clients/transmission/transmission_client.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/data/secret_store.dart';
@@ -57,10 +58,14 @@ class ServerWizard extends ConsumerStatefulWidget {
   /// Creates the wizard.
   ///
   /// [editing] the id of the profile to edit, or null for a new server.
-  const new({this.editing, super.key});
+  /// [found] a server the network search found, to add.
+  const new({this.editing, this.found, super.key});
 
   /// The id of the profile to edit, or null for a new server.
   final String? editing;
+
+  /// A server the network search found, to add.
+  final FoundServer? found;
 
   @override
   ConsumerState<ServerWizard> createState() => _ServerWizardState();
@@ -98,6 +103,12 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
   @override
   void initState() {
     super.initState();
+    if (widget.found case final found?) {
+      _program = found.kind;
+      _history.add(.program);
+      _step = found.kind == .transmission ? .transmission : .local;
+      _setAddresses(['${found.address}']);
+    }
     final profile = _editing;
     if (profile == null) return;
     _name.text = profile.name;
@@ -323,6 +334,13 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
         Overline(strings.otherWays),
         GroupCard(
           children: [
+            ListTile(
+              leading: const Icon(Symbols.wifi_find_rounded),
+              title: Text(strings.lanSearch),
+              subtitle: Text(strings.lanSearchHint),
+              trailing: const Icon(Symbols.chevron_right_rounded),
+              onTap: () => context.go('/servers/search'),
+            ),
             ListTile(
               leading: const Icon(Symbols.science_rounded),
               title: Text(strings.sampleData),

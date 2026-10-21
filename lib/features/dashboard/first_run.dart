@@ -66,6 +66,15 @@ class FirstRun extends ConsumerWidget {
                   label: Text(strings.addServer),
                 ),
               ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => context.go('/servers/search'),
+                  icon: const Icon(Symbols.wifi_find_rounded),
+                  label: Text(strings.lanSearch),
+                ),
+              ),
               const SizedBox(height: 12),
               TextButton(onPressed: onTryDemo, child: Text(strings.tryDemo)),
               if (associations != null) _DefaultOffer(associations),

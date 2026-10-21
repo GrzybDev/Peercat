@@ -382,6 +382,40 @@
   "otherWays": "Other ways",
   "sampleData": "Sample data",
   "sampleDataHint": "Try Peercat without a server",
+  "lanSearch": "Search the network",
+  "lanSearchHint": "Transmission and JDownloader in this network",
+  "lanSearching": "Looking for servers…",
+  "lanSearchFound": "{count, plural, =0{No server found} =1{1 server found} other{{count} servers found}}",
+  "@lanSearchFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lanSearchWhere": "Transmission on port 9091 and JDownloader's local API on port 3128 in {networks}",
+  "@lanSearchWhere": {
+    "placeholders": {
+      "networks": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSearchAgain": "Search again",
+  "lanNoNetwork": "This device is not connected to a local network",
+  "lanSearchEmptyHint": "Transmission shows up once its remote access is on. JDownloader shows up only with its local API; through My.JDownloader it is added with the account. A server in another network is added by its address.",
+  "foundLocalApi": "local API",
+  "foundNeedsPassword": "asks for a password",
+  "foundRefuses": "refuses this device; allow its address in rpc-whitelist",
+  "foundAdded": "added as {name}",
+  "@foundAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "addByAddress": "Add by address",
   "next": "Next",
   "fieldName": "Name",
   "fieldAddresses": "Addresses, in the order they are tried",
