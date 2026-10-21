@@ -90,6 +90,27 @@ String partSummary(
       ] else
         strings.blocklistOff,
     ],
+    .scripts => [
+      strings.scriptDoneSummary(
+        o.doneScriptEnabled ?? false
+            ? _baseName(o.doneScript ?? '')
+            : strings.none,
+      ),
+      if (o.addedScriptEnabled != null)
+        strings.scriptAddedSummary(
+          o.addedScriptEnabled ?? false
+              ? _baseName(o.addedScript ?? '')
+              : strings.none,
+        ),
+    ],
+    .trackers => [
+      strings.defaultTrackersSummary(_trackerCount(o.defaultTrackers ?? '')),
+    ],
+    .info => [
+      'Transmission ${settings.version}',
+      'RPC ${settings.rpcVersion}',
+      if (settings.jsonRpc) 'JSON-RPC 2.0',
+    ],
   };
   return parts.join(' · ');
 }
@@ -128,6 +149,9 @@ class DaemonPart extends ConsumerWidget {
       .seeding => _Seeding(settings: settings, set: set),
       .network => _Network(id: id, settings: settings, set: set),
       .blocklist => _Blocklist(id: id, settings: settings, set: set),
+      .scripts => _Scripts(settings: settings, set: set),
+      .trackers => _Trackers(settings: settings, set: set),
+      .info => _Info(settings: settings),
     };
   }
 }
@@ -1511,6 +1535,193 @@ class _BlocklistState extends ConsumerState<_Blocklist> {
   }
 }
 
+/// The scripts the daemon runs as torrents are added, finish and stop
+/// seeding.
+class _Scripts extends StatelessWidget {
+  const new({required this.settings, required this.set});
+
+  final DaemonSettings settings;
+  final _Set set;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final o = settings.options;
+    Widget script({
+      required String title,
+      required bool? enabled,
+      required String? path,
+      required DaemonOptions Function({bool? enabled, String? path}) options,
+    }) => Padding(
+      padding: const EdgeInsets.only(top: Spacing.cardGap),
+      child: GroupCard(
+        children: [
+          Column(
+            crossAxisAlignment: .stretch,
+            children: [
+              SwitchListTile(
+                secondary: const Icon(Symbols.terminal_rounded),
+                title: Text(title),
+                value: enabled ?? false,
+                onChanged: (value) => set(options(enabled: value)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Opacity(
+                  opacity: enabled ?? false ? 1 : 0.5,
+                  child: PathField(
+                    path: path ?? '',
+                    icon: Symbols.description_rounded,
+                    title: title,
+                    absolute: true,
+                    onChanged: (path) => set(options(path: path)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        if (o.addedScriptEnabled != null)
+          script(
+            title: strings.scriptAdded,
+            enabled: o.addedScriptEnabled,
+            path: o.addedScript,
+            options: ({enabled, path}) =>
+                DaemonOptions(addedScriptEnabled: enabled, addedScript: path),
+          ),
+        script(
+          title: strings.scriptDone,
+          enabled: o.doneScriptEnabled,
+          path: o.doneScript,
+          options: ({enabled, path}) =>
+              DaemonOptions(doneScriptEnabled: enabled, doneScript: path),
+        ),
+        if (o.seedingDoneScriptEnabled != null)
+          script(
+            title: strings.scriptSeedingDone,
+            enabled: o.seedingDoneScriptEnabled,
+            path: o.seedingDoneScript,
+            options: ({enabled, path}) => DaemonOptions(
+              seedingDoneScriptEnabled: enabled,
+              seedingDoneScript: path,
+            ),
+          ),
+        SettingsNote(strings.scriptsNote),
+      ],
+    );
+  }
+}
+
+/// The trackers the daemon adds to every public torrent.
+class _Trackers extends StatefulWidget {
+  const new({required this.settings, required this.set});
+
+  final DaemonSettings settings;
+  final _Set set;
+
+  @override
+  State<_Trackers> createState() => _TrackersState();
+}
+
+class _TrackersState extends State<_Trackers> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.settings.options.defaultTrackers,
+  );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        const SizedBox(height: Spacing.cardGap),
+        TextField(
+          controller: _text,
+          minLines: 5,
+          maxLines: 14,
+          keyboardType: TextInputType.multiline,
+          style: PeercatTypography.mono.copyWith(fontSize: 13),
+          decoration: const InputDecoration(
+            hintText:
+                'udp://tracker.example.org:6969/announce\n'
+                'https://tracker.example.net/announce',
+          ),
+        ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: ListenableBuilder(
+            listenable: _text,
+            builder: (context, _) => FilledButton(
+              onPressed:
+                  _text.text.trim() ==
+                      (widget.settings.options.defaultTrackers ?? '').trim()
+                  ? null
+                  : () => widget.set(
+                      DaemonOptions(defaultTrackers: _text.text.trim()),
+                    ),
+              child: Text(strings.save),
+            ),
+          ),
+        ),
+        SettingsNote(strings.defaultTrackersNote),
+      ],
+    );
+  }
+}
+
+/// What the daemon tells about itself.
+class _Info extends StatelessWidget {
+  const new({required this.settings});
+
+  final DaemonSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    Widget fact(String label, String value, {bool mono = false}) => ListTile(
+      title: Text(label, style: text.bodySmall!.copyWith(color: colors.muted)),
+      subtitle: SelectableText(
+        value,
+        style: mono
+            ? PeercatTypography.mono.copyWith(color: colors.ink)
+            : text.bodyLarge,
+      ),
+    );
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        const SizedBox(height: Spacing.cardGap),
+        GroupCard(
+          children: [
+            fact(strings.infoVersion, 'Transmission ${settings.version}'),
+            fact(
+              strings.infoProtocol,
+              settings.jsonRpc ? 'JSON-RPC 2.0' : strings.infoLegacyRpc,
+            ),
+            fact(strings.infoRpcVersion, settings.rpcVersion),
+            if (settings.configDir case final folder?)
+              fact(strings.infoConfigFolder, folder, mono: true),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 /// A path or address on the server; a tap edits it.
 class PathField extends StatelessWidget {
   /// Creates the field.
@@ -1713,6 +1924,9 @@ String _encryptionSummary(AppLocalizations strings, Encryption? encryption) =>
       .required => strings.encryptionRequiredSummary,
       null => '',
     };
+
+int _trackerCount(String trackers) =>
+    trackers.split('\n').where((line) => line.trim().isNotEmpty).length;
 
 String _baseName(String path) {
   final parts = path.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty);

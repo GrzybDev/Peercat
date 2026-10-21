@@ -1653,6 +1653,9 @@
   "daemonSeeding": "Seeding",
   "daemonNetwork": "Network",
   "daemonBlocklist": "Blocklist",
+  "daemonScripts": "Scripts",
+  "daemonTrackers": "Default trackers",
+  "daemonInfo": "About the daemon",
   "incompleteIn": "unfinished in {folder}",
   "@incompleteIn": {
     "placeholders": {
@@ -1741,7 +1744,32 @@
       }
     }
   },
+  "scriptDoneSummary": "When finished: {script}",
+  "@scriptDoneSummary": {
+    "placeholders": {
+      "script": {
+        "type": "String"
+      }
+    }
+  },
+  "scriptAddedSummary": "when added: {script}",
+  "@scriptAddedSummary": {
+    "placeholders": {
+      "script": {
+        "type": "String"
+      }
+    }
+  },
+  "none": "none",
   "never": "never",
+  "defaultTrackersSummary": "{count, plural, =0{None} =1{1 address, added to public torrents} other{{count} addresses, added to public torrents}}",
+  "@defaultTrackersSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "defaultFolder": "Default folder",
   "defaultFolderNote": "Every torrent added without a folder of its own goes to the default folder, also from other apps.",
   "incompleteFolder": "Folder for unfinished files",
@@ -1882,6 +1910,16 @@
   "updateBlocklist": "Update",
   "blocklistUpdated": "The blocklist is up to date",
   "blocklistNote": "The daemon downloads the list itself; an update takes up to a few minutes.",
+  "scriptAdded": "When a torrent is added",
+  "scriptDone": "When a download finishes",
+  "scriptSeedingDone": "When seeding ends",
+  "scriptsNote": "The daemon runs the scripts on the server; the path is a file there.",
+  "defaultTrackersNote": "Added to every public torrent; an empty line starts the next tier.",
+  "infoVersion": "Version",
+  "infoProtocol": "Protocol",
+  "infoLegacyRpc": "Classic RPC",
+  "infoRpcVersion": "RPC version",
+  "infoConfigFolder": "Folder of the daemon's settings",
   "noTotals": "This server does not report what it moved in all.",
   "rowDownloaded": "Downloaded",
   "rowUploaded": "Uploaded",

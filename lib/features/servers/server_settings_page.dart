@@ -40,19 +40,31 @@ enum SettingsPart {
   network,
 
   /// The addresses a daemon refuses.
-  blocklist;
+  blocklist,
+
+  /// The scripts a daemon runs.
+  scripts,
+
+  /// The trackers a daemon adds to public torrents.
+  trackers,
+
+  /// What a daemon tells about itself.
+  info;
 
   /// The parts a server's settings have.
   ///
   /// [settings] the settings.
   static List<SettingsPart> of(ServerSettings settings) => switch (settings) {
-    DaemonSettings() => [
+    DaemonSettings(:final options) => [
       .downloading,
       .speed,
       .queue,
       .seeding,
       .network,
       .blocklist,
+      .scripts,
+      if (options.defaultTrackers != null) .trackers,
+      .info,
     ],
   };
 
@@ -66,6 +78,9 @@ enum SettingsPart {
     .seeding => strings.daemonSeeding,
     .network => strings.daemonNetwork,
     .blocklist => strings.daemonBlocklist,
+    .scripts => strings.daemonScripts,
+    .trackers => strings.daemonTrackers,
+    .info => strings.daemonInfo,
   };
 
   /// The part's name as the title of its own page.
@@ -85,6 +100,9 @@ enum SettingsPart {
           .seeding => Symbols.upload_rounded,
           .network => Symbols.lan_rounded,
           .blocklist => Symbols.block_rounded,
+          .scripts => Symbols.terminal_rounded,
+          .trackers => Symbols.campaign_rounded,
+          .info => Symbols.info_rounded,
           .speed => Symbols.speed_rounded,
         }, size: size);
 }
