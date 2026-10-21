@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/app.dart';
+import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/add_request.dart';
@@ -263,6 +264,35 @@ not-a-link ftp:/broken mailto:someone@example.org
     expect(request.queueFirst, isTrue);
   });
 
+  testWidgets('the free space follows the folder typed in the review once '
+      'typing pauses', (tester) async {
+    await _phone(tester);
+    final clients = _clients()..['nas'] = _Spacious();
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      factory: FakeClientFactory(clients),
+    );
+    container
+        .read(routerProvider)
+        .go('/add', extra: 'magnet:?xt=urn:btih:$_hash&dn=Alpha');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next: review'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, "The server's default folder"),
+      '/data/big',
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('5.0 TB free'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    expect(find.text('5.0 TB free'), findsOneWidget);
+    expect((clients['nas']! as _Spacious).asked, ['/data/big']);
+  });
+
   testWidgets('a torrent the server already has offers only the trackers it '
       'lacks, and adds them to the existing torrent', (tester) async {
     await _phone(tester);
@@ -518,4 +548,15 @@ not-a-link ftp:/broken mailto:someone@example.org
     expect(request.destination, '/output/Holiday');
     expect(request.startPaused, isFalse);
   });
+}
+
+/// A server that tells the free space of any folder.
+final class _Spacious extends FakeClient implements FreeSpaceSource {
+  final asked = <String>[];
+
+  @override
+  Future<int?> freeSpaceAt(String path) async {
+    asked.add(path);
+    return 5000000000000;
+  }
 }

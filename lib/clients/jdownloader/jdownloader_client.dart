@@ -31,7 +31,8 @@ final class JDownloaderClient
         LinkGrabberSource,
         ChangeSource,
         SettingsSource,
-        AccountHostsSource {
+        AccountHostsSource,
+        FreeSpaceSource {
   /// Creates a client that calls JDownloader through a transport.
   ///
   /// [serverId] the id of the server profile, for the ids of items.
@@ -564,6 +565,17 @@ final class JDownloaderClient
   }
 
   @override
+  Future<int?> freeSpaceAt(String path) async {
+    try {
+      final storage = _maps(await _call('/system/getStorageInfos', [path]));
+      final free = storage.firstOrNull?['free'];
+      return free is int ? free : null;
+    } on ServerError {
+      return null;
+    }
+  }
+
+  @override
   Future<List<String>> accountHosts() async => [
     for (final host
         in (await _call('/accountsV2/listPremiumHoster') as List<Object?>? ??
@@ -869,14 +881,7 @@ final class JDownloaderClient
     if (known != null && now.difference(known.at) < _freeSpaceAge) {
       return known.bytes;
     }
-    int? bytes;
-    try {
-      final storage = _maps(await _call('/system/getStorageInfos', [folder]));
-      final free = storage.firstOrNull?['free'];
-      bytes = free is int ? free : null;
-    } on ServerError {
-      bytes = null;
-    }
+    final bytes = await freeSpaceAt(folder);
     _freeSpace = (at: now, bytes: bytes);
     return bytes;
   }

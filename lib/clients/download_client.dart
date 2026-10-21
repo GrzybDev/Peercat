@@ -133,6 +133,17 @@ abstract interface class PortTestSource {
   Future<PortCheck> testPort({required bool ipv6});
 }
 
+/// A client whose server tells the free space of any of its folders.
+abstract interface class FreeSpaceSource {
+  /// Fetches the free space of a folder on the server.
+  ///
+  /// [path] the folder, as the server sees it.
+  ///
+  /// Returns the free bytes, or null when the server cannot tell, as for a
+  /// folder that does not exist.
+  Future<int?> freeSpaceAt(String path);
+}
+
 /// A client whose server keeps accounts at file hosts.
 abstract interface class AccountHostsSource {
   /// Fetches the file hosts the server takes accounts for.

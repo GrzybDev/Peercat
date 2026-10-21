@@ -20,7 +20,7 @@ import 'package:peercat/domain/server_settings.dart';
 /// [connect] tries the addresses in order; the first that answers carries
 /// every later request.
 final class TransmissionClient
-    implements DownloadClient, SettingsSource, PortTestSource {
+    implements DownloadClient, SettingsSource, PortTestSource, FreeSpaceSource {
   /// Creates the client; [connect] must succeed before anything else.
   ///
   /// [serverId] the id of the server profile.
@@ -406,6 +406,17 @@ final class TransmissionClient
       jsonRpc: _rpc.jsonRpc,
       speedUnit: _speedUnit,
     );
+  }
+
+  @override
+  Future<int?> freeSpaceAt(String path) async {
+    try {
+      final result = await _rpc.send('free_space', {'path': path});
+      final bytes = result['size_bytes'];
+      return bytes is num && bytes >= 0 ? bytes.toInt() : null;
+    } on ServerError {
+      return null;
+    }
   }
 
   // Before 4.1 the daemon tests over whichever protocol its system picks.

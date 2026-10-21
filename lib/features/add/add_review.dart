@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1118,7 +1119,23 @@ String serverDetail(
   };
 }
 
-class _FolderField extends ConsumerWidget {
+// The free space of a folder on a server, by server id and path.
+final FutureProviderFamily<int?, (String, String)> _folderSpace = FutureProvider
+    .autoDispose
+    .family((ref, key) async {
+      final (server, path) = key;
+      if (ref.read(sessionProvider(server).notifier).client
+          case final FreeSpaceSource source) {
+        try {
+          return await source.freeSpaceAt(path);
+        } on ClientFailure {
+          return null;
+        }
+      }
+      return null;
+    });
+
+class _FolderField extends ConsumerStatefulWidget {
   const new({
     required this.server,
     required this.controller,
@@ -1130,25 +1147,56 @@ class _FolderField extends ConsumerWidget {
   final VoidCallback onChanged;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_FolderField> createState() => _FolderFieldState();
+}
+
+class _FolderFieldState extends ConsumerState<_FolderField> {
+  // The space follows the typed path once typing pauses, so a path asks the
+  // server once and not at every key.
+  static const _pause = Duration(milliseconds: 600);
+
+  late String _path = widget.controller.text.trim();
+  Timer? _typing;
+
+  @override
+  void dispose() {
+    _typing?.cancel();
+    super.dispose();
+  }
+
+  void _typed() {
+    widget.onChanged();
+    _typing?.cancel();
+    _typing = Timer(_pause, () {
+      if (mounted) setState(() => _path = widget.controller.text.trim());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final text = Theme.of(context).textTheme;
+    final server = widget.server;
+    final controller = widget.controller;
     final history = ref.watch(
       folderHistoryProvider.select((all) => all[server.id] ?? const []),
     );
     final items = ref.watch(sessionProvider(server.id).select((s) => s.items));
     final suggestions = folderSuggestions(history, items.values);
-    final free = ref.watch(
+    final serverFree = ref.watch(
       sessionProvider(server.id).select((s) => s.stats.freeBytes),
     );
+    final free = _path.isEmpty
+        ? serverFree
+        : ref.watch(_folderSpace((server.id, _path))).value;
     return Column(
       crossAxisAlignment: .stretch,
       spacing: 8,
       children: [
         TextField(
           controller: controller,
-          onChanged: (_) => onChanged(),
+          onChanged: (_) => _typed(),
           style: PeercatTypography.mono.copyWith(
             color: colors.ink,
             fontSize: 14,
@@ -1183,7 +1231,8 @@ class _FolderField extends ConsumerWidget {
                       ),
                       onPressed: () {
                         controller.text = path;
-                        onChanged();
+                        widget.onChanged();
+                        setState(() => _path = path);
                       },
                     ),
                   ),

@@ -22,7 +22,8 @@ final class DemoClient
         CaptchaSource,
         SettingsSource,
         PortTestSource,
-        AccountHostsSource {
+        AccountHostsSource,
+        FreeSpaceSource {
   /// Creates the server.
   ///
   /// [serverId] the id of the server profile.
@@ -230,11 +231,7 @@ final class DemoClient
         normalDownloadLimit: _downloadLimit,
         normalUploadLimit: _uploadLimit,
         alternativeSpeed: _isTorrents ? _slow : null,
-        freeBytes: switch (server) {
-          .nas => 1200 * _gigabyte,
-          .seedbox => 418 * _gigabyte,
-          .computer => 286 * _gigabyte,
-        },
+        freeBytes: _free,
         downloadsState: _isTorrents ? null : (_paused ? .paused : .running),
         sessionTotals: _isTorrents
             ? const TransferTotals(
@@ -572,6 +569,16 @@ final class DemoClient
           configDir: '/var/lib/transmission/.config/transmission-daemon',
         )
       : JDownloaderSettings(options: _jdownloader, accounts: [..._accounts]);
+
+  // Every folder of an invented server sits on its one disk.
+  @override
+  Future<int?> freeSpaceAt(String path) async => _free;
+
+  int get _free => switch (server) {
+    .nas => 1200 * _gigabyte,
+    .seedbox => 418 * _gigabyte,
+    .computer => 286 * _gigabyte,
+  };
 
   @override
   Future<PortCheck> testPort({required bool ipv6}) async {

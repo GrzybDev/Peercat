@@ -1043,6 +1043,25 @@ void main() {
       );
     });
 
+    test('tells the free space of any folder, and nothing when JDownloader '
+        'cannot', () async {
+      final device = _FakeTransport(
+        reachesDevice: true,
+        answer: (path, params) async => switch (params) {
+          ['/output/films'] => [
+            {'path': '/output/films', 'size': 900, 'free': 600},
+          ],
+          _ => throw const JdError('FILE_NOT_FOUND'),
+        },
+      );
+      final client = JDownloaderClient('desk', device);
+
+      expect(await client.freeSpaceAt('/output/films'), 600);
+      expect(await client.freeSpaceAt('/missing'), isNull);
+      expect(device.calls.first.$1, '/system/getStorageInfos');
+      expect(device.calls.first.$2, ['/output/films']);
+    });
+
     test('lists premium accounts with their traffic, end and problem, and '
         'manages them by id', () async {
       final device = _FakeTransport(

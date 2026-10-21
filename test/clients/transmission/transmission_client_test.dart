@@ -1347,6 +1347,20 @@ void main() {
     }
   });
 
+  group('free space', () {
+    for (final daemon in _daemons) {
+      test('on ${daemon.version} tells the free space of a folder, and '
+          'nothing for one that does not exist', () async {
+        final replay = _Replay(daemon, 'free-space');
+        await replay.client.connect();
+
+        expect(await replay.client.freeSpaceAt('/config'), 982245580800);
+        expect(await replay.client.freeSpaceAt('/nowhere/at/all'), isNull);
+        await replay.finish();
+      });
+    }
+  });
+
   group('kept connections', () {
     Future<_Replay> connected() async {
       final replay = _Replay(_v413, 'poll');
