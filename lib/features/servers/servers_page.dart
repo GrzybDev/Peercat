@@ -9,6 +9,7 @@ import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
 import 'package:peercat/app/widgets/monogram.dart';
+import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/clients/http/address.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
@@ -18,6 +19,7 @@ import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/servers/server_transfer_view.dart';
+import 'package:peercat/features/sessions/password_prompt.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
@@ -133,6 +135,7 @@ class _ServerCard extends ConsumerWidget {
       sessionProvider(profile.id).select((s) => (s.phase, s.info)),
     );
     final (phase, info) = session;
+    final waiting = phase == .needsPassword;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
@@ -140,73 +143,97 @@ class _ServerCard extends ConsumerWidget {
         border: Border.all(color: colors.line),
         boxShadow: colors.cardShadow,
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 14, 6, 10),
-        child: Column(
-          crossAxisAlignment: .start,
-          children: [
-            Row(
-              spacing: 12,
+      child: Material(
+        type: .transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Radii.serverCard),
+          onTap: waiting
+              ? () => unawaited(askPassword(context, profile))
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 6, 10),
+            child: Column(
+              crossAxisAlignment: .start,
               children: [
-                Monogram(profile, size: 38),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: .start,
-                    spacing: 2,
-                    children: [
-                      Row(
-                        spacing: 8,
+                Row(
+                  spacing: 12,
+                  children: [
+                    Monogram(profile, size: 38),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: .start,
+                        spacing: 2,
                         children: [
-                          Flexible(
-                            child: Text(
-                              profile.name,
-                              overflow: .ellipsis,
-                              style: text.titleMedium,
+                          Row(
+                            spacing: 8,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  profile.name,
+                                  overflow: .ellipsis,
+                                  style: text.titleMedium,
+                                ),
+                              ),
+                              SessionPill(phase: phase),
+                            ],
+                          ),
+                          Text(
+                            info == null
+                                ? programName(strings, profile.connection.kind)
+                                : programVersion(strings, info),
+                            style: text.bodySmall!.copyWith(
+                              color: colors.muted,
                             ),
                           ),
-                          SessionPill(phase: phase),
                         ],
                       ),
-                      Text(
-                        info == null
-                            ? programName(strings, profile.connection.kind)
-                            : programVersion(strings, info),
-                        style: text.bodySmall!.copyWith(color: colors.muted),
-                      ),
-                    ],
-                  ),
-                ),
-                _Menu(profile),
-              ],
-            ),
-            const SizedBox(height: 10),
-            for (final (index, route) in _routes(profile, info?.route).indexed)
-              _RouteRow(
-                number: index + 1,
-                route: route,
-                inUse: info?.route != null && route.matches(info!.route!),
-              ),
-            if (_pinned(profile) case final pinned?)
-              Padding(
-                padding: const EdgeInsets.only(top: 4, left: 2),
-                child: Row(
-                  spacing: 6,
-                  children: [
-                    Icon(
-                      Symbols.verified_user_rounded,
-                      size: 16,
-                      color: colors.muted,
                     ),
-                    Text(
-                      strings.pinnedCertificate(
-                        fingerprintPairs(pinned.substring(0, 8)),
-                      ),
-                      style: text.bodySmall!.copyWith(color: colors.muted),
-                    ),
+                    _Menu(profile),
                   ],
                 ),
-              ),
-          ],
+                const SizedBox(height: 10),
+                for (final (index, route) in _routes(
+                  profile,
+                  info?.route,
+                ).indexed)
+                  _RouteRow(
+                    number: index + 1,
+                    route: route,
+                    inUse: info?.route != null && route.matches(info!.route!),
+                  ),
+                if (_pinned(profile) case final pinned?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, left: 2),
+                    child: Row(
+                      spacing: 6,
+                      children: [
+                        Icon(
+                          Symbols.verified_user_rounded,
+                          size: 16,
+                          color: colors.muted,
+                        ),
+                        Text(
+                          strings.pinnedCertificate(
+                            fingerprintPairs(pinned.substring(0, 8)),
+                          ),
+                          style: text.bodySmall!.copyWith(color: colors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                MotionSize(
+                  duration: Motion.toggle,
+                  alignment: Alignment.topCenter,
+                  child: waiting
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(0, 4, 8, 4),
+                          child: PasswordPrompt(profile),
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -395,7 +422,7 @@ class SessionPill extends StatelessWidget {
       ),
       .needsPassword => StatusPill(
         strings.statusNeedsPassword,
-        icon: Symbols.key_rounded,
+        icon: Symbols.lock_rounded,
         tone: .attention,
       ),
       .unauthorized => StatusPill(

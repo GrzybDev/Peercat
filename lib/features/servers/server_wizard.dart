@@ -12,6 +12,7 @@ import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/choice_tiles.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/motion.dart';
+import 'package:peercat/app/widgets/password_field.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/http/address.dart';
@@ -458,7 +459,7 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
                 crossAxisAlignment: .start,
                 children: [
                   _Label(local ? strings.proxyPassword : strings.fieldPassword),
-                  _PasswordField(
+                  PasswordField(
                     controller: _password,
                     hint: _passwordKept ? strings.passwordKept : null,
                   ),
@@ -685,7 +686,7 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
           autofillHints: const [AutofillHints.email],
         ),
         _Label(strings.fieldPassword),
-        _PasswordField(controller: _password, onSubmitted: _signInNow),
+        PasswordField(controller: _password, onSubmitted: _signInNow),
         const SizedBox(height: 14),
         FilledButton.icon(
           onPressed: _busy ? null : _signInNow,
@@ -905,46 +906,6 @@ class _AddressNumber extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w800,
           color: number == 1 ? colors.onAccent : colors.ink2,
-        ),
-      ),
-    );
-  }
-}
-
-class _PasswordField extends StatefulWidget {
-  const new({required this.controller, this.hint, this.onSubmitted});
-
-  final TextEditingController controller;
-  final String? hint;
-  final ValueChanged<String>? onSubmitted;
-
-  @override
-  State<_PasswordField> createState() => _PasswordFieldState();
-}
-
-class _PasswordFieldState extends State<_PasswordField> {
-  bool _visible = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    return TextField(
-      controller: widget.controller,
-      obscureText: !_visible,
-      autocorrect: false,
-      enableSuggestions: false,
-      onSubmitted: widget.onSubmitted,
-      autofillHints: const [AutofillHints.password],
-      decoration: InputDecoration(
-        hintText: widget.hint,
-        suffixIcon: IconButton(
-          tooltip: _visible ? strings.hidePassword : strings.showPassword,
-          onPressed: () => setState(() => _visible = !_visible),
-          icon: Icon(
-            _visible
-                ? Symbols.visibility_off_rounded
-                : Symbols.visibility_rounded,
-          ),
         ),
       ),
     );

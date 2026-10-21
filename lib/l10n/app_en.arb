@@ -483,6 +483,18 @@
   "hidePassword": "Hide the password",
   "askPassword": "Ask for the password when connecting",
   "askPasswordHint": "The password is not stored",
+  "passwordEachConnection": "The password is entered at each connection",
+  "passwordNotKept": "Peercat does not store it.",
+  "enterPassword": "Enter the password",
+  "passwordFor": "Password for {name}",
+  "@passwordFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connect": "Connect",
   "colorAndLetter": "Colour and letter",
   "testConnection": "Test the connection",
   "connectionTest": "Connection test",

@@ -109,6 +109,32 @@ final class _EachAttempt implements ClientFactory {
   }) async => _clients[_made++];
 }
 
+/// A server that asks for a password typed for the session and takes only
+/// the right one.
+final class _AskingFor implements ClientFactory {
+  new(this._client, this._password);
+
+  final FakeClient _client;
+  final String _password;
+
+  /// The password of each attempt, null when none was typed.
+  final typed = <String?>[];
+
+  @override
+  Future<DownloadClient> create(
+    ServerProfile profile, {
+    String? password,
+    RouteListener? onRoute,
+  }) async {
+    typed.add(password);
+    if (password == null) throw const PasswordNeeded();
+    _client.connectFailure = password == _password
+        ? null
+        : const Unauthorized();
+    return _client;
+  }
+}
+
 /// A session against [client] in fake time, kept alive the way the tray
 /// keeps it while no screen shows it.
 ({ProviderContainer container, ValueNotifier<bool> visible}) _start(
@@ -255,6 +281,43 @@ void main() {
       expect(
         client.calls.where((call) => call == 'connect'),
         hasLength(connects),
+      );
+    });
+  });
+
+  test('a password typed for the session that the server refuses is '
+      'forgotten, and the server asks for one again', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    fakeAsync((async) {
+      final client = FakeClient();
+      final factory = _AskingFor(client, 'right');
+      final (:container, visible: _) = _start(async, client, factory: factory);
+      final session = container.read(sessionProvider('nas').notifier);
+      async.flushMicrotasks();
+      expect(
+        container.read(sessionProvider('nas')).phase,
+        SessionPhase.needsPassword,
+      );
+
+      session.connectWith('wrong');
+      async.flushMicrotasks();
+      final refused = container.read(sessionProvider('nas'));
+      expect(refused.phase, SessionPhase.needsPassword);
+      expect(refused.failure, isA<Unauthorized>());
+
+      session.retryNow();
+      async.flushMicrotasks();
+      expect(factory.typed, [null, 'wrong', null]);
+      expect(
+        container.read(sessionProvider('nas')).phase,
+        SessionPhase.needsPassword,
+      );
+
+      session.connectWith('right');
+      async.flushMicrotasks();
+      expect(
+        container.read(sessionProvider('nas')).phase,
+        SessionPhase.connected,
       );
     });
   });

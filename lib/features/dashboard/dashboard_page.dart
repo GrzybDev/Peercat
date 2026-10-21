@@ -84,10 +84,15 @@ class _PhoneDashboardState extends ConsumerState<_PhoneDashboard> {
     final strings = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
     final single = ref.watch(profilesProvider.select((p) => p.length == 1));
+    // A lone server's card joins the header, unless it waits for its
+    // password, which only the card asks for.
+    final asking = ref.watch(
+      totalsProvider.select((t) => t.awaitingPassword > 0),
+    );
     final sections = [
       for (final section in settings.sections)
         if (!settings.hiddenSections.contains(section) &&
-            !(single && section == .servers))
+            !(single && !asking && section == .servers))
           section,
     ];
     return Scaffold(
@@ -178,7 +183,8 @@ class _PhoneDashboardState extends ConsumerState<_PhoneDashboard> {
   }
 }
 
-/// "3 of 3 connected" with a green check, or a cloud when one is missing.
+/// "3 of 3 connected" with a green check, a lock when the missing servers
+/// only wait for their passwords, or a cloud when one is away.
 class ConnectedPill extends ConsumerWidget {
   /// Creates the pill.
   const new({super.key});
@@ -189,14 +195,19 @@ class ConnectedPill extends ConsumerWidget {
     final colors = PeercatColors.of(context);
     final totals = ref.watch(totalsProvider);
     final all = totals.connected == totals.servers;
+    final (IconData icon, Color? iconColor, PillTone tone) = all
+        ? (Symbols.check_circle_rounded, colors.good, .neutral)
+        : totals.onlyPasswordsMissing
+        ? (Symbols.lock_rounded, null, .attention)
+        : (Symbols.cloud_off_rounded, colors.bad, .error);
     return StatusPill(
       totals.servers == 1 && all
           ? strings.statusConnected
           : strings.connectedOf(totals.connected, totals.servers),
       shortLabel: strings.connectedShort(totals.connected, totals.servers),
-      icon: all ? Symbols.check_circle_rounded : Symbols.cloud_off_rounded,
-      iconColor: all ? colors.good : colors.bad,
-      tone: all ? .neutral : .error,
+      icon: icon,
+      iconColor: iconColor,
+      tone: tone,
     );
   }
 }
@@ -823,6 +834,9 @@ class _DesktopDashboard extends ConsumerWidget {
     bool shown(DashboardSection section) =>
         !settings.hiddenSections.contains(section);
     final profiles = ref.watch(profilesProvider);
+    final asking = ref.watch(
+      totalsProvider.select((t) => t.awaitingPassword > 0),
+    );
     Widget card(Widget child) => Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
       decoration: BoxDecoration(
@@ -860,7 +874,7 @@ class _DesktopDashboard extends ConsumerWidget {
                           card(
                             _ActiveSection(limit: wide ? 4 : 3, dense: true),
                           ),
-                        if (shown(.servers) && profiles.length > 1)
+                        if (shown(.servers) && (profiles.length > 1 || asking))
                           Wrap(
                             spacing: Spacing.cardGap,
                             runSpacing: Spacing.cardGap,
@@ -1230,10 +1244,16 @@ class DesktopStatusBar extends ConsumerWidget {
                         Icon(
                           all
                               ? Symbols.check_circle_rounded
+                              : totals.onlyPasswordsMissing
+                              ? Symbols.lock_rounded
                               : Symbols.cloud_off_rounded,
                           size: 15,
                           fill: 1,
-                          color: all ? colors.good : colors.bad,
+                          color: all
+                              ? colors.good
+                              : totals.onlyPasswordsMissing
+                              ? colors.attn
+                              : colors.bad,
                         ),
                         Text(
                           strings.serversConnected(

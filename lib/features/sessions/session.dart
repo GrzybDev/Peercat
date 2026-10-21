@@ -296,7 +296,8 @@ class SessionNotifier extends Notifier<SessionState> {
     }
   }
 
-  /// Connects with a password typed for this session.
+  /// Connects with a password typed for this session; one the server refuses
+  /// is forgotten, and the session asks for it again.
   ///
   /// [password] the password.
   void connectWith(String password) {
@@ -515,6 +516,9 @@ class SessionNotifier extends Notifier<SessionState> {
   void _fail(int generation, ClientFailure failure) {
     if (generation != _generation) return;
     switch (failure) {
+      case Unauthorized() when _password != null:
+        _password = null;
+        _settle(generation, .needsPassword, failure);
       case Unauthorized():
         _settle(generation, .unauthorized, failure);
       case UntrustedCertificate():
@@ -665,11 +669,19 @@ final class const Totals({
   /// How many servers are connected.
   final int connected = 0,
 
+  /// How many servers wait for their password to be typed.
+  final int awaitingPassword = 0,
+
   /// How many items download or seed.
   final int active = 0,
 }) {
   /// Creates the totals.
   this;
+
+  /// Whether some servers are not connected, and all of those only wait for
+  /// their passwords.
+  bool get onlyPasswordsMissing =>
+      connected < servers && connected + awaitingPassword == servers;
 
   @override
   bool operator ==(Object other) =>
@@ -678,11 +690,18 @@ final class const Totals({
       other.uploadRate == uploadRate &&
       other.servers == servers &&
       other.connected == connected &&
+      other.awaitingPassword == awaitingPassword &&
       other.active == active;
 
   @override
-  int get hashCode =>
-      Object.hash(downloadRate, uploadRate, servers, connected, active);
+  int get hashCode => Object.hash(
+    downloadRate,
+    uploadRate,
+    servers,
+    connected,
+    awaitingPassword,
+    active,
+  );
 }
 
 /// The sum of all servers' numbers.
@@ -690,9 +709,11 @@ final totalsProvider = Provider<Totals>((ref) {
   var down = 0;
   var up = 0;
   var connected = 0;
+  var awaitingPassword = 0;
   var active = 0;
   final sessions = ref.watch(allSessionsProvider);
   for (final (_, session) in sessions) {
+    if (session.phase == .needsPassword) awaitingPassword++;
     if (!session.isConnected) continue;
     connected++;
     down += session.stats.downloadRate;
@@ -704,6 +725,7 @@ final totalsProvider = Provider<Totals>((ref) {
     uploadRate: up,
     servers: sessions.length,
     connected: connected,
+    awaitingPassword: awaitingPassword,
     active: active,
   );
 });
