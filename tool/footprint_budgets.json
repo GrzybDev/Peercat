@@ -1,0 +1,9 @@
+{
+  "note": "Loose targets in MiB for release builds with --split-debug-info; CI warns above them and fails nothing.",
+  "apk-arm64-v8a": 22.9,
+  "apk-armeabi-v7a": 20.7,
+  "apk-x86_64": 24.4,
+  "windows-folder": 38.8,
+  "linux-x64-bundle": 34.9,
+  "linux-arm64-bundle": 36.0
+}

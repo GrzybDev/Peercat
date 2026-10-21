@@ -1,0 +1,325 @@
+---
+# Builds a tagged version for every platform, signs it and leaves a draft
+# release with all its files; publishing the draft is a person's decision.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: 3.47.7
+  VPK_VERSION: 1.2.161
+  # The AppImage runtime that this vpk puts at the start of each AppImage and
+  # the libfuse that the runtime links statically; every release attaches
+  # their source, as libfuse's LGPL asks.
+  APPIMAGE_RUNTIME_COMMIT: 3d17002ee2a519a288e28aeb7bc41af5f5adaf4e
+  LIBFUSE_VERSION: 3.15.0
+  LIBFUSE_SHA256: 70589cfd5e1cff7ccd6ac91c86c01be340b227285c5e200baa284e401eea2ca0
+  # The desugar_jdk_libs of android/app/build.gradle.kts and the commit of
+  # its source, which every release attaches.
+  DESUGAR_VERSION: 2.1.5
+  DESUGAR_COMMIT: 73170c345e6a762fc6a1f0301bb15218850023ef
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: version
+        name: Match the tag with pubspec.yaml
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          declared="$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)"
+          if [ "$version" != "$declared" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match pubspec.yaml ($declared)"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Windows installer
+    needs: [checks, version]
+    runs-on: windows-2025
+    # The signing machine may take its time; the job ends before it gives up.
+    timeout-minutes: 140
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - run: flutter build windows --release --split-debug-info=build/symbols
+
+      - run: dotnet tool install --global vpk --version $env:VPK_VERSION
+
+      # The previous release lets vpk make a delta package against it.
+      - name: Fetch the previous release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN --outputDir releases
+
+      - id: codesign
+        uses: GrzybDev/actions/codesign@v1
+        with:
+          version: ${{ env.VERSION }}
+          subject: ${{ vars.SIGNING_SUBJECT }}
+
+      # vpk signs Peercat's files, its own stubs and the installer as it
+      # packs; Microsoft's runtime keeps Microsoft's signature.
+      - name: Pack and sign the installer
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+          AWS_ENDPOINT_URL: ${{ secrets.AWS_ENDPOINT_URL }}
+          SIGN: ${{ steps.codesign.outputs.command }}
+        run: >-
+          vpk pack --packId Peercat --packVersion $env:VERSION --packTitle Peercat
+          --packAuthors "Marek Grzyb" --runtime win-x64
+          --packDir build\windows\x64\runner\Release --mainExe peercat.exe
+          --icon windows\runner\resources\app_icon.ico
+          --shortcuts StartMenuRoot --aumid dev.grzyb.peercat --outputDir releases
+          --signTemplate "$env:SIGN {{file...}}" --signParallel 50
+          --signExclude "(msvcp140|vcruntime140(_1)?)\.dll$"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: |
+            releases/Peercat-win-Setup.exe
+            releases/Peercat-win-Portable.zip
+            releases/Peercat-${{ env.VERSION }}-*.nupkg
+            releases/releases.win.json
+            releases/assets.win.json
+            releases/RELEASES
+          if-no-files-found: error
+
+      # Stack traces of crashes are read with them; they are not released.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: symbols-windows
+          path: build/symbols
+          if-no-files-found: error
+
+  linux:
+    name: Linux ${{ matrix.arch }} AppImage and archive
+    needs: [checks, version]
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      CHANNEL: linux-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the Linux toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
+            libx11-dev libxi-dev liblzma-dev squashfs-tools
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - run: flutter build linux --release --split-debug-info=build/symbols
+
+      - run: dotnet tool install --global vpk --version "$VPK_VERSION"
+
+      - name: Fetch the previous release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          vpk download github --repoUrl "https://github.com/$GITHUB_REPOSITORY"
+          --token "$GH_TOKEN" --channel "$CHANNEL" --outputDir releases
+
+      - name: Pack the AppImage and the archive
+        run: |
+          bundle="build/linux/${{ matrix.arch }}/release/bundle"
+          vpk pack --packId Peercat --packVersion "$VERSION" --packTitle Peercat \
+            --packAuthors "Marek Grzyb" --channel "$CHANNEL" --packDir "$bundle" \
+            --mainExe peercat --icon branding/logo-256.png --outputDir releases
+          mv releases/*.AppImage "releases/Peercat-$CHANNEL.AppImage"
+          tar -C "$bundle" --transform "s,^\.,peercat-$VERSION," \
+            -czf "releases/peercat-$VERSION-$CHANNEL.tar.gz" .
+
+      # The runtime names the commit it was built from, whose source the
+      # release attaches.
+      - name: Check the commit of the AppImage runtime
+        run: |
+          grep -aq "type2-runtime/commit/${APPIMAGE_RUNTIME_COMMIT:0:7}" releases/Peercat-linux-*.AppImage || {
+            echo "::error::Update APPIMAGE_RUNTIME_COMMIT and LIBFUSE_* to the runtime that vpk $VPK_VERSION bundles"
+            exit 1
+          }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            releases/Peercat-linux-*.AppImage
+            releases/peercat-*.tar.gz
+            releases/Peercat-${{ env.VERSION }}-*.nupkg
+            releases/releases.${{ env.CHANNEL }}.json
+            releases/assets.${{ env.CHANNEL }}.json
+            releases/RELEASES-${{ env.CHANNEL }}
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: symbols-linux-${{ matrix.arch }}
+          path: build/symbols
+          if-no-files-found: error
+
+  android:
+    name: Android APKs
+    needs: [checks, version]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install the NDK Flutter asks for
+        run: |
+          ndk="$(sed -n 's/.*val ndkVersion: String = "\(.*\)".*/\1/p' \
+            "$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt")"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null
+
+      - name: Restore the signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/peercat.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/peercat.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > "$RUNNER_TEMP/key.properties"
+          echo "PEERCAT_KEY_PROPERTIES=$RUNNER_TEMP/key.properties" >> "$GITHUB_ENV"
+
+      - run: >-
+          flutter build apk --release --flavor foss --split-per-abi
+          --split-debug-info=build/symbols
+
+      - name: Check the APKs
+        run: dart run tool/apk_check.dart build/app/outputs/flutter-apk/app-*-foss-release.apk
+
+      - name: Check the licences
+        working-directory: android
+        run: |
+          ./gradlew -q :app:dependencies --configuration fossReleaseRuntimeClasspath > ../build/gradle-dependencies.txt
+          cd .. && dart run tool/licences.dart build/gradle-dependencies.txt
+
+      - name: Fetch the source of desugar_jdk_libs
+        run: |
+          grep -q "desugar_jdk_libs:$DESUGAR_VERSION\"" android/app/build.gradle.kts || {
+            echo "::error::Update DESUGAR_VERSION and DESUGAR_COMMIT with android/app/build.gradle.kts"
+            exit 1
+          }
+          curl -fsSL -o "desugar_jdk_libs-$DESUGAR_VERSION-source.tar.gz" \
+            "https://github.com/google/desugar_jdk_libs/archive/$DESUGAR_COMMIT.tar.gz"
+
+      - name: Name the APKs
+        run: |
+          mkdir dist
+          for apk in build/app/outputs/flutter-apk/app-*-foss-release.apk; do
+            abi="$(basename "$apk" | sed 's/^app-\(.*\)-foss-release\.apk$/\1/')"
+            cp "$apk" "dist/Peercat-$VERSION-android-$abi.apk"
+          done
+          mv "desugar_jdk_libs-$DESUGAR_VERSION-source.tar.gz" dist/
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android
+          path: dist/*
+          if-no-files-found: error
+
+      # Stack traces of crashes are read with them; they are not released.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: symbols-android
+          path: build/symbols
+          if-no-files-found: error
+
+  publish:
+    name: Draft release
+    needs: [version, windows, linux, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{windows,linux-*,android}'
+          path: dist
+          merge-multiple: true
+
+      - name: Fetch the source of the AppImage runtime and its libfuse
+        run: |
+          curl -fsSL -o "dist/type2-runtime-${APPIMAGE_RUNTIME_COMMIT:0:8}-source.tar.gz" \
+            "https://github.com/AppImage/type2-runtime/archive/$APPIMAGE_RUNTIME_COMMIT.tar.gz"
+          curl -fsSL -o "dist/libfuse-$LIBFUSE_VERSION-source.tar.xz" \
+            "https://github.com/libfuse/libfuse/releases/download/fuse-$LIBFUSE_VERSION/fuse-$LIBFUSE_VERSION.tar.xz"
+          echo "$LIBFUSE_SHA256  dist/libfuse-$LIBFUSE_VERSION-source.tar.xz" | sha256sum -c -
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY"
+          --draft --verify-tag --title "Peercat $VERSION" --generate-notes
