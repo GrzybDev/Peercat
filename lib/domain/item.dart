@@ -120,23 +120,24 @@ final class const DownloadItem({
 
   @override
   bool operator ==(Object other) =>
+      identical(this, other) ||
       other is DownloadItem &&
-      other.id == id &&
-      other.name == name &&
-      other.state == state &&
-      other.rawState == rawState &&
-      other.extras == extras &&
-      other.progress == progress &&
-      other.sizeBytes == sizeBytes &&
-      other.doneBytes == doneBytes &&
-      other.downloadRate == downloadRate &&
-      other.uploadRate == uploadRate &&
-      other.eta == eta &&
-      other.addedAt == addedAt &&
-      other.finishedAt == finishedAt &&
-      other.savePath == savePath &&
-      other.errorText == errorText &&
-      _sameSet(other.labels, labels);
+          other.id == id &&
+          other.name == name &&
+          other.state == state &&
+          other.rawState == rawState &&
+          other.extras == extras &&
+          other.progress == progress &&
+          other.sizeBytes == sizeBytes &&
+          other.doneBytes == doneBytes &&
+          other.downloadRate == downloadRate &&
+          other.uploadRate == uploadRate &&
+          other.eta == eta &&
+          other.addedAt == addedAt &&
+          other.finishedAt == finishedAt &&
+          other.savePath == savePath &&
+          other.errorText == errorText &&
+          _sameSet(other.labels, labels);
 
   @override
   int get hashCode => Object.hash(id, state, progress, downloadRate, eta);

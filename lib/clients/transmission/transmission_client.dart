@@ -148,8 +148,11 @@ final class TransmissionClient
   int? _secondsActive;
 
   // Keyed by info hash because the daemon renumbers torrents on restart.
-  final _torrents = <String, Map<String, Object?>>{};
+  final _torrents = <String, TorrentRow>{};
   final _hashes = <int, String>{};
+  // Built again only when a row changes, so an unchanged torrent keeps its
+  // item from poll to poll.
+  final _items = <String, DownloadItem>{};
   final _details = <String, Map<String, Object?>>{};
 
   TransmissionRpc get _rpc =>
@@ -234,13 +237,13 @@ final class TransmissionClient
       // A download folder that does not exist leaves the free space unknown.
       optional: {if (calls.last.$1 == 'free_space') calls.length - 1},
     );
-    final rows = rowsOf(results[0]['torrents']);
+    final table = TorrentTable(results[0]['torrents']);
     if (load) {
-      _replaceAll(rows);
+      _replaceAll(table);
       _lastStaticAt = hidden ? null : now;
     } else {
       await _reload(
-        _merge(rows, complete: sweep, removed: results[0]['removed']),
+        _merge(table, complete: sweep, removed: results[0]['removed']),
       );
     }
     if (load || sweep) {
@@ -273,7 +276,10 @@ final class TransmissionClient
       return await poll(scope: scope);
     }
     return Snapshot(
-      items: [for (final fields in _torrents.values) itemOf(serverId, fields)],
+      items: [
+        for (final MapEntry(key: hash, value: row) in _torrents.entries)
+          _items[hash] ??= itemOf(serverId, row),
+      ],
       stats: _statsOf(results[1]),
     );
   }
@@ -500,6 +506,7 @@ final class TransmissionClient
     _handshakesSeen = rpc.handshakes;
     _torrents.clear();
     _hashes.clear();
+    _items.clear();
     _details.clear();
     return ServerInfo(
       kind: .transmission,
@@ -543,13 +550,20 @@ final class TransmissionClient
     return parts[0]! * 1000000 + parts[1]! * 1000 + parts[2]!;
   }
 
-  void _replaceAll(List<Map<String, Object?>> rows) {
+  void _replaceAll(TorrentTable table) {
     _torrents.clear();
     _hashes.clear();
-    for (final row in rows) {
-      final hash = '${row['hash_string']}';
-      _torrents[hash] = row;
-      _hashes[(row['id']! as num).toInt()] = hash;
+    _items.clear();
+    for (final row in table.rows) {
+      final hash = '${table.valueOf(row, 'hash_string')}';
+      _hashes[table.idOf(row)] = hash;
+      _fill(hash, table, row);
+    }
+  }
+
+  void _fill(String hash, TorrentTable table, List<Object?> row) {
+    if ((_torrents[hash] ??= TorrentRow()).fill(table, row)) {
+      _items.remove(hash);
     }
   }
 
@@ -557,35 +571,39 @@ final class TransmissionClient
   // torrents whose fields that rarely change are out of date, by hash, and
   // those not known at all, by id.
   ({List<String> edited, List<int> unknown}) _merge(
-    List<Map<String, Object?>> rows, {
+    TorrentTable table, {
     required bool complete,
     required Object? removed,
   }) {
     for (final id in removed is List ? removed : const []) {
-      _torrents.remove(_hashes.remove(id));
+      final hash = _hashes.remove(id);
+      _torrents.remove(hash);
+      _items.remove(hash);
     }
     final seen = <String>{};
     final edited = <String>[];
     final unknown = <int>[];
-    for (final row in rows) {
-      final id = (row['id']! as num).toInt();
-      final hash = row['hash_string'] as String? ?? _hashes[id];
+    for (final row in table.rows) {
+      final id = table.idOf(row);
+      final hash = table.valueOf(row, 'hash_string') as String? ?? _hashes[id];
       if (hash == null) {
         unknown.add(id);
         continue;
       }
       seen.add(hash);
       final cached = _torrents[hash];
-      if (cached == null || cached['edit_date'] != row['edit_date']) {
+      if (cached == null ||
+          cached['edit_date'] != table.valueOf(row, 'edit_date')) {
         edited.add(hash);
       }
       _hashes[id] = hash;
-      (_torrents[hash] ??= {}).addAll(row);
+      _fill(hash, table, row);
     }
     // A list of every torrent also tells which ones went away.
     if (complete) {
       _torrents.removeWhere((hash, _) => !seen.contains(hash));
       _hashes.removeWhere((_, hash) => !seen.contains(hash));
+      _items.removeWhere((hash, _) => !seen.contains(hash));
     }
     return (edited: edited, unknown: unknown);
   }
@@ -609,10 +627,11 @@ final class TransmissionClient
     ];
     if (calls.isEmpty) return;
     for (final result in await _rpc.sendAll(calls)) {
-      for (final row in rowsOf(result['torrents'])) {
-        final hash = '${row['hash_string']}';
-        _hashes[(row['id']! as num).toInt()] = hash;
-        (_torrents[hash] ??= {}).addAll(row);
+      final table = TorrentTable(result['torrents']);
+      for (final row in table.rows) {
+        final hash = '${table.valueOf(row, 'hash_string')}';
+        _hashes[table.idOf(row)] = hash;
+        _fill(hash, table, row);
       }
     }
   }

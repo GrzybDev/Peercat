@@ -1,3 +1,6 @@
+import 'dart:collection';
+
+import 'package:collection/collection.dart';
 import 'package:peercat/domain/item.dart';
 
 /// Fields that rarely change, fetched with the full list and again when a
@@ -273,6 +276,92 @@ List<Map<String, Object?>> rowsOf(Object? torrents) {
   ];
 }
 
+/// A `torrent_get` answer in table format, its header read once.
+final class TorrentTable {
+  /// Reads an answer.
+  ///
+  /// [torrents] the answer's `torrents`, a table whose first row names the
+  /// fields.
+  factory(Object? torrents) {
+    if (torrents is! List || torrents.isEmpty || torrents.first is! List) {
+      return TorrentTable._(const {}, const []);
+    }
+    return TorrentTable._({
+      for (final (index, name) in (torrents.first as List).indexed)
+        '$name': index,
+    }, torrents.skip(1).cast<List<Object?>>().toList());
+  }
+
+  new _(this._columns, this.rows)
+    : _slots = [for (final name in _columns.keys) _slotOf[name]];
+
+  final Map<String, int> _columns;
+
+  // The slot of a row that each column fills, null for fields rows do not
+  // keep.
+  final List<int?> _slots;
+
+  /// The rows, each in the order of the header.
+  final List<List<Object?>> rows;
+
+  /// Returns a field of a row, or null when the table lacks it.
+  ///
+  /// [row] one of [rows].
+  /// [name] the field's snake_case name.
+  Object? valueOf(List<Object?> row, String name) {
+    final column = _columns[name];
+    return column == null ? null : row[column];
+  }
+
+  /// Returns the daemon's number of the row's torrent.
+  ///
+  /// [row] one of [rows].
+  int idOf(List<Object?> row) => (valueOf(row, 'id')! as num).toInt();
+}
+
+/// A torrent's fields of the list, in fixed slots instead of a map of its
+/// own.
+final class TorrentRow extends UnmodifiableMapBase<String, Object?> {
+  final List<Object?> _values = List.filled(_rowFields.length, null);
+
+  @override
+  Object? operator [](Object? key) {
+    final slot = _slotOf[key];
+    return slot == null ? null : _values[slot];
+  }
+
+  @override
+  Iterable<String> get keys => [
+    for (final (slot, name) in _rowFields.indexed)
+      if (_values[slot] != null) name,
+  ];
+
+  /// Copies a row of an answer into the slots, keeping fields it lacks.
+  ///
+  /// [table] the answer.
+  /// [row] one of the table's rows.
+  /// Returns whether any value changed.
+  bool fill(TorrentTable table, List<Object?> row) {
+    var changed = false;
+    for (final (column, slot) in table._slots.indexed) {
+      if (slot == null) continue;
+      final value = row[column];
+      // Labels and trackers decode into new lists on every answer.
+      if (!_same(_values[slot], value)) {
+        _values[slot] = value;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+}
+
+final List<String> _rowFields = {...staticFields, ...dynamicFields}.toList();
+
+final Map<String, int> _slotOf = {
+  for (final (slot, name) in _rowFields.indexed) name: slot,
+};
+
 // A complete torrent the user stopped is stopped; only one that reached its
 // seeding limit is finished.
 ItemState _stateOf(
@@ -362,3 +451,7 @@ DateTime? _date(Object? seconds) => seconds is num && seconds > 0
 
 Duration? _duration(Object? seconds) =>
     seconds is num && seconds >= 0 ? Duration(seconds: seconds.toInt()) : null;
+
+bool _same(Object? a, Object? b) =>
+    a == b ||
+    (a is List && b is List && const DeepCollectionEquality().equals(a, b));

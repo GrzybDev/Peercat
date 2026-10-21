@@ -464,6 +464,12 @@ void main() {
 
         expect(first, hasLength(9));
         expect(first[_album]!.state, ItemState.seeding);
+        final kept = [
+          for (final MapEntry(:key, :value) in second.entries)
+            if (identical(value, first[key])) key,
+        ];
+        expect(kept, isNotEmpty, reason: 'idle torrents');
+        expect(kept, isNot(contains(_album)));
         expect(second.keys, isNot(contains(_queued)));
         expect(_extras(second[_album]!).status, TorrentStatus.stopped);
         expect(
