@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,6 +36,8 @@ String partSummary(
   String limit(int? value, {required bool? limited}) =>
       limited ?? false ? formats.speed(value ?? 0) : strings.noLimitValue;
   String days(Set<int> days) => _dayRanges(strings, days);
+  String count(int? size, {required bool? enabled}) =>
+      enabled ?? false ? '${size ?? 0}' : strings.noLimitValue;
   final parts = switch (part) {
     .downloading => [
       ?o.downloadDir,
@@ -51,6 +54,24 @@ String partSummary(
           formats.timeOfDay(o.slowUntil ?? .zero),
           days(o.slowDays ?? const {}),
         ),
+    ],
+    .queue => [
+      strings.queueDownloadsSummary(
+        count(o.downloadQueueSize, enabled: o.downloadQueueEnabled),
+      ),
+      strings.queueSeedsSummary(
+        count(o.seedQueueSize, enabled: o.seedQueueEnabled),
+      ),
+      if (o.stalledQueueEnabled ?? false)
+        strings.stalledSummary(formats.duration(o.stalledAfter ?? .zero)),
+    ],
+    .seeding => [
+      if (o.ratioLimited ?? false)
+        strings.ratioSummary(formats.ratio(o.ratioLimit ?? 0))
+      else
+        strings.ratioUnlimited,
+      if (o.idleLimited ?? false)
+        strings.idleSummary(formats.duration(o.idleLimit ?? .zero)),
     ],
   };
   return parts.join(' · ');
@@ -86,6 +107,8 @@ class DaemonPart extends ConsumerWidget {
     return switch (part) {
       .downloading => _Downloading(id: id, settings: settings, set: set),
       .speed => _Speed(settings: settings, set: set),
+      .queue => _Queue(settings: settings, set: set),
+      .seeding => _Seeding(settings: settings, set: set),
     };
   }
 }
@@ -890,6 +913,169 @@ class _RangePainter extends CustomPainter {
       old.startsToday != startsToday ||
       old.endsToday != endsToday ||
       old.now != now;
+}
+
+/// How many torrents download and seed at once, and when an idle one gives
+/// up its place.
+class _Queue extends StatelessWidget {
+  const new({required this.settings, required this.set});
+
+  final DaemonSettings settings;
+  final _Set set;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final formats = Formats.of(context);
+    final o = settings.options;
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        const SizedBox(height: Spacing.cardGap),
+        GroupCard(
+          children: [
+            StepperRow(
+              title: strings.queueDownloads,
+              stepper: _OptionalStepper(
+                enabled: o.downloadQueueEnabled ?? false,
+                value: o.downloadQueueSize ?? 0,
+                format: (value) => '$value',
+                onChanged: (value) => set(
+                  DaemonOptions(
+                    downloadQueueEnabled: value > 0,
+                    downloadQueueSize: value > 0 ? value : null,
+                  ),
+                ),
+              ),
+            ),
+            StepperRow(
+              title: strings.queueSeeds,
+              stepper: _OptionalStepper(
+                enabled: o.seedQueueEnabled ?? false,
+                value: o.seedQueueSize ?? 0,
+                format: (value) => '$value',
+                onChanged: (value) => set(
+                  DaemonOptions(
+                    seedQueueEnabled: value > 0,
+                    seedQueueSize: value > 0 ? value : null,
+                  ),
+                ),
+              ),
+            ),
+            StepperRow(
+              title: strings.stalledAfter,
+              subtitle: strings.stalledAfterHint,
+              stepper: _OptionalStepper(
+                enabled: o.stalledQueueEnabled ?? false,
+                value: o.stalledAfter?.inMinutes ?? 0,
+                step: 5,
+                offLabel: strings.never,
+                format: (value) => formats.duration(Duration(minutes: value)),
+                onChanged: (value) => set(
+                  DaemonOptions(
+                    stalledQueueEnabled: value > 0,
+                    stalledAfter: value > 0 ? Duration(minutes: value) : null,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        SettingsNote(strings.queueNote),
+      ],
+    );
+  }
+}
+
+/// When torrents with the global limits stop seeding.
+class _Seeding extends StatelessWidget {
+  const new({required this.settings, required this.set});
+
+  final DaemonSettings settings;
+  final _Set set;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final formats = Formats.of(context);
+    final o = settings.options;
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        const SizedBox(height: Spacing.cardGap),
+        GroupCard(
+          children: [
+            StepperRow(
+              title: strings.stopAtRatio,
+              subtitle: strings.stopAtRatioHint,
+              stepper: NumberStepper(
+                value: o.ratioLimited ?? false ? o.ratioLimit ?? 0 : 0,
+                step: 0.25,
+                format: (value) => value == 0
+                    ? strings.never
+                    : formats.ratio(value.toDouble()),
+                onChanged: (value) => set(
+                  DaemonOptions(
+                    ratioLimited: value > 0,
+                    ratioLimit: value > 0 ? value.toDouble() : null,
+                  ),
+                ),
+              ),
+            ),
+            StepperRow(
+              title: strings.stopWhenIdle,
+              stepper: _OptionalStepper(
+                enabled: o.idleLimited ?? false,
+                value: o.idleLimit?.inMinutes ?? 0,
+                step: 5,
+                offLabel: strings.never,
+                format: (value) => formats.duration(Duration(minutes: value)),
+                onChanged: (value) => set(
+                  DaemonOptions(
+                    idleLimited: value > 0,
+                    idleLimit: value > 0 ? Duration(minutes: value) : null,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        SettingsNote(strings.seedingNote),
+      ],
+    );
+  }
+}
+
+/// A count that a switch of the server turns off, shown as off at 0.
+class _OptionalStepper extends StatelessWidget {
+  const new({
+    required this.enabled,
+    required this.value,
+    required this.format,
+    required this.onChanged,
+    this.step = 1,
+    this.offLabel,
+  });
+
+  final bool enabled;
+  final int value;
+  final String Function(int value) format;
+  // Called with the new count, 0 for off.
+  final ValueChanged<int> onChanged;
+  final int step;
+  final String? offLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    return NumberStepper(
+      value: enabled ? max(value, 1) : 0,
+      step: step,
+      format: (value) =>
+          value == 0 ? offLabel ?? strings.noLimitValue : format(value.toInt()),
+      onChanged: (value) => onChanged(value.toInt()),
+    );
+  }
 }
 
 /// A path or address on the server; a tap edits it.

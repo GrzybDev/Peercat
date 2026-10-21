@@ -28,13 +28,19 @@ enum SettingsPart {
   downloading,
 
   /// A daemon's speed limits and the slow mode.
-  speed;
+  speed,
+
+  /// How many torrents a daemon runs at once.
+  queue,
+
+  /// When a daemon stops seeding.
+  seeding;
 
   /// The parts a server's settings have.
   ///
   /// [settings] the settings.
   static List<SettingsPart> of(ServerSettings settings) => switch (settings) {
-    DaemonSettings() => [.downloading, .speed],
+    DaemonSettings() => [.downloading, .speed, .queue, .seeding],
   };
 
   /// The part's name.
@@ -43,6 +49,8 @@ enum SettingsPart {
   String title(AppLocalizations strings) => switch (this) {
     .downloading => strings.daemonDownloading,
     .speed => strings.daemonSpeed,
+    .queue => strings.daemonQueue,
+    .seeding => strings.daemonSeeding,
   };
 
   /// The part's name as the title of its own page.
@@ -58,6 +66,8 @@ enum SettingsPart {
       ? TurtleIcon(size: size)
       : Icon(switch (this) {
           .downloading => Symbols.download_rounded,
+          .queue => Symbols.format_list_numbered_rounded,
+          .seeding => Symbols.upload_rounded,
           .speed => Symbols.speed_rounded,
         }, size: size);
 }

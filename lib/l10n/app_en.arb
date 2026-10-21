@@ -1649,6 +1649,8 @@
   "daemonDownloading": "Downloading",
   "daemonSpeed": "Speed and slow mode",
   "daemonSpeedPage": "Speed",
+  "daemonQueue": "Queue",
+  "daemonSeeding": "Seeding",
   "incompleteIn": "unfinished in {folder}",
   "@incompleteIn": {
     "placeholders": {
@@ -1672,6 +1674,48 @@
       }
     }
   },
+  "queueDownloadsSummary": "Downloading {count}",
+  "@queueDownloadsSummary": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "queueSeedsSummary": "seeding {count}",
+  "@queueSeedsSummary": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "stalledSummary": "idle after {time}",
+  "@stalledSummary": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ratioSummary": "Ratio {ratio}",
+  "@ratioSummary": {
+    "placeholders": {
+      "ratio": {
+        "type": "String"
+      }
+    }
+  },
+  "ratioUnlimited": "Seeding without a ratio limit",
+  "idleSummary": "idle {time}",
+  "@idleSummary": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "never": "never",
   "defaultFolder": "Default folder",
   "defaultFolderNote": "Every torrent added without a folder of its own goes to the default folder, also from other apps.",
   "incompleteFolder": "Folder for unfinished files",
@@ -1760,6 +1804,15 @@
   "daySaturday": "Sa",
   "daySunday": "Su",
   "everyDay": "every day",
+  "queueDownloads": "Downloading at once",
+  "queueSeeds": "Seeding at once",
+  "stalledAfter": "Idle after",
+  "stalledAfterHint": "take up no place in the queue",
+  "queueNote": "Torrents beyond these numbers wait in the queue; a torrent without traffic for the idle time lets the next one start.",
+  "stopAtRatio": "Stop at a ratio",
+  "stopAtRatioHint": "for torrents with the global limit",
+  "stopWhenIdle": "Stop when idle for",
+  "seedingNote": "A torrent's own limits in its details come before these.",
   "noTotals": "This server does not report what it moved in all.",
   "rowDownloaded": "Downloaded",
   "rowUploaded": "Uploaded",
