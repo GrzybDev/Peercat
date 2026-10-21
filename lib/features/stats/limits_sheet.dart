@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -13,6 +12,7 @@ import 'package:peercat/core/format.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/servers/daemon_settings_view.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
@@ -312,7 +312,7 @@ class _LimitChoice extends StatelessWidget {
               ),
               selected: custom,
               onSelected: (_) async {
-                final limit = await _askLimit(context, title);
+                final limit = await editSpeed(context, title: title, value: 0);
                 if (limit != null) onChanged(limit);
               },
             ),
@@ -320,42 +320,6 @@ class _LimitChoice extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  static Future<int?> _askLimit(BuildContext context, String title) {
-    final controller = TextEditingController();
-    final strings = AppLocalizations.of(context);
-    int? parse() {
-      final value = double.tryParse(controller.text.replaceAll(',', '.'));
-      return value == null || value <= 0 ? null : (value * _megabyte).round();
-    }
-
-    return showDialog<int>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
-          ],
-          decoration: InputDecoration(suffixText: strings.megabytesPerSecond),
-          onSubmitted: (_) => Navigator.pop(context, parse()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, parse()),
-            child: Text(strings.save),
-          ),
-        ],
-      ),
-    ).whenComplete(controller.dispose);
   }
 }
 

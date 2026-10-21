@@ -10,6 +10,7 @@ import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
+import 'package:peercat/app/widgets/turtle_icon.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/command.dart';
@@ -24,13 +25,16 @@ import 'package:peercat/l10n/app_localizations.dart';
 /// the side list on a desktop.
 enum SettingsPart {
   /// A daemon's folders, `.part` files and starting.
-  downloading;
+  downloading,
+
+  /// A daemon's speed limits and the slow mode.
+  speed;
 
   /// The parts a server's settings have.
   ///
   /// [settings] the settings.
   static List<SettingsPart> of(ServerSettings settings) => switch (settings) {
-    DaemonSettings() => [.downloading],
+    DaemonSettings() => [.downloading, .speed],
   };
 
   /// The part's name.
@@ -38,14 +42,24 @@ enum SettingsPart {
   /// [strings] the texts of the user's language.
   String title(AppLocalizations strings) => switch (this) {
     .downloading => strings.daemonDownloading,
+    .speed => strings.daemonSpeed,
   };
+
+  /// The part's name as the title of its own page.
+  ///
+  /// [strings] the texts of the user's language.
+  String pageTitle(AppLocalizations strings) =>
+      this == .speed ? strings.daemonSpeedPage : title(strings);
 
   /// The part's icon.
   ///
   /// [size] the icon's size.
-  Widget icon({double size = 24}) => Icon(switch (this) {
-    .downloading => Symbols.download_rounded,
-  }, size: size);
+  Widget icon({double size = 24}) => this == .speed
+      ? TurtleIcon(size: size)
+      : Icon(switch (this) {
+          .downloading => Symbols.download_rounded,
+          .speed => Symbols.speed_rounded,
+        }, size: size);
 }
 
 /// A server's own settings, which every program using the server shares; on
@@ -71,7 +85,7 @@ class ServerSettingsPage extends ConsumerWidget {
     final desktop = AppLayout.of(context).isDesktop;
     final part = this.part;
     final title = part != null && !desktop
-        ? part.title(strings)
+        ? part.pageTitle(strings)
         : strings.serverSettings;
     return Scaffold(
       appBar: AppBar(

@@ -20,6 +20,7 @@ final class Formats {
     : _one = NumberFormat('0.0', locale),
       _whole = NumberFormat('#,##0', locale),
       _two = NumberFormat('0.00', locale),
+      _exact = NumberFormat('0.######', locale),
       _locale = locale;
 
   /// The formats of the language around [context].
@@ -43,6 +44,7 @@ final class Formats {
   final NumberFormat _one;
   final NumberFormat _whole;
   final NumberFormat _two;
+  final NumberFormat _exact;
   final String _locale;
   // Date formats need the localisations' data, which the tray and
   // notifications may not have loaded when they format a speed.
@@ -117,6 +119,13 @@ final class Formats {
     if (bytesPerSecond == 0) return '0';
     return value < 100 ? _one.format(_floor(value)) : _whole.format(value);
   }
+
+  /// A speed as exact megabytes per second without grouping, to be edited
+  /// and read back unchanged.
+  ///
+  /// [bytesPerSecond] the speed.
+  String exactMegabytes(int bytesPerSecond) =>
+      _exact.format(bytesPerSecond / 1000000);
 
   /// A share such as "61%", rounded down so 99.9% never shows as 100%.
   ///

@@ -805,6 +805,10 @@
     }
   },
   "noLimit": "No limit",
+  "noLimitValue": "no limit",
+  "@noLimitValue": {
+    "description": "A limit's value inside a line or a counter when no limit applies."
+  },
   "nothingActive": "Nothing moves right now",
   "itemCount": "{count, plural, =1{1 item} other{{count} items}}",
   "@itemCount": {
@@ -1643,6 +1647,8 @@
   "serverConnectionAndLook": "Connection and look of the server",
   "serverConnectionAndLookHint": "Addresses, sign-in, colour, path mapping",
   "daemonDownloading": "Downloading",
+  "daemonSpeed": "Speed and slow mode",
+  "daemonSpeedPage": "Speed",
   "incompleteIn": "unfinished in {folder}",
   "@incompleteIn": {
     "placeholders": {
@@ -1665,6 +1671,10 @@
   "diskCache": "Disk cache",
   "diskCacheHint": "a larger one spares the server's disk",
   "pathNotAbsolute": "A full path from the root of the server's disk",
+  "downloadLimit": "Download limit",
+  "uploadLimit": "Upload limit",
+  "slowDownloadLimit": "Slow mode download limit",
+  "slowUploadLimit": "Slow mode upload limit",
   "noTotals": "This server does not report what it moved in all.",
   "rowDownloaded": "Downloaded",
   "rowUploaded": "Uploaded",
