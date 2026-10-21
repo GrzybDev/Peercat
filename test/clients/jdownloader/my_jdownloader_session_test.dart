@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peercat/clients/download_client.dart';
+import 'package:peercat/clients/http/server_http.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_transport.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_crypto.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_secrets.dart';
@@ -7,7 +8,7 @@ import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
 
 import 'support/fake_my_jdownloader.dart';
 
-final String _appKey = myJDownloaderAppKey(version: '1.0.0', os: 'windows');
+final String _appKey = clientIdentifier(version: '1.0.0', os: 'windows');
 
 const _email = 'Cat.Tester@Example.org';
 const _password = 'claws-42';

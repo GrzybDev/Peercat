@@ -116,8 +116,7 @@ class LanSearch {
   }) {
     final http = HttpClient()
       ..connectionTimeout = timeout
-      ..idleTimeout = Duration.zero
-      ..userAgent = null;
+      ..idleTimeout = Duration.zero;
     late final StreamController<FoundServer> found;
     var cancelled = false;
     var next = 0;

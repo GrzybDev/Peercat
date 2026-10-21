@@ -741,7 +741,7 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
       final signIn = await MyJDownloaderSession.signIn(
         email: email,
         password: password,
-        appKey: peercatAppKey,
+        appKey: peercatIdentifier,
       );
       if (!mounted) return;
       final devices = signIn.devices.where((device) => device.type == 'jd');

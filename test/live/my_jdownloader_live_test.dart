@@ -22,7 +22,7 @@ void main() {
       final signIn = await MyJDownloaderSession.signIn(
         email: email!,
         password: password!,
-        appKey: peercatAppKey,
+        appKey: peercatIdentifier,
       );
       final wanted = environment['PEERCAT_MYJD_DEVICE'];
       final device = signIn.devices.firstWhere(
@@ -36,12 +36,12 @@ void main() {
           deviceName: device.name,
         ),
         secrets: signIn.secrets,
-        appKey: peercatAppKey,
+        appKey: peercatIdentifier,
       );
       addTearDown(client.close);
       final session = MyJDownloaderSession(
         signIn.secrets,
-        appKey: peercatAppKey,
+        appKey: peercatIdentifier,
       );
       addTearDown(session.relay.dio.close);
 
@@ -60,13 +60,13 @@ void main() {
       print(
         [
           seen,
-          'App key sent "$peercatAppKey", the server holds "$appKey"',
+          'App key sent "$peercatIdentifier", the server holds "$appKey"',
           'Direct connection mode ${direct.mode}:',
           for (final check in direct.addresses) '  ${_describe(check)}',
         ].join('\n'),
       );
       // My.JDownloader keeps app keys in lower case.
-      expect(appKey, equalsIgnoringCase(peercatAppKey));
+      expect(appKey, equalsIgnoringCase(peercatIdentifier));
     },
     skip: email == null || password == null
         ? 'Needs PEERCAT_MYJD_EMAIL and PEERCAT_MYJD_PASSWORD'

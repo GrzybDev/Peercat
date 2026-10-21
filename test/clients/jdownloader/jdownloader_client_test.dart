@@ -8,11 +8,11 @@ import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peercat/clients/download_client.dart';
+import 'package:peercat/clients/http/server_http.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_client.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_mapping.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_transport.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_secrets.dart';
-import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
 import 'package:peercat/domain/add_request.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
@@ -24,7 +24,7 @@ import '../http/connection_failures.dart';
 import 'support/recorded_api.dart';
 import 'support/scenarios.dart';
 
-final String _appKey = myJDownloaderAppKey(version: '1.0.0', os: 'windows');
+final String _appKey = clientIdentifier(version: '1.0.0', os: 'windows');
 
 void main() {
   group('against recorded JDownloader answers', () {

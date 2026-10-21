@@ -11,20 +11,6 @@ import 'package:peercat/clients/jdownloader/jdownloader_transport.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_crypto.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_secrets.dart';
 
-/// The key Peercat identifies itself with to My.JDownloader, such as
-/// `Peercat/1.0.0 (Windows)`; the device sees it as the session's app.
-///
-/// [version] Peercat's version.
-/// [os] the operating system, as `Platform.operatingSystem` names it.
-String myJDownloaderAppKey({required String version, required String os}) =>
-    'Peercat/$version (${_systemNames[os] ?? os})';
-
-const _systemNames = {
-  'windows': 'Windows',
-  'linux': 'Linux',
-  'android': 'Android',
-};
-
 /// The address of the My.JDownloader server.
 final myJDownloaderServer = Uri.https('api.jdownloader.org');
 
@@ -63,7 +49,7 @@ final class MyJDownloaderSession {
   ///
   /// [secrets] the stored secrets.
   /// [appKey] the key Peercat identifies itself with, from
-  /// [myJDownloaderAppKey].
+  /// [clientIdentifier].
   /// [onSecretsChanged] receives the secrets of each renewed session, to
   /// store them.
   /// [relay] the connection to the server, by default [myJDownloaderServer].
@@ -81,7 +67,7 @@ final class MyJDownloaderSession {
   /// [email] the account's e-mail address.
   /// [password] the account's password.
   /// [appKey] the key Peercat identifies itself with, from
-  /// [myJDownloaderAppKey].
+  /// [clientIdentifier].
   /// [keepLoginSecret] whether the secrets can sign in again without the
   /// password when the session cannot be renewed.
   /// [relay] the connection to the server, by default [myJDownloaderServer].

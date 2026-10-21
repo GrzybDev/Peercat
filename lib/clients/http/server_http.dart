@@ -6,6 +6,37 @@ import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:peercat/clients/download_client.dart';
 
+/// How Peercat names itself to servers, such as `Peercat/1.0.0 (Windows)`:
+/// the user agent of every request and the app key of My.JDownloader, whose
+/// devices show it as the session's app.
+///
+/// [version] Peercat's version.
+/// [os] the operating system, as `Platform.operatingSystem` names it.
+String clientIdentifier({required String version, required String os}) =>
+    'Peercat/$version (${_systemNames[os] ?? os})';
+
+const _systemNames = {
+  'windows': 'Windows',
+  'linux': 'Linux',
+  'android': 'Android',
+};
+
+/// Makes every HTTP client of the process send Peercat's identifier as its
+/// user agent.
+final class IdentifiedHttp extends HttpOverrides {
+  /// Creates the overrides.
+  ///
+  /// [userAgent] the identifier, from [clientIdentifier].
+  new(this.userAgent);
+
+  /// The identifier every client sends.
+  final String userAgent;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) =>
+      super.createHttpClient(context)..userAgent = userAgent;
+}
+
 /// The HTTP connection to one server, with its credentials and trusted
 /// certificate.
 final class ServerHttp {

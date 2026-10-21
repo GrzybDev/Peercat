@@ -9,6 +9,7 @@ import 'package:peercat/app/app.dart';
 import 'package:peercat/app/desktop_controller.dart';
 import 'package:peercat/app/licences.dart';
 import 'package:peercat/app/providers.dart';
+import 'package:peercat/clients/http/server_http.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/intake_item.dart';
@@ -16,6 +17,7 @@ import 'package:peercat/features/intake/intake_provider.dart';
 import 'package:peercat/features/notifications/background_check.dart';
 import 'package:peercat/features/notifications/live_controller.dart';
 import 'package:peercat/features/notifications/notice_controller.dart';
+import 'package:peercat/features/sessions/client_factory.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/settings/updates.dart';
 import 'package:peercat/l10n/app_localizations.dart';
@@ -31,6 +33,7 @@ import 'package:peercat/platform/system_channel.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = IdentifiedHttp(peercatIdentifier);
   final updater = Platform.isWindows || Platform.isLinux
       ? Updater.create()
       : null;
@@ -152,6 +155,7 @@ Future<void> main(List<String> arguments) async {
 @pragma('vm:entry-point')
 Future<void> backgroundCheck() async {
   WidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = IdentifiedHttp(peercatIdentifier);
   DartPluginRegistrant.ensureInitialized();
   final notifications = NotificationService();
   final container = createAppContainer(

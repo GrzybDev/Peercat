@@ -10,7 +10,7 @@ import 'package:peercat/clients/jdownloader/my_jdownloader_transport.dart';
 import '../http/connection_failures.dart';
 import 'support/fake_my_jdownloader.dart';
 
-final String _appKey = myJDownloaderAppKey(version: '1.0.0', os: 'windows');
+final String _appKey = clientIdentifier(version: '1.0.0', os: 'windows');
 
 void main() {
   late FakeMyJDownloader server;
