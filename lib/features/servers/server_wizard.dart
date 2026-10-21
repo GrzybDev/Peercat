@@ -587,16 +587,16 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
         children: [
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
-            child: Text(
-              '${test.address.host} · ${strings.stepOf(3, 3)}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            child: Text(switch (test.device) {
+              final device? => strings.probeMyJd(_nameOf(device)),
+              null => '${test.address.host} · ${strings.stepOf(3, 3)}',
+            }, style: Theme.of(context).textTheme.bodySmall),
           ),
           ConnectionTestView(test: test, onCancel: _back),
         ],
         action: test.passed
             ? FilledButton.icon(
-                onPressed: _saveConnection,
+                onPressed: test.device == null ? _saveConnection : _saveDevices,
                 icon: const Icon(Symbols.check_rounded),
                 label: Text(strings.saveServer),
               )
@@ -825,11 +825,48 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
           ),
         ),
       ],
-      action: FilledButton(
-        onPressed: _devices.isEmpty ? null : _saveDevices,
-        child: Text(strings.addDevices(_devices.length)),
-      ),
+      action: _devices.length == 1
+          ? FilledButton.icon(
+              onPressed: _startDeviceTest,
+              icon: const Icon(Symbols.network_check_rounded),
+              label: Text(strings.testConnection),
+            )
+          : FilledButton(
+              onPressed: _devices.isEmpty ? null : _saveDevices,
+              child: Text(strings.addDevices(_devices.length)),
+            ),
     );
+  }
+
+  void _startDeviceTest() {
+    final signIn = _signIn;
+    final device = signIn?.devices.firstWhereOrNull(
+      (device) => _devices.contains(device.id),
+    );
+    if (signIn == null || device == null) return;
+    _test?.dispose();
+    final test = ConnectionTest.myJDownloader(
+      session: MyJDownloaderSession(
+        signIn.secrets,
+        appKey: peercatIdentifier,
+        onSecretsChanged: (renewed) => _signIn = MyJDownloaderSignIn(
+          secrets: renewed,
+          devices: signIn.devices,
+        ),
+      ),
+      device: device,
+      preferDirect: _preferDirect,
+    );
+    _test = test;
+    _go(.test);
+    unawaited(test.run());
+  }
+
+  String _nameOf(MyJDownloaderDevice device) {
+    final typed = _name.text.trim();
+    return _devices.length == 1 && typed.isNotEmpty
+        ? typed
+        : _shortName(device.name);
   }
 
   Future<void> _saveDevices() async {
@@ -839,15 +876,14 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
     final profiles = ref.read(profilesProvider.notifier);
     final chosen = signIn.devices.where((d) => _devices.contains(d.id));
     var color = _color;
+    var edited = _editing;
     for (final device in chosen) {
-      final id = _newId();
+      final id = edited?.id ?? _newId();
       await secrets.setMyJDownloader(id, signIn.secrets);
       profiles.save(
         ServerProfile(
           id: id,
-          name: _devices.length == 1 && _name.text.trim().isNotEmpty
-              ? _name.text.trim()
-              : _shortName(device.name),
+          name: _nameOf(device),
           connection: MyJDownloaderConnection(
             email: signIn.secrets.email,
             deviceId: device.id,
@@ -855,8 +891,10 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
             preferDirect: _preferDirect,
           ),
           color: color,
+          pathMappings: edited?.pathMappings ?? const [],
         ),
       );
+      edited = null;
       color = ServerColor.values[(color.index + 1) % ServerColor.values.length];
     }
     if (mounted) _close();

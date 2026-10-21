@@ -341,6 +341,7 @@
   "routeLan": "LAN",
   "routeVpn": "VPN",
   "routeInternet": "Internet",
+  "routeContainer": "Container",
   "routeRelay": "My.JDownloader relay",
   "routeDirect": "Directly",
   "pinnedCertificate": "Pinned certificate {fingerprint}",
@@ -565,6 +566,57 @@
     }
   },
   "probePending": "Not checked yet",
+  "probeAccount": "My.JDownloader account",
+  "probeAccountDone": "Signed in · {ms} ms",
+  "@probeAccountDone": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "probeDevice": "Device",
+  "probeDeviceDone": "{device} · online",
+  "@probeDeviceDone": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "probeDirect": "Direct connection",
+  "probeDirectNearby": "Data goes straight to JDownloader in this network, bypassing the My.JDownloader server.",
+  "probeDirectInternet": "Data goes straight to JDownloader over the internet, bypassing the My.JDownloader server.",
+  "probeDirectNone": "None: JDownloader offers no direct connection. Data goes through the My.JDownloader server, encrypted as always.",
+  "probeDirectUnanswered": "None: the addresses JDownloader offers do not answer from here. Data goes through the My.JDownloader server, encrypted as always.",
+  "probeDirectRelay": "Data goes through the My.JDownloader server, encrypted as always.",
+  "directAnswers": "answers · {ms} ms",
+  "@directAnswers": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "directSilent": "does not answer",
+  "directOutOfReach": "unreachable from here",
+  "probeRouteDirect": "directly through {route}",
+  "@probeRouteDirect": {
+    "placeholders": {
+      "route": {
+        "type": "String"
+      }
+    }
+  },
+  "probeRouteRelay": "through the My.JDownloader server",
+  "probeMyJd": "{name} · My.JDownloader",
+  "@probeMyJd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "failureDns": "The name {host} was not found",
   "@failureDns": {
     "placeholders": {
@@ -595,6 +647,7 @@
   },
   "failureUnreachable": "The server cannot be reached",
   "failureRateLimited": "The server asks to slow down",
+  "failureDeviceOffline": "JDownloader is not connected to My.JDownloader",
   "saveServer": "Save the server",
   "tryAgain": "Try again",
   "signInMyJd": "Sign in to My.JDownloader",

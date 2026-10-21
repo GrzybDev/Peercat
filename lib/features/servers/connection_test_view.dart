@@ -1,11 +1,18 @@
+import 'dart:io';
+
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
+import 'package:peercat/app/widgets/entering.dart';
 import 'package:peercat/app/widgets/motion.dart';
+import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/clients/download_client.dart';
+import 'package:peercat/clients/http/address.dart';
 import 'package:peercat/clients/http/connection_probe.dart';
+import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
+import 'package:peercat/clients/jdownloader/my_jdownloader_transport.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/servers/connection_test.dart';
@@ -30,7 +37,7 @@ class ConnectionTestView extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: test,
     builder: (context, _) {
-      const steps = ProbeStep.values;
+      final steps = test.steps;
       return Column(
         crossAxisAlignment: .stretch,
         children: [
@@ -72,8 +79,14 @@ class _StepTile extends StatelessWidget {
       .tls when result.status == .waiting => strings.probeTlsUntrustedTitle,
       .tls => strings.probeTls,
       .login => strings.probeLogin,
+      .account => strings.probeAccount,
+      .device => strings.probeDevice,
+      .direct => strings.probeDirect,
       .version => strings.probeVersion,
     };
+    final offered = step == .direct && result.status == .passed
+        ? result.direct?.addresses ?? const <DirectAddressCheck>[]
+        : const <DirectAddressCheck>[];
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: .stretch,
@@ -81,7 +94,14 @@ class _StepTile extends StatelessWidget {
         children: [
           Column(
             children: [
-              _Marker(status: result.status),
+              _Marker(
+                status: result.status,
+                goesDirect:
+                    step == .direct &&
+                        (result.status == .passed || result.status == .skipped)
+                    ? _goesDirect(result)
+                    : null,
+              ),
               if (!last)
                 Expanded(
                   child: Container(
@@ -116,6 +136,21 @@ class _StepTile extends StatelessWidget {
                   ),
                   if (step == .tls && result.status == .waiting)
                     _TrustCard(test: test, onCancel: onCancel),
+                  if (offered.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Column(
+                        crossAxisAlignment: .stretch,
+                        spacing: 6,
+                        children: [
+                          for (final (index, check) in offered.indexed)
+                            Entering(
+                              index: index,
+                              child: _OfferedAddress(check),
+                            ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -134,6 +169,7 @@ class _StepTile extends StatelessWidget {
         _ when step == .dns => strings.failureDns(address.host),
         _ when step == .connection => strings.failureConnection(address.port),
         _ when step == .tls => strings.failureTls,
+        Unreachable() when step == .device => strings.failureDeviceOffline,
         final ClientFailure failure => failureText(strings, failure),
         _ => strings.failureUnreachable,
       };
@@ -154,15 +190,111 @@ class _StepTile extends StatelessWidget {
       .tls when result.status == .skipped => strings.probeTlsPlain,
       .tls => strings.probeTlsTrusted(ms),
       .login => strings.probeLoginDone,
+      .account => strings.probeAccountDone(ms),
+      .device => strings.probeDeviceDone(test.device?.name ?? ''),
+      .direct => _directSummary(strings, result),
       .version => switch (test.info) {
         final ServerInfo info => strings.probeVersionDone(
           programName(strings, info.kind),
           info.version,
-          address.path,
+          test.device == null ? address.path : _routeName(strings, info.route),
         ),
         null => '',
       },
     };
+  }
+
+  static String _directSummary(AppLocalizations strings, ProbeResult result) {
+    final addresses = result.direct?.addresses;
+    if (result.status == .skipped || addresses == null) {
+      return strings.probeDirectRelay;
+    }
+    if (addresses.isEmpty) return strings.probeDirectNone;
+    final routes = [
+      for (final check in addresses)
+        if (check.reached case final address?) routeOf(address),
+    ];
+    if (routes.isEmpty) return strings.probeDirectUnanswered;
+    return routes.any((route) => route != .internet)
+        ? strings.probeDirectNearby
+        : strings.probeDirectInternet;
+  }
+
+  static String _routeName(AppLocalizations strings, String? route) {
+    final address = Uri.tryParse(route ?? '');
+    if (address == null || address.host == myJDownloaderServer.host) {
+      return strings.probeRouteRelay;
+    }
+    return strings.probeRouteDirect(switch (routeOf(address)) {
+      .lan => strings.routeLan,
+      .vpn => strings.routeVpn,
+      .internet => strings.routeInternet,
+    });
+  }
+}
+
+bool _goesDirect(ProbeResult result) =>
+    result.direct?.addresses.any((check) => check.reached != null) ?? false;
+
+class _OfferedAddress extends StatelessWidget {
+  const new(this.check);
+
+  final DirectAddressCheck check;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final reached = check.reached != null;
+    final outOfReach = !reached && _insideItsMachine(check.host);
+    final (label, icon) = outOfReach
+        ? (strings.routeContainer, Symbols.deployed_code_rounded)
+        : switch (routeOf(Uri(host: check.host))) {
+            .lan => (strings.routeLan, Symbols.lan_rounded),
+            .vpn => (strings.routeVpn, Symbols.vpn_lock_rounded),
+            .internet => (strings.routeInternet, Symbols.public_rounded),
+          };
+    final host = check.host.contains(':') ? '[${check.host}]' : check.host;
+    return Row(
+      spacing: 8,
+      children: [
+        StatusPill(label, icon: icon, tone: reached ? .good : .neutral),
+        // Room for the longest IPv4 address with its port, so that the
+        // result wraps first; a long IPv6 address wraps too.
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 160),
+          child: Text(
+            '$host:${check.port}',
+            style: PeercatTypography.mono.copyWith(color: colors.ink),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            reached
+                ? strings.directAnswers(check.took?.inMilliseconds ?? 0)
+                : outOfReach
+                ? strings.directOutOfReach
+                : strings.directSilent,
+            textAlign: .end,
+            style: Theme.of(context).textTheme.bodySmall!.copyWith(
+              color: reached ? colors.good : colors.muted,
+              fontWeight: reached ? const FontWeight(650) : null,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // A loopback address, or one of the bridges Docker gives its containers
+  // from 172.17.0.0/16 to 172.31.0.0/16, leads only into the machine
+  // JDownloader runs on.
+  static bool _insideItsMachine(String host) {
+    final ip = InternetAddress.tryParse(host);
+    if (ip == null) return false;
+    final [a, b, ...] = ip.rawAddress;
+    return ip.isLoopback ||
+        (ip.type == InternetAddressType.IPv4 && a == 172 && b >= 17 && b < 32);
   }
 }
 
@@ -199,27 +331,29 @@ String failureText(AppLocalizations strings, ClientFailure failure) =>
     };
 
 class _Marker extends StatelessWidget {
-  const new({required this.status});
+  const new({required this.status, this.goesDirect});
 
   final ProbeStatus status;
+  final bool? goesDirect;
 
   @override
   Widget build(BuildContext context) {
     final colors = PeercatColors.of(context);
-    final (
-      Color background,
-      Color foreground,
-      IconData? icon,
-    ) = switch (status) {
-      .passed => (colors.good, colors.surface, Symbols.check_rounded),
-      .waiting => (
+    final (Color background, Color foreground, IconData? icon) = switch ((
+      status,
+      goesDirect,
+    )) {
+      (_, true) => (colors.accent, colors.onAccent, Symbols.bolt_rounded),
+      (_, false) => (colors.sunk2, colors.muted, Symbols.cloud_rounded),
+      (.passed, _) => (colors.good, colors.surface, Symbols.check_rounded),
+      (.waiting, _) => (
         colors.attnFill,
         colors.onAttn,
         Symbols.priority_high_rounded,
       ),
-      .failed => (colors.bad, colors.onBad, Symbols.close_rounded),
-      .skipped => (colors.sunk, colors.muted, Symbols.remove_rounded),
-      .running || .pending => (colors.sunk, colors.muted, null),
+      (.failed, _) => (colors.bad, colors.onBad, Symbols.close_rounded),
+      (.skipped, _) => (colors.sunk, colors.muted, Symbols.remove_rounded),
+      (.running || .pending, _) => (colors.sunk, colors.muted, null),
     };
     return AnimatedContainer(
       duration: motion(context, Motion.toggle),
@@ -243,7 +377,13 @@ class _Marker extends StatelessWidget {
           size: 18,
           color: foreground,
         ),
-        _ => Icon(icon, size: 18, weight: 700, color: foreground),
+        _ => Icon(
+          icon,
+          size: 18,
+          weight: 700,
+          fill: goesDirect == null ? 0 : 1,
+          color: foreground,
+        ),
       },
     );
   }

@@ -115,6 +115,10 @@ final class MyJDownloaderSession {
   /// The current secrets.
   MyJDownloaderSecrets get secrets => _secrets;
 
+  /// Lists the devices of the account.
+  Future<List<MyJDownloaderDevice>> devices() =>
+      _withSession((secrets) => _devices(relay, _ids, secrets));
+
   /// The app key the server holds for this session, in lower case as the
   /// server keeps it, which the device sees.
   @visibleForTesting

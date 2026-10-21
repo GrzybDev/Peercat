@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,8 @@ import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/servers/connection_test.dart';
+
+import 'support/device_ladder.dart';
 
 const _info = ServerInfo(
   kind: ClientKind.transmission,
@@ -90,5 +93,92 @@ void main() {
 
     expect(statuses(test)[ProbeStep.dns], ProbeStatus.failed);
     expect(statuses(test)[ProbeStep.connection], ProbeStatus.pending);
+  });
+
+  group('a device of a My.JDownloader account', () {
+    Future<void> until(ConnectionTest test, bool Function() reached) {
+      final done = Completer<void>();
+      void check() {
+        if (reached() && !done.isCompleted) done.complete();
+      }
+
+      test.addListener(check);
+      check();
+      return done.future.whenComplete(() => test.removeListener(check));
+    }
+
+    test('signs in, reaches the device, and reads the version while the '
+        'direct connection check still waits on an address', () async {
+      final slowAddress = Completer<void>();
+      final test = await deviceLadder(
+        offered: [('192.168.1.30', 3128), ('10.8.0.4', 3128)],
+        reachable: {'http://192.168.1.30:3128'},
+        held: {'http://10.8.0.4:3128': slowAddress.future},
+      );
+      addTearDown(test.dispose);
+
+      final run = test.run();
+      await until(test, () => test.passed);
+
+      expect(test.steps, [
+        ProbeStep.account,
+        ProbeStep.device,
+        ProbeStep.direct,
+        ProbeStep.version,
+      ]);
+      expect(statuses(test), {
+        ProbeStep.account: ProbeStatus.passed,
+        ProbeStep.device: ProbeStatus.passed,
+        ProbeStep.direct: ProbeStatus.running,
+        ProbeStep.version: ProbeStatus.passed,
+      });
+      expect(test.info!.version, coreRevision);
+      expect(test.info!.route, 'http://192.168.1.30:3128');
+
+      slowAddress.complete();
+      await run;
+
+      expect(statuses(test)[ProbeStep.direct], ProbeStatus.passed);
+      expect(
+        {
+          for (final check in test.results[ProbeStep.direct]!.direct!.addresses)
+            check.host: check.reached?.toString(),
+        },
+        {'192.168.1.30': 'http://192.168.1.30:3128', '10.8.0.4': null},
+      );
+    });
+
+    test('leaves the direct connection out when calls always go through '
+        'My.JDownloader', () async {
+      final test = await deviceLadder(
+        offered: [('192.168.1.30', 3128)],
+        reachable: {'http://192.168.1.30:3128'},
+        preferDirect: false,
+      );
+      addTearDown(test.dispose);
+
+      await test.run();
+
+      expect(statuses(test)[ProbeStep.direct], ProbeStatus.skipped);
+      expect(statuses(test)[ProbeStep.version], ProbeStatus.passed);
+      expect(test.info!.route, 'https://api.jdownloader.org');
+    });
+
+    test('stops at the device step when JDownloader is not connected to '
+        'My.JDownloader', () async {
+      final test = await deviceLadder(offline: true);
+      addTearDown(test.dispose);
+
+      await test.run();
+
+      expect(statuses(test), {
+        ProbeStep.account: ProbeStatus.passed,
+        ProbeStep.device: ProbeStatus.failed,
+        ProbeStep.direct: ProbeStatus.pending,
+        ProbeStep.version: ProbeStatus.pending,
+      });
+      expect(test.results[ProbeStep.device]!.failure, isA<Unreachable>());
+      expect(test.stopped, isTrue);
+    });
   });
 }

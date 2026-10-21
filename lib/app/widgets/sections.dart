@@ -263,6 +263,9 @@ enum PillTone {
   /// Plain, as "connected": the green icon carries the meaning.
   neutral,
 
+  /// Something works, as an address that answers.
+  good,
+
   /// Something waits.
   attention,
 
@@ -311,6 +314,7 @@ class StatusPill extends StatelessWidget {
     final colors = PeercatColors.of(context);
     final (background, foreground) = switch (tone) {
       .neutral => (colors.sunk, colors.ink2),
+      .good => (colors.goodSoft, colors.goodText),
       .attention => (colors.attnSoft, colors.attnText),
       .error => (colors.badSoft, colors.badText),
       .accent => (colors.accentSoft, colors.accentText),

@@ -1,6 +1,3 @@
-import 'dart:typed_data';
-
-import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/http/server_http.dart';
@@ -8,6 +5,7 @@ import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_transport.dart';
 
 import '../http/connection_failures.dart';
+import 'support/direct_network.dart';
 import 'support/fake_my_jdownloader.dart';
 
 final String _appKey = clientIdentifier(version: '1.0.0', os: 'windows');
@@ -59,11 +57,11 @@ void main() {
         server.deviceId,
         preferDirect: preferDirect,
         directHttp: (address) => ServerHttp(baseUri: address)
-          ..dio.httpClientAdapter = _Network(
+          ..dio.httpClientAdapter = DirectNetwork(
             server,
-            () => reachable,
-            () => slow,
-            () => broken,
+            reachable: () => reachable,
+            slow: () => slow,
+            broken: () => broken,
           ),
       );
 
@@ -215,6 +213,11 @@ void main() {
         'fd00::10:41234': (null, Unreachable),
       },
     );
+    expect(
+      [for (final check in report.addresses) check.took != null],
+      [false, true, false],
+      reason: 'only an address that answered took a time',
+    );
     expect(jd.route, 'https://api.jdownloader.org');
   });
 
@@ -246,38 +249,4 @@ void main() {
     );
     expect(jd.route, 'https://api.jdownloader.org');
   });
-}
-
-/// Passes requests to the device only at the origins currently reachable,
-/// lets those that are slow time out, and closes the connection under one
-/// request to a broken origin for each time it is listed.
-final class _Network implements HttpClientAdapter {
-  new(this._device, this._reachable, this._slow, this._broken);
-
-  final HttpClientAdapter _device;
-  final Set<String> Function() _reachable;
-  final Set<String> Function() _slow;
-  final List<String> Function() _broken;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) {
-    if (!_reachable().contains(options.uri.origin)) {
-      throw refusedConnection(options);
-    }
-    if (_slow().contains(options.uri.origin)) {
-      throw DioException.receiveTimeout(
-        timeout: options.receiveTimeout!,
-        requestOptions: options,
-      );
-    }
-    if (_broken().remove(options.uri.origin)) throw closedConnection(options);
-    return _device.fetch(options, requestStream, cancelFuture);
-  }
-
-  @override
-  void close({bool force = false}) {}
 }

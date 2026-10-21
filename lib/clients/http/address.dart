@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:collection/collection.dart';
+
 /// An address typed by the user, completed to the API's full address.
 typedef ApiAddress = ({Uri uri, bool fromWebInterface});
 
@@ -42,13 +46,20 @@ enum AddressRoute {
 ///
 /// [address] the address.
 AddressRoute routeOf(Uri address) {
-  final parts = [
-    for (final part in address.host.split('.')) int.tryParse(part),
-  ];
-  if (parts.length != 4 || parts.contains(null)) {
-    return address.host.endsWith('.ts.net') ? .vpn : .internet;
+  final ip = InternetAddress.tryParse(address.host);
+  if (ip == null) return address.host.endsWith('.ts.net') ? .vpn : .internet;
+  final raw = ip.rawAddress;
+  if (ip.type == InternetAddressType.IPv6) {
+    // Tailscale hands out fd7a:115c:a1e0::/48, a part of the unique local
+    // range fc00::/7.
+    if (const ListEquality<int>().equals(raw.sublist(0, 6), _tailscale6)) {
+      return .vpn;
+    }
+    return ip.isLoopback || ip.isLinkLocal || raw.first & 0xfe == 0xfc
+        ? .lan
+        : .internet;
   }
-  final [a, b, ...] = parts.cast<int>();
+  final [a, b, ...] = raw;
   // 100.64.0.0/10 is the carrier-grade NAT range Tailscale hands out.
   if (a == 100 && b >= 64 && b < 128) return .vpn;
   final private =
@@ -59,6 +70,8 @@ AddressRoute routeOf(Uri address) {
       (a == 169 && b == 254);
   return private ? .lan : .internet;
 }
+
+const _tailscale6 = [0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0];
 
 Uri? _parse(String typed, {required int defaultPort}) {
   final text = typed.trim();

@@ -48,4 +48,14 @@ void main() {
     expect(route('https://seedbox.example.net'), AddressRoute.internet);
     expect(route('http://100.200.1.1'), AddressRoute.internet);
   });
+
+  test('tells the LAN, a VPN and the internet apart for IPv6', () {
+    AddressRoute route(String address) => routeOf(Uri.parse(address));
+
+    expect(route('http://[fd00::10]:3129'), AddressRoute.lan);
+    expect(route('http://[fe80::1c2:3ff:fe04:506]:3129'), AddressRoute.lan);
+    expect(route('http://[::1]:3128'), AddressRoute.lan);
+    expect(route('http://[fd7a:115c:a1e0::5]:9091'), AddressRoute.vpn);
+    expect(route('http://[2001:db8:42::7]:9091'), AddressRoute.internet);
+  });
 }

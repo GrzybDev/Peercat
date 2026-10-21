@@ -32,6 +32,9 @@ final class const DirectAddressCheck({
   /// The address that answered, with its scheme, or null when none did.
   final Uri? reached,
 
+  /// How long the address took to answer, when it did.
+  final Duration? took,
+
   /// Why the last try failed, when the address did not answer.
   final Exception? failure,
 }) {
@@ -196,13 +199,14 @@ final class MyJDownloaderTransport implements JdTransport {
 
   // Plain HTTP first: the device's TLS certificate is self-signed and the
   // payload is encrypted end to end either way.
-  Future<({ServerHttp? http, Exception? failure})> _reach(
+  Future<({ServerHttp? http, Duration? took, Exception? failure})> _reach(
     String host,
     int port,
   ) async {
     Exception? failure;
     for (final scheme in const ['http', 'https']) {
       final http = _directHttp(Uri(scheme: scheme, host: host, port: port));
+      final watch = Stopwatch()..start();
       try {
         final pong = await _session.callDevice(
           http,
@@ -211,14 +215,16 @@ final class MyJDownloaderTransport implements JdTransport {
           const [],
           timeout: _probeTimeout,
         );
-        if (pong == true) return (http: http, failure: null);
+        if (pong == true) {
+          return (http: http, took: watch.elapsed, failure: null);
+        }
         failure = ProtocolError('Ping answered $pong');
       } on Exception catch (error) {
         failure = error;
       }
       http.dio.close(force: true);
     }
-    return (http: null, failure: failure);
+    return (http: null, took: null, failure: failure);
   }
 
   /// Tries every address the device offers for a direct connection and
@@ -235,6 +241,7 @@ final class MyJDownloaderTransport implements JdTransport {
             reached: result.http == null
                 ? null
                 : Uri.parse(result.http!.dio.options.baseUrl),
+            took: result.took,
             failure: result.failure,
           );
         }),
