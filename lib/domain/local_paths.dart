@@ -50,12 +50,15 @@ String? localTargetOf(
 /// [server] the server.
 bool runsHere(ServerProfile server) => switch (server.connection) {
   TransmissionConnection(:final addresses) =>
-    addresses.isNotEmpty && _loopback(addresses.first.host),
-  JDownloaderLocalConnection(:final address) => _loopback(address.host),
+    addresses.isNotEmpty && isLoopback(addresses.first.host),
+  JDownloaderLocalConnection(:final address) => isLoopback(address.host),
   MyJDownloaderConnection() || DemoConnection() => false,
 };
 
-bool _loopback(String host) =>
+/// Whether a host is the device itself.
+///
+/// [host] the host of an address.
+bool isLoopback(String host) =>
     host == 'localhost' ||
     host == '127.0.0.1' ||
     host == '::1' ||
