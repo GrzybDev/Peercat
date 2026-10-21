@@ -47,6 +47,9 @@ final class TransmissionRpc {
   /// polls may mean it restarted.
   int get handshakes => _handshakes;
 
+  /// Whether the daemon speaks JSON-RPC 2.0 rather than the legacy dialect.
+  bool get jsonRpc => _active == .jsonRpc;
+
   /// Detects the dialect and reads the daemon's session settings.
   ///
   /// [fields] the snake_case session fields to read; the result always
@@ -89,19 +92,25 @@ final class TransmissionRpc {
   ///
   /// [method] the snake_case method name.
   /// [params] the snake_case parameters.
+  /// [timeout] how long to wait for the answer of a method that takes
+  /// longer than the connection's own limit.
   Future<Map<String, Object?>> send(
     String method, [
     Map<String, Object?> params = const {},
-  ]) async => (await sendAll([(method, params)])).single;
+    Duration? timeout,
+  ]) async => (await sendAll([(method, params)], timeout: timeout)).single;
 
   /// Calls several methods, in one HTTP request when the dialect allows.
   ///
   /// [calls] the calls, at least one; the results come in the same order.
   /// [optional] the positions of calls whose refusal by the daemon gives an
   /// empty result instead of failing them all.
+  /// [timeout] how long to wait for the answer, when longer than the
+  /// connection's own limit.
   Future<List<Map<String, Object?>>> sendAll(
     List<RpcCall> calls, {
     Set<int> optional = const {},
+    Duration? timeout,
   }) async {
     final tags = [for (final _ in calls) ++_lastTag];
     Map<String, Object?> result(int index, Object? response) {
@@ -121,6 +130,7 @@ final class TransmissionRpc {
             await _post(
               () => _envelope(call, tags[index]),
               readOnly: _readOnly([call]),
+              timeout: timeout,
             ),
           ),
       ];
@@ -130,6 +140,7 @@ final class TransmissionRpc {
         for (final (index, call) in calls.indexed) _envelope(call, tags[index]),
       ],
       readOnly: _readOnly(calls),
+      timeout: timeout,
     );
     if (response is! List) throw const ProtocolError('Batch without a list');
     final byTag = {
@@ -202,6 +213,7 @@ final class TransmissionRpc {
   Future<Object?> _post(
     Object Function() body, {
     required bool readOnly,
+    Duration? timeout,
   }) async {
     for (var attempt = 0; ; attempt++) {
       try {
@@ -212,6 +224,7 @@ final class TransmissionRpc {
           options: Options(
             responseType: .plain,
             contentType: Headers.jsonContentType,
+            receiveTimeout: timeout,
             headers: {if (_sessionId != null) _sessionHeader: _sessionId},
           ),
         );

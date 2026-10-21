@@ -15,6 +15,7 @@ import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/domain/server_settings.dart';
 
 import '../http/connection_failures.dart';
 import 'fixture_adapter.dart';
@@ -1199,6 +1200,105 @@ void main() {
       expect(snapshot.items, hasLength(2));
       await replay.finish();
     });
+  });
+
+  group('settings', () {
+    for (final daemon in _daemons) {
+      test('on ${daemon.version} reads every daemon option in bytes and '
+          "weekdays, changes some in the dialect's names, tests the port "
+          'and reports a blocklist that could not be fetched', () async {
+        final replay = _Replay(daemon, 'settings');
+        final client = replay.client;
+        final info = await client.connect();
+
+        final before = await client.settings();
+        await client.execute(
+          const SetDaemonOptions(
+            DaemonOptions(
+              downloadQueueSize: 4,
+              slowSchedule: true,
+              slowFrom: Duration(hours: 1),
+              slowUntil: Duration(hours: 7),
+              slowDays: {1, 2, 3, 4, 5},
+              slowDownloadLimit: 2000000,
+              encryption: .allowed,
+              blocklistUrl: 'http://127.0.0.1:9/blocklist.gz',
+            ),
+          ),
+        );
+        final after = await client.settings();
+        final ipv4 = await client.testPort(ipv6: false);
+        final ipv6 = await client.testPort(ipv6: true);
+        final update = client.execute(const UpdateBlocklist());
+        await expectLater(update, throwsA(isA<ServerError>()));
+        await client.execute(
+          SetDaemonOptions(
+            DaemonOptions(
+              downloadQueueSize: before.options.downloadQueueSize,
+              slowSchedule: before.options.slowSchedule,
+              slowFrom: before.options.slowFrom,
+              slowUntil: before.options.slowUntil,
+              slowDays: before.options.slowDays,
+              slowDownloadLimit: before.options.slowDownloadLimit,
+              encryption: before.options.encryption,
+              blocklistUrl: before.options.blocklistUrl,
+            ),
+          ),
+        );
+
+        expect(info.capabilities, contains(Capability.serverSettings));
+        final options = before.options;
+        expect(before.version, startsWith(daemon.version));
+        expect(before.jsonRpc, daemon.jsonRpc);
+        expect(before.configDir, '/config');
+        expect(options.downloadDir, '/downloads/complete');
+        expect(options.slowDownloadLimit, 50000);
+        expect(options.slowFrom, const Duration(hours: 9));
+        expect(options.slowUntil, const Duration(hours: 17));
+        expect(options.slowDays, {1, 2, 3, 4, 5, 6, 7});
+        expect(options.encryption, Encryption.preferred);
+        expect(options.cacheSizeMegabytes, 4);
+        expect(options.blocklistUrl, 'http://www.example.com/blocklist');
+        expect(options.utp, isFalse);
+        expect(options.doneScriptEnabled, isFalse);
+        expect(
+          options.defaultTrackers,
+          daemon == _v300 ? isNull : isEmpty,
+          reason: 'default trackers came with 4.0',
+        );
+        final set = replay.paramsOf('session_set').first;
+        String name(String snake) =>
+            daemon.name(snake, legacyName('session_set', snake));
+        expect(set, {
+          name('alt_speed_down'): 2000,
+          name('alt_speed_time_enabled'): true,
+          name('alt_speed_time_begin'): 60,
+          name('alt_speed_time_end'): 420,
+          name('alt_speed_time_day'): 62,
+          name('download_queue_size'): 4,
+          'encryption': daemon.jsonRpc ? 'allowed' : 'tolerated',
+          name('blocklist_url'): 'http://127.0.0.1:9/blocklist.gz',
+        });
+        expect(after.options.slowDays, {1, 2, 3, 4, 5});
+        expect(after.options.slowSchedule, isTrue);
+        expect(after.options.slowDownloadLimit, 2000000);
+        expect(after.options.downloadQueueSize, 4);
+        expect(after.options.encryption, Encryption.allowed);
+        expect(ipv4, PortCheck.closed);
+        expect(ipv6, PortCheck.unknown);
+        expect(
+          replay.paramsOf('port_test'),
+          daemon.jsonRpc
+              ? [
+                  {'ip_protocol': 'ipv4'},
+                  {'ip_protocol': 'ipv6'},
+                ]
+              : [<String, Object?>{}],
+          reason: 'IPv6 is asked from 4.1 on',
+        );
+        await replay.finish();
+      });
+    }
   });
 
   group('kept connections', () {

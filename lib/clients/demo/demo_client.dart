@@ -9,13 +9,15 @@ import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/domain/server_settings.dart';
 
 /// An invented server that runs inside Peercat, so the app can be tried
 /// without a server of one's own.
 ///
 /// Its transfers move on with time and obey commands; nothing leaves the
 /// device.
-final class DemoClient implements DownloadClient, CaptchaSource {
+final class DemoClient
+    implements DownloadClient, CaptchaSource, SettingsSource, PortTestSource {
   /// Creates the server.
   ///
   /// [serverId] the id of the server profile.
@@ -39,9 +41,58 @@ final class DemoClient implements DownloadClient, CaptchaSource {
   final _attention = <AttentionItem>[];
   DateTime? _lastPoll;
   var _paused = false;
-  var _alternativeSpeed = false;
-  int? _downloadLimit;
-  late int? _uploadLimit = server == .nas ? 5 * _megabyte : null;
+  int? _jdownloaderLimit;
+  late var _daemon = DaemonOptions(
+    downloadDir: '/mnt/data/downloads',
+    incompleteDirEnabled: server == .nas,
+    incompleteDir: '/mnt/data/downloads/.incomplete',
+    renamePartialFiles: true,
+    startAddedTorrents: true,
+    trashOriginalTorrentFiles: false,
+    cacheSizeMegabytes: 4,
+    downloadLimited: false,
+    downloadLimit: 10 * _megabyte,
+    uploadLimited: server == .nas,
+    uploadLimit: 5 * _megabyte,
+    slowMode: false,
+    slowDownloadLimit: 2 * _megabyte,
+    slowUploadLimit: 1500000,
+    slowSchedule: server == .nas,
+    slowFrom: const Duration(hours: 1),
+    slowUntil: const Duration(hours: 7),
+    slowDays: const {1, 2, 3, 4, 5},
+    downloadQueueEnabled: true,
+    downloadQueueSize: 3,
+    seedQueueEnabled: true,
+    seedQueueSize: 5,
+    stalledQueueEnabled: true,
+    stalledAfter: const Duration(minutes: 30),
+    ratioLimited: true,
+    ratioLimit: 2,
+    idleLimited: true,
+    idleLimit: const Duration(minutes: 30),
+    peerPort: 51413,
+    randomPortOnStart: false,
+    portForwarding: true,
+    encryption: .preferred,
+    peerExchange: true,
+    dht: true,
+    localPeerDiscovery: true,
+    utp: true,
+    peerLimit: 240,
+    peerLimitPerTorrent: 60,
+    blocklistEnabled: server == .nas,
+    blocklistUrl: 'https://lists.example.org/level1.gz',
+    doneScriptEnabled: server == .nas,
+    doneScript: '/opt/scripts/notify.sh',
+    addedScriptEnabled: false,
+    addedScript: '',
+    seedingDoneScriptEnabled: false,
+    seedingDoneScript: '',
+    defaultTrackers:
+        'udp://tracker.example.org:6969/announce\n'
+        'https://tracker.example.net/announce',
+  );
   var _nextId = 1000;
 
   static const _gigabyte = 1000000000;
@@ -84,6 +135,7 @@ final class DemoClient implements DownloadClient, CaptchaSource {
               .addMagnet,
               .addTorrentFile,
               .globalStartStop,
+              .serverSettings,
             }
           : const {
               .startStop,
@@ -133,11 +185,11 @@ final class DemoClient implements DownloadClient, CaptchaSource {
       stats: ServerStats(
         downloadRate: items.fold(0, (sum, item) => sum + item.downloadRate),
         uploadRate: items.fold(0, (sum, item) => sum + item.uploadRate),
-        downloadLimit: _alternativeSpeed ? 2 * _megabyte : _downloadLimit,
-        uploadLimit: _alternativeSpeed ? 1500000 : _uploadLimit,
+        downloadLimit: _slow ? _daemon.slowDownloadLimit : _downloadLimit,
+        uploadLimit: _slow ? _daemon.slowUploadLimit : _uploadLimit,
         normalDownloadLimit: _downloadLimit,
         normalUploadLimit: _uploadLimit,
-        alternativeSpeed: _isTorrents ? _alternativeSpeed : null,
+        alternativeSpeed: _isTorrents ? _slow : null,
         freeBytes: switch (server) {
           .nas => 1200 * _gigabyte,
           .seedbox => 418 * _gigabyte,
@@ -257,11 +309,26 @@ final class DemoClient implements DownloadClient, CaptchaSource {
         :final downloadBytesPerSecond,
         :final uploadBytesPerSecond,
       ):
-        _downloadLimit = downloadBytesPerSecond;
-        if (_isTorrents) _uploadLimit = uploadBytesPerSecond;
+        if (_isTorrents) {
+          _daemon = _daemon.merge(
+            DaemonOptions(
+              downloadLimited: downloadBytesPerSecond != null,
+              downloadLimit: downloadBytesPerSecond,
+              uploadLimited: uploadBytesPerSecond != null,
+              uploadLimit: uploadBytesPerSecond,
+            ),
+          );
+        } else {
+          _jdownloaderLimit = downloadBytesPerSecond;
+        }
       case SetAlternativeSpeed(:final enabled):
         _onlyTorrents(Capability.alternativeSpeed);
-        _alternativeSpeed = enabled;
+        _daemon = _daemon.merge(DaemonOptions(slowMode: enabled));
+      case SetDaemonOptions(:final options):
+        _onlyTorrents(Capability.serverSettings);
+        _daemon = _daemon.merge(options);
+      case UpdateBlocklist():
+        _onlyTorrents(Capability.serverSettings);
       case ControlDownloads(:final control):
         _paused = control != .start;
         if (_isTorrents) {
@@ -382,6 +449,39 @@ final class DemoClient implements DownloadClient, CaptchaSource {
 
   void _onlyTorrents(Capability capability) {
     if (!_isTorrents) throw Unsupported(capability);
+  }
+
+  bool get _slow => _daemon.slowMode ?? false;
+
+  int? get _downloadLimit => _isTorrents
+      ? (_daemon.downloadLimited ?? false ? _daemon.downloadLimit : null)
+      : _jdownloaderLimit;
+
+  int? get _uploadLimit => _isTorrents && (_daemon.uploadLimited ?? false)
+      ? _daemon.uploadLimit
+      : null;
+
+  @override
+  Future<ServerSettings> settings() async {
+    _onlyTorrents(Capability.serverSettings);
+    return DaemonSettings(
+      options: _daemon,
+      version: server == .nas ? '4.1.3' : '4.0.6',
+      rpcVersion: server == .nas ? '6.0.1' : '5.3.0',
+      jsonRpc: server == .nas,
+      blocklistSize: server == .nas ? 412803 : 0,
+      configDir: '/var/lib/transmission/.config/transmission-daemon',
+    );
+  }
+
+  @override
+  Future<PortCheck> testPort({required bool ipv6}) async {
+    _onlyTorrents(Capability.serverSettings);
+    return switch ((server, ipv6)) {
+      (_, false) => .open,
+      (.nas, true) => .closed,
+      _ => .unknown,
+    };
   }
 
   _Torrent _torrent(ItemId id) =>

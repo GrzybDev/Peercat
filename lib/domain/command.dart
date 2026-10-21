@@ -1,6 +1,8 @@
 import 'package:peercat/domain/item.dart';
+import 'package:peercat/domain/server_settings.dart';
 
 part 'hoster_commands.dart';
+part 'settings_commands.dart';
 part 'torrent_commands.dart';
 
 /// Something a client is asked to do.

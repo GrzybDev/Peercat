@@ -5,6 +5,7 @@ import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/domain/server_settings.dart';
 
 /// One connected download program, behind the same interface for every kind.
 ///
@@ -97,6 +98,21 @@ abstract interface class ChangeSource {
   /// Tells about each change; refused credentials end the stream with
   /// [Unauthorized].
   Stream<void> changes();
+}
+
+/// A client whose server's own settings can be read; they change through
+/// [DownloadClient.execute].
+abstract interface class SettingsSource {
+  /// Fetches the server's own settings.
+  Future<ServerSettings> settings();
+}
+
+/// A client whose server can tell whether peers reach its port.
+abstract interface class PortTestSource {
+  /// Asks the server whether peers on the internet reach its port.
+  ///
+  /// [ipv6] whether to test over IPv6 rather than IPv4.
+  Future<PortCheck> testPort({required bool ipv6});
 }
 
 /// Why a request to a server failed.

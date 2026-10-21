@@ -480,6 +480,8 @@ final class JDownloaderClient
         throw const Unsupported(.trackers);
       case SetTorrentOptions():
         throw const Unsupported(.itemSpeedLimits);
+      case SetDaemonOptions() || UpdateBlocklist():
+        throw const Unsupported(.serverSettings);
     }
   }
 

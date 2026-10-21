@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:meta/meta.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/http/server_http.dart';
+import 'package:peercat/clients/transmission/daemon_options.dart';
 import 'package:peercat/clients/transmission/torrent_fields.dart';
 import 'package:peercat/clients/transmission/transmission_rpc.dart';
 import 'package:peercat/domain/add_request.dart';
@@ -12,12 +13,14 @@ import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/domain/server_settings.dart';
 
 /// A Transmission daemon, version 3.00 or newer, in either RPC dialect.
 ///
 /// [connect] tries the addresses in order; the first that answers carries
 /// every later request.
-final class TransmissionClient implements DownloadClient {
+final class TransmissionClient
+    implements DownloadClient, SettingsSource, PortTestSource {
   /// Creates the client; [connect] must succeed before anything else.
   ///
   /// [serverId] the id of the server profile.
@@ -38,6 +41,11 @@ final class TransmissionClient implements DownloadClient {
   static const _v300 = 5002000;
   static const _v400 = 5003000;
   static const _v410Beta = 5004000;
+
+  // The daemon fetches a blocklist and asks a server about its port before
+  // it answers.
+  static const _blocklistWait = Duration(minutes: 3);
+  static const _portTestWait = Duration(minutes: 1);
 
   // "recently_active" covers 60 s, so a longer gap could miss removals.
   static const _deltaWindow = Duration(seconds: 45);
@@ -361,12 +369,48 @@ final class TransmissionClient implements DownloadClient {
     SetAlternativeSpeed(:final enabled) => _setSession({
       'alt_speed_enabled': enabled,
     }),
+    SetDaemonOptions(:final options) => _setSession(
+      daemonValues(options, jsonRpc: _rpc.jsonRpc, speedUnit: _speedUnit),
+    ),
+    UpdateBlocklist() => _rpc.send(
+      'blocklist_update',
+      const {},
+      _blocklistWait,
+    ),
     ControlDownloads(:final control) => _controlAll(control),
     LinksCommand() => throw const Unsupported(.links),
     MoveToDownloadList() => throw const Unsupported(.linkGrabber),
     SolveCaptcha() || SkipCaptcha() => throw const Unsupported(.captchas),
     AnswerDialog() => throw const Unsupported(.dialogs),
   };
+
+  @override
+  Future<DaemonSettings> settings() async {
+    final session = await _rpc.send('session_get', {
+      'fields': daemonFields(since400: _version >= _v400),
+    });
+    return daemonSettingsOf(
+      session,
+      jsonRpc: _rpc.jsonRpc,
+      speedUnit: _speedUnit,
+    );
+  }
+
+  // Before 4.1 the daemon tests over whichever protocol its system picks.
+  @override
+  Future<PortCheck> testPort({required bool ipv6}) async {
+    final chooses = _version >= _v410Beta;
+    if (ipv6 && !chooses) return .unknown;
+    try {
+      final result = await _rpc.send('port_test', {
+        if (chooses) 'ip_protocol': ipv6 ? 'ipv6' : 'ipv4',
+      }, _portTestWait);
+      return result['port_is_open'] == true ? .open : .closed;
+    } on ServerError {
+      // The daemon reports failure when it has no address of that kind.
+      return .unknown;
+    }
+  }
 
   @override
   Future<AddResult> add(AddRequest request) async {
@@ -448,6 +492,7 @@ final class TransmissionClient implements DownloadClient {
         .seedLimits,
         .globalSpeedLimits,
         .alternativeSpeed,
+        .serverSettings,
         .freeSpace,
         .addMagnet,
         .addTorrentFile,
@@ -735,8 +780,7 @@ final class TransmissionClient implements DownloadClient {
     await _act('torrent_set', [id], {'tracker_list': text});
   }
 
-  int _kilo(int bytesPerSecond) =>
-      max(1, (bytesPerSecond / _speedUnit).round());
+  int _kilo(int bytesPerSecond) => daemonSpeed(bytesPerSecond, _speedUnit);
 }
 
 typedef _Tracker = ({int id, int tier, String announce});
