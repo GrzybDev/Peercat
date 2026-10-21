@@ -416,6 +416,13 @@
     }
   },
   "addByAddress": "Add by address",
+  "qrScan": "Scan a QR code",
+  "qrSource": "Scan QR",
+  "qrSourceHint": "A magnet link or addresses",
+  "qrHint": "A magnet link or addresses",
+  "qrTorch": "Flashlight",
+  "qrDenied": "Peercat needs the camera to read the code. It can be allowed in the app's settings.",
+  "qrNoCamera": "This device has no camera",
   "next": "Next",
   "fieldName": "Name",
   "fieldAddresses": "Addresses, in the order they are tried",

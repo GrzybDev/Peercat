@@ -5,6 +5,13 @@
     <!-- Live mode, which the user turns on. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <!-- Asked for only when the user scans a QR code. The permission alone
+         would make a back camera with autofocus required, and Google Play
+         would hide Peercat from devices without one. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
     <!-- Restored backups cannot unwrap the secure storage's Keystore keys, so
          its secrets are never backed up; settings are cheap to make again. -->
     <application
@@ -38,6 +45,10 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
+        <activity
+            android:name=".QrScanActivity"
+            android:exported="false"
+            android:theme="@style/QrScanTheme"/>
         <!-- One alias per kind of link or file, which MainActivity switches off
              with the kind. -->
         <activity-alias

@@ -20,7 +20,9 @@ import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/intake_item.dart';
 import 'package:peercat/features/add/add_input.dart';
 import 'package:peercat/features/add/add_review.dart';
+import 'package:peercat/features/add/qr_scan.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat/platform/mobile/qr_scanner.dart';
 
 /// What the system handed over, ready for the review.
 final class const AddIntake({
@@ -76,7 +78,7 @@ class AddPage extends ConsumerStatefulWidget {
   ConsumerState<AddPage> createState() => _AddPageState();
 }
 
-enum _Source { paste, file, list }
+enum _Source { paste, scan, file, list }
 
 class _AddPageState extends ConsumerState<AddPage> {
   final _text = TextEditingController();
@@ -109,9 +111,12 @@ class _AddPageState extends ConsumerState<AddPage> {
     _parse();
   }
 
-  Future<void> _paste() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final text = data?.text;
+  Future<void> _paste() async =>
+      _append((await Clipboard.getData(Clipboard.kTextPlain))?.text);
+
+  Future<void> _scan() async => _append(await scanQr(context, ref));
+
+  void _append(String? text) {
     if (text == null || text.isEmpty) return;
     _text.text = _text.text.isEmpty ? text : '${_text.text}\n$text';
   }
@@ -218,6 +223,7 @@ class _AddPageState extends ConsumerState<AddPage> {
                 selected: null,
                 onSelected: (source) => unawaited(switch (source) {
                   .paste => _paste(),
+                  .scan => _scan(),
                   .file => _pick(),
                   .list => _pick(extensions: const ['txt']),
                 }),
@@ -228,6 +234,13 @@ class _AddPageState extends ConsumerState<AddPage> {
                     title: strings.pasteLinks,
                     subtitle: strings.pasteHint,
                   ),
+                  if (ref.watch(qrScannerProvider) != null)
+                    Choice(
+                      value: .scan,
+                      icon: Symbols.qr_code_scanner_rounded,
+                      title: strings.qrSource,
+                      subtitle: strings.qrSourceHint,
+                    ),
                   Choice(
                     value: .file,
                     icon: Symbols.upload_file_rounded,

@@ -69,8 +69,9 @@ what they refer to, which does not mean that their owners endorse Peercat.
 - Licence: Apache-2.0 (see "Apache License 2.0")
 - Copyright: Copyright The Android Open Source Project
 - Builds: Android
-- Use: Android's support libraries, compiled into the app; among them WorkManager 2.11.2 for the background checks and
-  DataStore, which keeps the settings. The Protocol Buffers code inside DataStore has an entry of its own.
+- Use: Android's support libraries, compiled into the app; among them WorkManager 2.11.2 for the background checks,
+  CameraX 1.4.2 for the QR code scanner and DataStore, which keeps the settings. The Protocol Buffers code inside
+  DataStore has an entry of its own.
 
 ### Protocol Buffers (in AndroidX DataStore)
 
@@ -186,6 +187,25 @@ Software License 1.0, which asks no notice for compiled code.
 - Copyright: Copyright KeepSafe Software, Inc.
 - Builds: Android
 - Use: loading Flutter's native libraries for Flutter's Android embedding, compiled into the app.
+
+### ZXing
+
+- Website: https://github.com/zxing/zxing
+- Version: 3.5.4
+- Maven group: `com.google.zxing`
+- Licence: Apache-2.0 (see "Apache License 2.0")
+- Copyright: Copyright ZXing authors
+- Builds: Android
+- Use: decoding the QR codes that the camera sees, compiled into the app.
+
+### AutoValue annotations
+
+- Website: https://github.com/google/auto
+- Maven group: `com.google.auto.value`
+- Licence: Apache-2.0 (see "Apache License 2.0")
+- Copyright: Copyright Google LLC
+- Builds: Android
+- Use: annotations that CameraX depends on, compiled into the app.
 
 ### desugar_jdk_libs
 
@@ -318,13 +338,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ### Apache License 2.0
 
-Applies to Material Symbols, the JNI declarations in jni, AndroidX, the Kotlin standard library with the code from GWT
-and Guava in it, kotlinx.coroutines and kotlinx.serialization, JetBrains annotations, Gson, Error Prone annotations,
-Tink, JSR 305 annotations, Guava ListenableFuture, JSpecify, Okio and ReLinker. None of the Maven libraries and Dart
-packages that bring them contains a NOTICE file. The copyright lines are those of these projects' licence files and
-source headers, without the years where the headers' years vary, and the component each belongs to is given in
-brackets; JSR 305 annotations name no copyright holder. The text is that of the `LICENSE.txt` that each AndroidX
-library carries:
+Applies to Material Symbols, the JNI declarations in jni, AndroidX, the Kotlin standard library with the code
+from GWT and Guava in it, kotlinx.coroutines and kotlinx.serialization, JetBrains annotations, Gson, Error Prone
+annotations, Tink, JSR 305 annotations, Guava ListenableFuture, JSpecify, Okio, ReLinker, ZXing and AutoValue
+annotations. None of the Maven libraries and Dart packages that bring them contains a NOTICE file. The
+copyright lines are those of these projects' licence files and source headers, without the years where the
+headers' years vary, and the component each belongs to is given in brackets; JSR 305 annotations name no
+copyright holder. The text is that of the `LICENSE.txt` that each AndroidX library carries:
 
 ```text
 Copyright 2023 Google and Tim Maffett (Material Symbols)
@@ -342,6 +362,8 @@ Copyright (C) 2007 The Guava Authors (Guava ListenableFuture)
 Copyright The JSpecify Authors (JSpecify)
 Copyright Square, Inc. (Okio)
 Copyright KeepSafe Software, Inc. (ReLinker)
+Copyright ZXing authors (ZXing)
+Copyright Google LLC (AutoValue annotations)
 
                                  Apache License
                            Version 2.0, January 2004

@@ -26,6 +26,7 @@ class MainActivity : FlutterActivity() {
     private var dartReady = false
     private val pending = mutableListOf<Pair<String, Any>>()
     private val copier = Executors.newSingleThreadExecutor()
+    private var scanning: MethodChannel.Result? = null
 
     // While live mode runs, its engine outlives the screen and comes back to
     // the next one.
@@ -71,6 +72,31 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, LiveMode.CHANNEL).setMethodCallHandler { call, result ->
             LiveMode.handle(context, flutterEngine, call, result)
         }
+        MethodChannel(messenger, SCAN_CHANNEL).setMethodCallHandler { call, result ->
+            when {
+                call.method != "scan" -> result.notImplemented()
+                scanning != null -> result.error("busy", "A scan is open", null)
+                else -> {
+                    scanning = result
+                    val texts = call.arguments<Map<String, String>>().orEmpty()
+                    startActivityForResult(
+                        Intent(this, QrScanActivity::class.java).apply {
+                            for ((key, value) in texts) putExtra(key, value)
+                        },
+                        SCAN_REQUEST,
+                    )
+                }
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != SCAN_REQUEST) return super.onActivityResult(requestCode, resultCode, data)
+        scanning?.success(
+            if (resultCode == RESULT_OK) data?.getStringExtra(QrScanActivity.EXTRA_TEXT) else null,
+        )
+        scanning = null
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -251,6 +277,8 @@ class MainActivity : FlutterActivity() {
         private var readyEngine: FlutterEngine? = null
 
         private const val CHANNEL = "dev.grzyb.peercat/system"
+        private const val SCAN_CHANNEL = "dev.grzyb.peercat/qr"
+        private const val SCAN_REQUEST = 7301
         private const val STALE_MS = 24 * 60 * 60 * 1000L
         private const val BUFFER = 64 * 1024
         // Torrents and link containers are small; a larger stream is no such file.
