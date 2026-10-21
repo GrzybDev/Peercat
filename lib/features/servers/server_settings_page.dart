@@ -23,7 +23,7 @@ import 'package:peercat/l10n/app_localizations.dart';
 /// A part of a server's settings: a page of its own on a phone, an entry of
 /// the side list on a desktop.
 enum SettingsPart {
-  /// A daemon's `.part` files and starting.
+  /// A daemon's folders, `.part` files and starting.
   downloading;
 
   /// The parts a server's settings have.

@@ -1643,13 +1643,28 @@
   "serverConnectionAndLook": "Connection and look of the server",
   "serverConnectionAndLookHint": "Addresses, sign-in, colour, path mapping",
   "daemonDownloading": "Downloading",
+  "incompleteIn": "unfinished in {folder}",
+  "@incompleteIn": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
   "partFiles": ".part files",
+  "defaultFolder": "Default folder",
+  "defaultFolderNote": "Every torrent added without a folder of its own goes to the default folder, also from other apps.",
+  "incompleteFolder": "Folder for unfinished files",
+  "incompleteFolderHint": "files being downloaded are kept apart",
   "partExtension": ".part extension",
   "partExtensionHint": "for unfinished files",
   "startAdded": "Start added torrents",
   "startAddedHint": "new torrents start at once",
   "trashTorrents": ".torrent files to the trash",
   "trashTorrentsHint": "once added from the watched folder",
+  "diskCache": "Disk cache",
+  "diskCacheHint": "a larger one spares the server's disk",
+  "pathNotAbsolute": "A full path from the root of the server's disk",
   "noTotals": "This server does not report what it moved in all.",
   "rowDownloaded": "Downloaded",
   "rowUploaded": "Uploaded",

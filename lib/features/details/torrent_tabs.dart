@@ -10,6 +10,7 @@ import 'package:peercat/app/theme/typography.dart';
 import 'package:peercat/app/widgets/choice_tiles.dart';
 import 'package:peercat/app/widgets/live_values.dart';
 import 'package:peercat/app/widgets/motion.dart';
+import 'package:peercat/app/widgets/number_stepper.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/data/preferences.dart';
@@ -1553,7 +1554,7 @@ class TorrentOptionsEditor extends ConsumerWidget {
         GroupCard(
           children: [
             if (idleMode == .custom)
-              _StepperRow(
+              StepperRow(
                 icon: Symbols.timer_off_rounded,
                 title: strings.idleTime,
                 stepper: NumberStepper(
@@ -1570,7 +1571,7 @@ class TorrentOptionsEditor extends ConsumerWidget {
                   ),
                 ),
               ),
-            _StepperRow(
+            StepperRow(
               icon: Symbols.groups_rounded,
               title: strings.factPeerLimit,
               stepper: NumberStepper(
@@ -1588,29 +1589,6 @@ class TorrentOptionsEditor extends ConsumerWidget {
       ],
     );
   }
-}
-
-class _StepperRow extends StatelessWidget {
-  const new({required this.icon, required this.title, required this.stepper});
-
-  final IconData icon;
-  final String title;
-  final Widget stepper;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-    child: Row(
-      spacing: 12,
-      children: [
-        Icon(icon),
-        Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleSmall),
-        ),
-        stepper,
-      ],
-    ),
-  );
 }
 
 /// What the details show until the first answer arrives.
