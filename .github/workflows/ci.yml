@@ -41,8 +41,10 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed .
+      - name: Check that the generated platform and store texts are current
+        run: dart run tool/platform_texts.dart --check
       - name: Check that the checkout is the FOSS variant
         run: dart run tool/variant.dart check
       - run: flutter analyze
@@ -90,6 +92,11 @@ jobs:
 
       - name: Check the APKs
         run: dart run tool/apk_check.dart build/app/outputs/flutter-apk/app-*-foss-release.apk
+
+      - name: Scan the APKs as F-Droid does
+        run: |
+          python3 -m pip install --user --quiet fdroidserver==2.4.5
+          ~/.local/bin/fdroid scanner --exit-code build/app/outputs/flutter-apk/app-*-foss-release.apk
 
       - name: Compare the sizes with their targets
         run: |

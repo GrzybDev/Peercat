@@ -11,11 +11,18 @@ Map<String, Object?> _arb(String locale) =>
         as Map<String, Object?>;
 
 void main() {
-  test('the Linux files carry the texts of the ARB files', () {
-    final files = platformFiles({'en': _arb('en'), 'pl': _arb('pl')});
+  test('the Linux files and the store texts carry the texts of the ARB '
+      'files, the short descriptions within the 80 characters of F-Droid', () {
+    final files = platformFiles(
+      {'en': _arb('en'), 'pl': _arb('pl')},
+      buildNumber: pubspecBuildNumber(File('pubspec.yaml').readAsStringSync()),
+    );
 
     for (final MapEntry(key: path, value: content) in files.entries) {
       expect(File(path).readAsStringSync(), content, reason: path);
+      if (path.endsWith('short_description.txt')) {
+        expect(content.trim().length, lessThanOrEqualTo(80), reason: path);
+      }
     }
   });
 
@@ -26,10 +33,16 @@ void main() {
       'appDescription': 'Sees <all> & C:\\ drives$suffix.',
       'appKeywords': 'cat;$suffix;',
       'appAbout': 'More & <more>$suffix',
+      'appFeatures': '• Cats$suffix',
+      'appPrivacy': 'Nothing$suffix',
+      'whatsNew': 'First$suffix',
       'fileTypeContainer': 'Box <$suffix>',
     };
 
-    final files = platformFiles({'xx': texts(' xx'), 'en': texts('')});
+    final files = platformFiles({
+      'xx': texts(' xx'),
+      'en': texts(''),
+    }, buildNumber: 7);
     final desktop = files['linux/packaging/dev.grzyb.peercat.desktop']!;
     final mime = files['linux/packaging/dev.grzyb.peercat.xml']!;
     final metainfo = files['linux/packaging/dev.grzyb.peercat.metainfo.xml']!;
@@ -63,6 +76,17 @@ void main() {
         '    <p>More &amp; &lt;more&gt;</p>',
         '    <p xml:lang="xx">More &amp; &lt;more&gt; xx</p>',
       ]),
+    );
+    const store = 'fastlane/metadata/android/en-US';
+    expect(
+      files['$store/full_description.txt'],
+      'More & <more>\n\n• Cats\n\nNothing\n',
+    );
+    expect(files['$store/changelogs/2007.txt'], 'First\n');
+    expect(
+      files.keys.where((path) => path.contains('changelogs')),
+      hasLength(3),
+      reason: 'one per ABI, and no store locale for xx',
     );
   });
 }

@@ -1,0 +1,1 @@
+Watches downloads and manages the programs that do them.

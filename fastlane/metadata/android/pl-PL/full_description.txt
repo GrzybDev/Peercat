@@ -1,0 +1,11 @@
+Peercat pokazuje, co pobierają Transmission i JDownloader 2 na komputerze i serwerach: postęp, prędkości i to, co wymaga uwagi. Dodaje linki magnet, pliki .torrent i kontenery z linkami, wstrzymuje i wznawia pobieranie, ogranicza prędkości i powiadamia o ukończonych pobraniach i problemach.
+
+• Jeden pulpit dla wszystkich serwerów: prędkości, pobierane pliki i to, co wymaga uwagi
+• Transfery z filtrami, szczegółami, plikami, uczestnikami i trackerami
+• Linki magnet, pliki .torrent, linki z hostingów i kontenery z linkami, sprawdzane przed dodaniem
+• Kody captcha, ukończone pobrania i błędy jako powiadomienia i w jednej kolejce
+• Ustawienia serwerów, limity prędkości i harmonogram Trybu ograniczonego
+• Serwery znalezione w sieci lokalnej albo przeniesione z komputera kodem QR
+• Wersje na Windows i Linuksa z ikoną w zasobniku
+
+Peercat niczego nie zbiera. Profile serwerów, hasła i ustawienia zostają na urządzeniu, a Peercat łączy się tylko z podanymi serwerami, z urządzeniami sieci lokalnej podczas szukania w niej serwerów i, jeśli tak wybrano, z My.JDownloader.

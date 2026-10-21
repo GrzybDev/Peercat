@@ -1,0 +1,11 @@
+Peercat shows what Transmission and JDownloader 2 download on computers and servers: progress, speeds and what needs attention. It adds magnet links, torrent files and link containers, pauses and resumes downloads, limits speeds and notifies when downloads finish or run into problems.
+
+• One dashboard for every server: speeds, what downloads and what needs attention
+• Transfers with filters, details, files, peers and trackers
+• Magnet links, torrent files, file-host links and link containers, reviewed before they are added
+• Captchas, finished downloads and errors as notifications and in one queue
+• Server settings, speed limits and the schedule of the slow mode
+• Servers found in the local network, or moved from a computer with a QR code
+• Versions for Windows and Linux with a tray icon
+
+Peercat collects nothing. Server profiles, passwords and settings stay on the device, and Peercat talks only to the servers it is given, to the local network when asked to search it, and, when chosen, to My.JDownloader.

@@ -206,13 +206,19 @@ jobs:
           path: build/symbols
           if-no-files-found: error
 
+  # F-Droid rebuilds these APKs from the recipe in fdroid/ and publishes them
+  # only when they match byte for byte. Flutter writes the project's path
+  # into them, so they build where F-Droid builds, one ABI at a time as its
+  # recipe does.
   android:
     name: Android APKs
     needs: [checks, version]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      APP: /home/vagrant/build/dev.grzyb.peercat
+      FLUTTER_ROOT: /home/vagrant/build/srclib/flutter
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -223,10 +229,15 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - name: Place the checkout and Flutter where F-Droid builds
+        run: |
+          sudo mkdir -p /home/vagrant/build/srclib
+          sudo chown -R "$USER" /home/vagrant
+          cp -a "$GITHUB_WORKSPACE" "$APP"
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" \
+            https://github.com/flutter/flutter.git "$FLUTTER_ROOT"
+          echo "$FLUTTER_ROOT/bin" >> "$GITHUB_PATH"
+          echo "PUB_CACHE=$APP/.pub-cache" >> "$GITHUB_ENV"
 
       - name: Install the NDK Flutter asks for
         run: |
@@ -250,15 +261,24 @@ jobs:
           } > "$RUNNER_TEMP/key.properties"
           echo "PEERCAT_KEY_PROPERTIES=$RUNNER_TEMP/key.properties" >> "$GITHUB_ENV"
 
-      - run: >-
-          flutter build apk --release --flavor foss --split-per-abi
-          --split-debug-info=build/symbols
+      - name: Build the APKs as the F-Droid recipe does
+        working-directory: ${{ env.APP }}
+        run: |
+          flutter config --no-analytics
+          flutter pub get --enforce-lockfile
+          mkdir -p "$RUNNER_TEMP/apks"
+          for platform in android-arm android-arm64 android-x64; do
+            flutter build apk --release --flavor foss --split-per-abi \
+              --split-debug-info=build/symbols --target-platform "$platform"
+            mv build/app/outputs/flutter-apk/app-*-foss-release.apk "$RUNNER_TEMP/apks/"
+          done
 
       - name: Check the APKs
-        run: dart run tool/apk_check.dart build/app/outputs/flutter-apk/app-*-foss-release.apk
+        working-directory: ${{ env.APP }}
+        run: dart run tool/apk_check.dart "$RUNNER_TEMP"/apks/*.apk
 
       - name: Check the licences
-        working-directory: android
+        working-directory: ${{ env.APP }}/android
         run: |
           ./gradlew -q :app:dependencies --configuration fossReleaseRuntimeClasspath > ../build/gradle-dependencies.txt
           cd .. && dart run tool/licences.dart build/gradle-dependencies.txt
@@ -275,7 +295,7 @@ jobs:
       - name: Name the APKs
         run: |
           mkdir dist
-          for apk in build/app/outputs/flutter-apk/app-*-foss-release.apk; do
+          for apk in "$RUNNER_TEMP"/apks/app-*-foss-release.apk; do
             abi="$(basename "$apk" | sed 's/^app-\(.*\)-foss-release\.apk$/\1/')"
             cp "$apk" "dist/Peercat-$VERSION-android-$abi.apk"
           done
@@ -291,7 +311,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: symbols-android
-          path: build/symbols
+          path: ${{ env.APP }}/build/symbols
           if-no-files-found: error
 
   publish:

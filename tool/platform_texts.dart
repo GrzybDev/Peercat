@@ -1,5 +1,6 @@
-// Writes the Linux desktop entry, MIME types and AppStream metadata with
-// their texts taken from the ARB files, which must exist before Dart runs.
+// Writes the Linux desktop entry, MIME types and AppStream metadata, and the
+// store texts that F-Droid reads, with the texts of the ARB files. The files
+// are committed, as the builds and the store read them without running Dart.
 //
 // Usage: dart run tool/platform_texts.dart [--check]
 // With --check it changes nothing and fails when a file is out of date.
@@ -13,10 +14,22 @@ const _id = 'dev.grzyb.peercat';
 const _base = 'en';
 const _generated = 'Generated from lib/l10n by tool/platform_texts.dart.';
 
+// The store's names of the app's locales.
+const _storeLocales = {'en': 'en-US', 'pl': 'pl-PL'};
+
+// The ABIs' digits of the Android version codes, as android/app/build.gradle.kts
+// gives them.
+const _abiCodes = [1, 2, 4];
+
 /// The generated files by their path in the repository.
 ///
 /// [texts] the ARB texts by locale and key; the base locale is `en`.
-Map<String, String> platformFiles(Map<String, Map<String, Object?>> texts) {
+/// [buildNumber] the build number of pubspec.yaml, which names the
+/// changelogs of the version.
+Map<String, String> platformFiles(
+  Map<String, Map<String, Object?>> texts, {
+  required int buildNumber,
+}) {
   final locales = [
     _base,
     ...texts.keys.where((l) => l != _base).toList()..sort(),
@@ -35,6 +48,20 @@ Map<String, String> platformFiles(Map<String, Map<String, Object?>> texts) {
       summary: each('appDescription'),
       about: each('appAbout'),
     ),
+    for (final locale in locales)
+      if (_storeLocales[locale] case final store?) ...{
+        'fastlane/metadata/android/$store/title.txt': 'Peercat\n',
+        'fastlane/metadata/android/$store/short_description.txt':
+            '${texts[locale]!['appDescription']}\n',
+        'fastlane/metadata/android/$store/full_description.txt': [
+          for (final key in ['appAbout', 'appFeatures', 'appPrivacy'])
+            '${texts[locale]![key]}\n',
+        ].join('\n'),
+        for (final abi in _abiCodes)
+          'fastlane/metadata/android/$store/changelogs/'
+                  '${abi * 1000 + buildNumber}.txt':
+              '${texts[locale]!['whatsNew']}\n',
+      },
   };
 }
 
@@ -132,6 +159,13 @@ String _desktopValue(String value) => value
     .replaceAll('\n', r'\n')
     .replaceAll('\t', r'\t');
 
+/// Returns the build number after the `+` of pubspec.yaml's version.
+///
+/// [pubspec] the text of pubspec.yaml.
+int pubspecBuildNumber(String pubspec) => int.parse(
+  RegExp(r'^version: [^+\s]+\+(\d+)', multiLine: true).firstMatch(pubspec)![1]!,
+);
+
 /// Writes the files, or with `--check` reports those out of date.
 ///
 /// [arguments] the command line.
@@ -146,11 +180,16 @@ void main(List<String> arguments) {
   final stale = <String>[];
   for (final MapEntry(key: path, value: content) in platformFiles(
     texts,
+    buildNumber: pubspecBuildNumber(File('pubspec.yaml').readAsStringSync()),
   ).entries) {
     final file = File(path);
     if (file.existsSync() && file.readAsStringSync() == content) continue;
     stale.add(path);
-    if (!check) file.writeAsStringSync(content);
+    if (!check) {
+      file
+        ..createSync(recursive: true)
+        ..writeAsStringSync(content);
+    }
   }
   if (check && stale.isNotEmpty) {
     stderr.writeln(
