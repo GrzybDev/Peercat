@@ -27,15 +27,57 @@ sealed class AddRequest {
   final Set<String> labels;
 }
 
-/// Adds a magnet link.
-final class AddMagnet extends AddRequest {
+/// Adds a torrent, with the choices only a torrent has.
+sealed class AddTorrent extends AddRequest {
   /// Creates the request.
   ///
-  /// [magnet] the link.
+  /// [priority] how strongly the torrent competes for bandwidth, or null
+  /// for the server's own choice.
+  /// [peerLimit] the most peers connected, or null for the server's default.
+  /// [queueFirst] whether the torrent goes to the top of its queue.
   /// [destination] the folder to download to.
   /// [startPaused] whether the torrent waits instead of starting.
   /// [labels] the labels the torrent gets.
-  const new(this.magnet, {super.destination, super.startPaused, super.labels});
+  const new({
+    this.priority,
+    this.peerLimit,
+    this.queueFirst = false,
+    super.destination,
+    super.startPaused,
+    super.labels,
+  });
+
+  /// How strongly the torrent competes for bandwidth, or null for the
+  /// server's own choice.
+  final TorrentPriority? priority;
+
+  /// The most peers connected, or null for the server's default.
+  final int? peerLimit;
+
+  /// Whether the torrent goes to the top of its queue.
+  final bool queueFirst;
+}
+
+/// Adds a magnet link.
+final class AddMagnet extends AddTorrent {
+  /// Creates the request.
+  ///
+  /// [magnet] the link.
+  /// [priority] how strongly the torrent competes for bandwidth.
+  /// [peerLimit] the most peers connected.
+  /// [queueFirst] whether the torrent goes to the top of its queue.
+  /// [destination] the folder to download to.
+  /// [startPaused] whether the torrent waits instead of starting.
+  /// [labels] the labels the torrent gets.
+  const new(
+    this.magnet, {
+    super.priority,
+    super.peerLimit,
+    super.queueFirst,
+    super.destination,
+    super.startPaused,
+    super.labels,
+  });
 
   /// The link.
   final Uri magnet;
@@ -43,17 +85,23 @@ final class AddMagnet extends AddRequest {
 
 /// Adds a torrent from the contents of a `.torrent` file read on this device,
 /// so the server does not need access to the file.
-final class AddTorrentFile extends AddRequest {
+final class AddTorrentFile extends AddTorrent {
   /// Creates the request.
   ///
   /// [metainfo] the bytes of the `.torrent` file.
   /// [unwantedFiles] the indexes of files not to download.
+  /// [priority] how strongly the torrent competes for bandwidth.
+  /// [peerLimit] the most peers connected.
+  /// [queueFirst] whether the torrent goes to the top of its queue.
   /// [destination] the folder to download to.
   /// [startPaused] whether the torrent waits instead of starting.
   /// [labels] the labels the torrent gets.
   const new(
     this.metainfo, {
     this.unwantedFiles = const {},
+    super.priority,
+    super.peerLimit,
+    super.queueFirst,
     super.destination,
     super.startPaused,
     super.labels,

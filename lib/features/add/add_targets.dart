@@ -124,6 +124,16 @@ final class const AddChoices({
 
   /// The links of a links group to leave out.
   final Set<Uri> skippedLinks = const {},
+
+  /// How strongly a torrent competes for bandwidth, or null for the
+  /// server's own choice.
+  final TorrentPriority? priority,
+
+  /// The most peers of a torrent, or null for the server's default.
+  final int? peerLimit,
+
+  /// Whether a torrent goes to the top of its queue.
+  final bool queueFirst = false,
 }) {
   /// Creates the choices.
   this;
@@ -134,6 +144,9 @@ final class const AddChoices({
   AddRequest requestFor(AddGroup group) => switch (group) {
     MagnetGroup(:final link) => AddMagnet(
       link,
+      priority: priority,
+      peerLimit: peerLimit,
+      queueFirst: queueFirst,
       destination: destination,
       startPaused: !start,
       labels: labels,
@@ -141,6 +154,9 @@ final class const AddChoices({
     TorrentGroup(:final file) => AddTorrentFile(
       file.bytes,
       unwantedFiles: unwantedFiles,
+      priority: priority,
+      peerLimit: peerLimit,
+      queueFirst: queueFirst,
       destination: destination,
       startPaused: !start,
       labels: labels,

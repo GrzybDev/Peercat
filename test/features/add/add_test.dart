@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/app.dart';
 import 'package:peercat/data/app_settings.dart';
@@ -224,6 +225,42 @@ not-a-link ftp:/broken mailto:someone@example.org
     expect(container.read(folderHistoryProvider)['nas'], ['/data/films']);
     expect(container.read(settingsProvider).startRightAway, isFalse);
     expect(find.text('Review and add'), findsNothing);
+  });
+
+  testWidgets('a torrent goes with the priority, peer limit and queue place '
+      'chosen in the review', (tester) async {
+    await _phone(tester);
+    final clients = _clients();
+    final container = await pumpPeercat(
+      tester,
+      profiles: _servers,
+      factory: FakeClientFactory(clients),
+    );
+    container
+        .read(routerProvider)
+        .go('/add', extra: 'magnet:?xt=urn:btih:$_hash&dn=Alpha');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next: review'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('High'));
+    await tester.tap(find.text('High'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Advanced'));
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('First in the queue'));
+    expect(find.text('default from NAS'), findsOneWidget);
+    await tester.tap(find.byIcon(Symbols.add_rounded).last);
+    await tester.tap(find.text('First in the queue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    final request = clients['nas']!.added.single as AddMagnet;
+    expect(request.priority, TorrentPriority.high);
+    expect(request.peerLimit, 5);
+    expect(request.queueFirst, isTrue);
   });
 
   testWidgets('a torrent the server already has offers only the trackers it '

@@ -10,6 +10,7 @@ import 'package:peercat/app/theme/typography.dart';
 import 'package:peercat/app/widgets/choice_tiles.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/motion.dart';
+import 'package:peercat/app/widgets/number_stepper.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/core/format.dart';
@@ -410,6 +411,10 @@ final class _Draft {
   Set<String> labels = const {};
   Set<int> unwanted = const {};
   Set<Uri> skipped = const {};
+  TorrentPriority? priority;
+  int? peerLimit;
+  bool queueFirst = false;
+  bool advanced = false;
   bool folderTouched = false;
   (ServerProfile, ItemId)? duplicate;
   Future<ItemDetails>? existing;
@@ -444,6 +449,9 @@ final class _Draft {
     packageName: _text(packageName),
     archivePassword: _text(password),
     skippedLinks: skipped,
+    priority: priority,
+    peerLimit: peerLimit,
+    queueFirst: queueFirst,
   );
 
   static String? _text(TextEditingController controller) {
@@ -691,6 +699,33 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
           labels: _draft.labels,
           onChanged: (labels) => _update(() => _draft.labels = labels),
         ),
+    ];
+    // On a phone the options follow the list of files.
+    final options = <Widget>[
+      if (group is MagnetGroup || group is TorrentGroup) ...[
+        Overline(strings.priority),
+        ChoiceTiles<TorrentPriority>(
+          selected: _draft.priority ?? .normal,
+          onSelected: (priority) => _update(() => _draft.priority = priority),
+          choices: [
+            Choice(
+              value: .low,
+              icon: Symbols.south_rounded,
+              title: strings.priorityLow,
+            ),
+            Choice(
+              value: .normal,
+              icon: Symbols.remove_rounded,
+              title: strings.priorityNormal,
+            ),
+            Choice(
+              value: .high,
+              icon: Symbols.north_rounded,
+              title: strings.priorityHigh,
+            ),
+          ],
+        ),
+      ],
       SwitchListTile(
         contentPadding: const EdgeInsets.only(top: 8),
         title: Text(strings.startRightAway),
@@ -703,6 +738,50 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
               .update((s) => s.copyWith(startRightAway: value));
         },
       ),
+      if (group is MagnetGroup || group is TorrentGroup) ...[
+        ListTile(
+          contentPadding: .zero,
+          title: Text(strings.advanced),
+          trailing: AnimatedRotation(
+            duration: motion(context, Motion.toggle),
+            turns: _draft.advanced ? 0.5 : 0,
+            child: const Icon(Symbols.expand_more_rounded),
+          ),
+          onTap: () => setState(() => _draft.advanced = !_draft.advanced),
+        ),
+        MotionSize(
+          duration: Motion.toggle,
+          alignment: Alignment.topCenter,
+          child: _draft.advanced
+              ? GroupCard(
+                  children: [
+                    StepperRow(
+                      icon: Symbols.groups_rounded,
+                      title: strings.factPeerLimit,
+                      subtitle: _draft.peerLimit == null
+                          ? strings.serverDefaultOf(server.name)
+                          : null,
+                      stepper: NumberStepper(
+                        value: _draft.peerLimit,
+                        format: (value) => '$value',
+                        step: 5,
+                        min: 5,
+                        onChanged: (value) =>
+                            _update(() => _draft.peerLimit = value.toInt()),
+                      ),
+                    ),
+                    SwitchListTile(
+                      secondary: const Icon(Symbols.vertical_align_top_rounded),
+                      title: Text(strings.queueFirst),
+                      value: _draft.queueFirst,
+                      onChanged: (value) =>
+                          _update(() => _draft.queueFirst = value),
+                    ),
+                  ],
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
     ];
     final list = <Widget>[
       if (group case TorrentGroup(:final torrent))
@@ -773,6 +852,10 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
                 sliver: SliverList.list(children: [...head, ...settings]),
               ),
               ...list,
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverList.list(children: options),
+              ),
               end,
             ],
           );
@@ -797,7 +880,7 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
               width: 380,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(8, 4, 16, 16),
-                children: settings,
+                children: [...settings, ...options],
               ),
             ),
           ],

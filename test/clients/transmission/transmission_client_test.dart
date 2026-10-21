@@ -809,6 +809,42 @@ void main() {
       });
     }
 
+    for (final daemon in _daemons) {
+      test('on ${daemon.version} adds a torrent with its priority, its peer '
+          'limit and at the top of its queue', () async {
+        final replay = _Replay(daemon, 'add-options');
+        final client = replay.client;
+        await client.connect();
+
+        await client.add(
+          AddTorrentFile(
+            _torrent('peercat-padded'),
+            priority: .high,
+            peerLimit: 40,
+            queueFirst: true,
+            startPaused: true,
+          ),
+        );
+        final details = await client.details(_id(_padded));
+        await client.execute(RemoveItems([_id(_padded)], deleteData: true));
+
+        String name(String snake) =>
+            daemon.name(snake, legacyName('torrent_add', snake));
+        expect(
+          replay.paramsOf('torrent_add').single,
+          allOf(
+            containsPair(name('bandwidth_priority'), 1),
+            containsPair(name('peer_limit'), 40),
+          ),
+        );
+        expect(replay.paramsOf('queue_move_top').single['ids'], [_padded]);
+        expect(details.options.priority, TorrentPriority.high);
+        expect(details.options.peerLimit, 40);
+        expect(details.options.queuePosition, 0);
+        await replay.finish();
+      });
+    }
+
     test('treats the duplicate error string of 4.0.0 to 4.0.2 as a '
         'duplicate', () async {
       // Invented from the 4.0.6 recording: those versions answer a duplicate

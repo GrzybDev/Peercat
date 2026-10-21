@@ -438,18 +438,25 @@ final class TransmissionClient
     };
     final labels = [...request.labels];
     final labelsOnAdd = _version >= _v400;
+    final torrent = request as AddTorrent;
     final result = await _rpc.send('torrent_add', {
       ...source,
       'download_dir': ?request.destination,
       'paused': request.startPaused,
       if (labelsOnAdd && labels.isNotEmpty) 'labels': labels,
+      if (torrent.priority case final priority?)
+        'bandwidth_priority': priorities[priority],
+      'peer_limit': ?torrent.peerLimit,
     });
     final added = result['torrent_added'];
-    final torrent = added ?? result['torrent_duplicate'];
-    if (torrent is! Map) throw const ProtocolError('No torrent in the answer');
-    final id = ItemId(serverId, '${torrent['hash_string']}');
+    final answer = added ?? result['torrent_duplicate'];
+    if (answer is! Map) throw const ProtocolError('No torrent in the answer');
+    final id = ItemId(serverId, '${answer['hash_string']}');
     if (added != null && !labelsOnAdd && labels.isNotEmpty) {
       await _act('torrent_set', [id], {'labels': labels});
+    }
+    if (added != null && torrent.queueFirst) {
+      await _act('queue_move_top', [id]);
     }
     return AddResult(id: id, duplicate: added == null);
   }

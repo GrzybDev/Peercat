@@ -1616,6 +1616,16 @@
   "archivePasswordHint": "None; JDownloader tries its password list",
   "startRightAway": "Start right away",
   "startRightAwayHint": "Off adds it without starting; the choice is remembered",
+  "advanced": "Advanced",
+  "queueFirst": "First in the queue",
+  "serverDefaultOf": "default from {server}",
+  "@serverDefaultOf": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
   "filesOverline": "Files · {chosen} of {count}",
   "@filesOverline": {
     "placeholders": {
