@@ -17,6 +17,7 @@ import 'package:peercat/features/dashboard/customize_sheet.dart';
 import 'package:peercat/features/settings/notification_settings.dart';
 import 'package:peercat/features/settings/settings_sections.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat_ads/peercat_ads.dart';
 
 /// A part of the settings, a page of its own on a phone and an entry of the
 /// side list on a desktop.
@@ -502,6 +503,7 @@ class AboutSettings extends StatelessWidget {
             ),
           ],
         ),
+        const AdPrivacyTile(),
       ],
     );
   }

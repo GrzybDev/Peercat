@@ -37,6 +37,7 @@ import 'package:peercat/features/transfers/item_row.dart';
 import 'package:peercat/features/transfers/transfer_list.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat_ads/peercat_ads.dart';
 
 /// The start screen: what happens now on every server.
 class DashboardPage extends ConsumerWidget {
@@ -168,6 +169,7 @@ class _PhoneDashboardState extends ConsumerState<_PhoneDashboard> {
                 .finished => const _FinishedSection(),
                 .quickAdd => const _QuickAdd(),
               },
+            const AdSlot(placement: .dashboard),
           ],
         ),
       ),
@@ -928,6 +930,7 @@ class _DesktopDashboard extends ConsumerWidget {
                                 ),
                             ],
                           ),
+                        const AdSlot(placement: .dashboard),
                       ],
                     ),
                   ),

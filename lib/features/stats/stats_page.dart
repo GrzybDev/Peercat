@@ -20,6 +20,7 @@ import 'package:peercat/features/sessions/speed_history.dart';
 import 'package:peercat/features/stats/limits_sheet.dart';
 import 'package:peercat/features/stats/speed_chart.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat_ads/peercat_ads.dart';
 
 typedef _Session = (ServerProfile, SessionState);
 
@@ -98,6 +99,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                         children: [
                           if (breakdown != null) _Panel(child: breakdown),
                           const _SlowModeCard(),
+                          const AdSlot(placement: .stats),
                         ],
                       ),
                     ),
@@ -117,6 +119,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                   const SizedBox(height: Spacing.cardGap),
                   card,
                 ],
+                const AdSlot(placement: .stats),
               ],
             ),
     );

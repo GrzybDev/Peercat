@@ -1,0 +1,11 @@
+name: peercat_ads
+description: "Peercat's places for ads, left empty: the build without ads"
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter

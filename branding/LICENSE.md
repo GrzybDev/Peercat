@@ -1,7 +1,8 @@
 # Peercat branding
 
 The code of Peercat is free software under the GNU General Public License, version 3 or (at your option) any later
-version; see [LICENSE.md](../LICENSE.md).
+version, with the additional permission in [LICENSE-EXCEPTION.md](../LICENSE-EXCEPTION.md); see
+[LICENSE.md](../LICENSE.md).
 
 The branding of Peercat is its name "Peercat" and its logo in every form: the image files in this folder, the app
 icons (such as `windows/runner/resources/app_icon.ico` and the launcher and notification icons in
@@ -19,13 +20,13 @@ Copyright © 2026 Marek Grzyb.
 
 The artwork, meaning the image files of the logo and the icons, is licensed under the Creative Commons
 Attribution-ShareAlike 4.0 International licence (<https://creativecommons.org/licenses/by-sa/4.0/>) or, at your
-option, under the GNU General Public License, version 3 or any later version. `logo.svg` is the preferred form for
-modifying the logo.
+option, under the GNU General Public License, version 3 or any later version, with the additional permission in
+[LICENSE-EXCEPTION.md](../LICENSE-EXCEPTION.md). `logo.svg` is the preferred form for modifying the logo.
 
 These licences cover only the copyright in the artwork. They grant no rights to use the name or the logo as a
 trademark.
 
-SPDX identifier: `CC-BY-SA-4.0 OR GPL-3.0-or-later`.
+SPDX identifier: `CC-BY-SA-4.0 OR GPL-3.0-or-later WITH GPL-3.0-linking-exception`.
 
 ## The name and the logo
 
@@ -38,8 +39,9 @@ You may use the name, the logo and the icons in these ways:
    releases of Peercat, exactly as they were published, for example on mirrors or in software collections.
 2. To distribute builds that you make from the source code of a release, or of any commit on the main branch, of the
    official repository, <https://github.com/GrzybDev/Peercat> (or the repository that its README names as its
-   successor), for example in a software collection, a Linux distribution or a package manager. Your build may differ
-   from that source code only by changes that:
+   successor), for example in a software collection, a Linux distribution or a package manager. This item covers only
+   builds that contain none of the Google Play Libraries defined in [LICENSE-EXCEPTION.md](../LICENSE-EXCEPTION.md).
+   Your build may differ from that source code only by changes that:
    - are needed to build, package, sign or install it on your platform or to meet the packaging rules of your
      collection, such as build settings, file locations, packaging files and the versions of the libraries it is
      built with;

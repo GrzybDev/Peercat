@@ -32,6 +32,8 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+# Written by tool/variant.dart for the Google Play build only.
+pubspec_overrides.yaml
 
 # Symbolication related
 app.*.symbols

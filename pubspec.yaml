@@ -35,6 +35,10 @@ dependencies:
   nativeapi: 0.5.2
   nativeapi_flutter: 0.5.2
   path: ^1.9.1
+  # The places for ads; only the Google Play build replaces this package, in
+  # a pubspec_overrides.yaml that tool/variant.dart writes.
+  peercat_ads:
+    path: packages/ads_none
   pointycastle: ^4.0.0
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
