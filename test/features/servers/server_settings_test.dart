@@ -8,6 +8,8 @@ import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/domain/server_settings.dart';
+import 'package:peercat/features/servers/daemon_settings_view.dart';
+import 'package:peercat/features/servers/server_settings_provider.dart';
 import 'package:peercat/features/sessions/client_factory.dart';
 
 import '../../support/app_harness.dart';
@@ -36,6 +38,40 @@ void main() {
     await tester.pumpAndSettle();
     return container;
   }
+
+  DaemonOptions daemon(ProviderContainer container, String id) =>
+      (container.read(serverSettingsProvider(id)).value! as DaemonSettings)
+          .options;
+
+  testWidgets('a day joins the slow mode schedule by its button', (
+    tester,
+  ) async {
+    final container = await open(tester, '/servers/demo-nas/settings/speed');
+
+    await tester.tap(find.text('Sa').first);
+    await tester.pumpAndSettle();
+
+    expect(daemon(container, 'demo-nas').slowDays, {1, 2, 3, 4, 5, 6});
+    expect(find.textContaining('turns on'), findsOneWidget);
+  });
+
+  test('the next start of the slow mode skips the days without it', () {
+    // A Wednesday at 08:10, the mode from 01:00; the Sunday between has
+    // 25 hours where the clocks go back.
+    final now = DateTime(2026, 10, 21, 8, 10);
+    const from = Duration(hours: 1);
+
+    expect(
+      nextSlowStart(now, from, {1, 2, 3, 4, 5}),
+      DateTime(2026, 10, 22, 1),
+    );
+    expect(nextSlowStart(now, from, {1}), DateTime(2026, 10, 26, 1));
+    expect(
+      nextSlowStart(now, const Duration(hours: 22), {3}),
+      DateTime(2026, 10, 21, 22),
+    );
+    expect(nextSlowStart(now, from, const {}), isNull);
+  });
 
   testWidgets('a change the server refuses takes back its value and says '
       'why', (tester) async {

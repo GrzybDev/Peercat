@@ -1658,6 +1658,20 @@
     }
   },
   "partFiles": ".part files",
+  "scheduleSummary": "scheduled {from}–{until}, {days}",
+  "@scheduleSummary": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "until": {
+        "type": "String"
+      },
+      "days": {
+        "type": "String"
+      }
+    }
+  },
   "defaultFolder": "Default folder",
   "defaultFolderNote": "Every torrent added without a folder of its own goes to the default folder, also from other apps.",
   "incompleteFolder": "Folder for unfinished files",
@@ -1675,6 +1689,77 @@
   "uploadLimit": "Upload limit",
   "slowDownloadLimit": "Slow mode download limit",
   "slowUploadLimit": "Slow mode upload limit",
+  "slowSchedule": "Turn on by schedule",
+  "slowScheduleRange": "from {from} to {until}",
+  "@slowScheduleRange": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "until": {
+        "type": "String"
+      }
+    }
+  },
+  "slowNextToday": "turns on today at {time}",
+  "@slowNextToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "slowNextTomorrow": "turns on tomorrow at {time}",
+  "@slowNextTomorrow": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "slowNextOn": "next on {day} at {time}",
+  "@slowNextOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "timeFrom": "From {time}",
+  "@timeFrom": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "timeUntil": "Until {time}",
+  "@timeUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "weekPreview": "The week ahead · the line is now ({now})",
+  "@weekPreview": {
+    "placeholders": {
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "dayMonday": "Mo",
+  "dayTuesday": "Tu",
+  "dayWednesday": "We",
+  "dayThursday": "Th",
+  "dayFriday": "Fr",
+  "daySaturday": "Sa",
+  "daySunday": "Su",
+  "everyDay": "every day",
   "noTotals": "This server does not report what it moved in all.",
   "rowDownloaded": "Downloaded",
   "rowUploaded": "Uploaded",

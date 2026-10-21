@@ -50,6 +50,7 @@ final class Formats {
   // notifications may not have loaded when they format a speed.
   late final DateFormat _time = DateFormat.Hm(_locale);
   late final DateFormat _date = DateFormat.yMd(_locale);
+  late final DateFormat _weekday = DateFormat.EEEE(_locale);
 
   /// A size such as "5.9 GB".
   ///
@@ -213,10 +214,21 @@ final class Formats {
     return _strings.dateTime(_date.format(local), _time.format(local));
   }
 
+  /// The full name of the day of a moment, such as "Wednesday".
+  ///
+  /// [moment] the moment.
+  String weekday(DateTime moment) => _weekday.format(moment.toLocal());
+
   /// A time of day such as "09:03".
   ///
   /// [moment] the moment.
   String time(DateTime moment) => _time.format(moment.toLocal());
+
+  /// A time of day such as "01:00", given as the time after midnight.
+  ///
+  /// [sinceMidnight] the time after midnight.
+  String timeOfDay(Duration sinceMidnight) =>
+      _time.format(DateTime(2000).add(sinceMidnight));
 
   // A UTC date, as a local day with a clock change is not 24 hours long.
   static DateTime _day(DateTime moment) =>

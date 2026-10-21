@@ -34,6 +34,7 @@ String partSummary(
   final o = settings.options;
   String limit(int? value, {required bool? limited}) =>
       limited ?? false ? formats.speed(value ?? 0) : strings.noLimitValue;
+  String days(Set<int> days) => _dayRanges(strings, days);
   final parts = switch (part) {
     .downloading => [
       ?o.downloadDir,
@@ -44,6 +45,12 @@ String partSummary(
     .speed => [
       '↓ ${limit(o.downloadLimit, limited: o.downloadLimited)}',
       '↑ ${limit(o.uploadLimit, limited: o.uploadLimited)}',
+      if (o.slowSchedule ?? false)
+        strings.scheduleSummary(
+          formats.timeOfDay(o.slowFrom ?? .zero),
+          formats.timeOfDay(o.slowUntil ?? .zero),
+          days(o.slowDays ?? const {}),
+        ),
     ],
   };
   return parts.join(' · ');
@@ -200,7 +207,8 @@ class _Downloading extends ConsumerWidget {
   }
 }
 
-/// The limits and the slow mode with its own limits.
+/// The limits, the slow mode with its own limits and its schedule over the
+/// week.
 class _Speed extends ConsumerWidget {
   const new({required this.settings, required this.set});
 
@@ -211,9 +219,16 @@ class _Speed extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
+    final formats = Formats.of(context);
     final text = Theme.of(context).textTheme;
     final o = settings.options;
     final slow = o.slowMode ?? false;
+    final scheduled = o.slowSchedule ?? false;
+    final from = o.slowFrom ?? .zero;
+    final until = o.slowUntil ?? .zero;
+    final days = o.slowDays ?? const <int>{};
+    final now = ref.read(clockProvider)();
+    final next = scheduled ? nextSlowStart(now, from, days) : null;
     return Column(
       crossAxisAlignment: .stretch,
       children: [
@@ -269,7 +284,14 @@ class _Speed extends ConsumerWidget {
                         children: [
                           Text(strings.turtleMode, style: text.titleMedium),
                           Text(
-                            slow ? strings.slowModeOn : strings.slowModeOff,
+                            [
+                              if (slow)
+                                strings.slowModeOn
+                              else
+                                strings.slowModeOff,
+                              if (next != null)
+                                _nextText(strings, formats, now, next),
+                            ].join(' · '),
                             style: text.bodySmall!.copyWith(
                               color: colors.muted,
                             ),
@@ -310,9 +332,109 @@ class _Speed extends ConsumerWidget {
             ),
           ],
         ),
+        const SizedBox(height: Spacing.cardGap),
+        GroupCard(
+          children: [
+            Column(
+              crossAxisAlignment: .stretch,
+              children: [
+                SwitchListTile(
+                  title: Text(strings.slowSchedule),
+                  subtitle: Text(
+                    strings.slowScheduleRange(
+                      formats.timeOfDay(from),
+                      formats.timeOfDay(until),
+                    ),
+                  ),
+                  value: scheduled,
+                  onChanged: (value) => set(DaemonOptions(slowSchedule: value)),
+                ),
+                AnimatedOpacity(
+                  duration: motion(context, Motion.toggle),
+                  opacity: scheduled ? 1 : 0.5,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: .stretch,
+                      spacing: 12,
+                      children: [
+                        _TimeRange(
+                          from: from,
+                          until: until,
+                          onFrom: (time) => set(DaemonOptions(slowFrom: time)),
+                          onUntil: (time) =>
+                              set(DaemonOptions(slowUntil: time)),
+                        ),
+                        _DayButtons(
+                          days: days,
+                          onChanged: (days) =>
+                              set(DaemonOptions(slowDays: days)),
+                        ),
+                        Text(
+                          strings.weekPreview(
+                            '${_dayName(strings, now.weekday)} '
+                            '${formats.timeOfDay(_sinceMidnight(now))}',
+                          ),
+                          style: text.bodySmall!.copyWith(
+                            color: colors.muted,
+                            fontWeight: .w600,
+                          ),
+                        ),
+                        _WeekPreview(
+                          from: from,
+                          until: until,
+                          days: days,
+                          now: now,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ],
     );
   }
+
+  static String _nextText(
+    AppLocalizations strings,
+    Formats formats,
+    DateTime now,
+    DateTime next,
+  ) {
+    final time = formats.timeOfDay(_sinceMidnight(next));
+    // UTC dates, as a local day with a clock change is not 24 hours long.
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final day = DateTime.utc(next.year, next.month, next.day);
+    return switch (day.difference(today).inDays) {
+      0 => strings.slowNextToday(time),
+      1 => strings.slowNextTomorrow(time),
+      _ => strings.slowNextOn(formats.weekday(next), time),
+    };
+  }
+}
+
+/// When a scheduled slow mode turns on next, or null when no day is chosen.
+///
+/// [now] the current time.
+/// [from] when it starts, as the time after midnight.
+/// [days] the days it starts on, as [DateTime.weekday] numbers.
+DateTime? nextSlowStart(DateTime now, Duration from, Set<int> days) {
+  for (var offset = 0; offset <= 7; offset++) {
+    // Counted in calendar days, as a day with a clock change is longer or
+    // shorter than 24 hours.
+    final start = DateTime(
+      now.year,
+      now.month,
+      now.day + offset,
+      0,
+      from.inMinutes,
+    );
+    if (days.contains(start.weekday) && start.isAfter(now)) return start;
+  }
+  return null;
 }
 
 class _SpeedField extends StatelessWidget {
@@ -487,6 +609,289 @@ class SpeedLimitRow extends StatelessWidget {
   }
 }
 
+class _TimeRange extends StatelessWidget {
+  const new({
+    required this.from,
+    required this.until,
+    required this.onFrom,
+    required this.onUntil,
+  });
+
+  final Duration from;
+  final Duration until;
+  final ValueChanged<Duration> onFrom;
+  final ValueChanged<Duration> onUntil;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final formats = Formats.of(context);
+    final text = Theme.of(context).textTheme;
+    Future<void> pick(Duration time, ValueChanged<Duration> onPicked) async {
+      final picked = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay(
+          hour: time.inHours % 24,
+          minute: time.inMinutes % 60,
+        ),
+      );
+      if (picked != null) {
+        onPicked(Duration(hours: picked.hour, minutes: picked.minute));
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: 6,
+      children: [
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => unawaited(pick(from, onFrom)),
+                icon: const Icon(Symbols.schedule_rounded),
+                label: Text(strings.timeFrom(formats.timeOfDay(from))),
+              ),
+            ),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => unawaited(pick(until, onUntil)),
+                icon: const Icon(Symbols.schedule_rounded),
+                label: Text(strings.timeUntil(formats.timeOfDay(until))),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(
+          height: 14,
+          child: CustomPaint(
+            painter: _RangePainter(
+              from: from,
+              until: until,
+              track: colors.sunk,
+              fill: colors.accent,
+            ),
+          ),
+        ),
+        Row(
+          children: [
+            for (final hour in const [0, 6, 12, 18, 24]) ...[
+              if (hour > 0) const Spacer(),
+              Text(
+                '$hour:00',
+                style: text.labelSmall!.copyWith(color: colors.muted),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _DayButtons extends StatelessWidget {
+  const new({required this.days, required this.onChanged});
+
+  final Set<int> days;
+  final ValueChanged<Set<int>> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    return Row(
+      spacing: 6,
+      children: [
+        for (var day = DateTime.monday; day <= DateTime.sunday; day++)
+          Expanded(
+            child: _DayButton(
+              label: _dayName(strings, day),
+              selected: days.contains(day),
+              colors: colors,
+              onTap: () {
+                final chosen = {...days};
+                if (!chosen.remove(day)) chosen.add(day);
+                onChanged(chosen);
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _DayButton extends StatelessWidget {
+  const new({
+    required this.label,
+    required this.selected,
+    required this.colors,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final PeercatColors colors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    button: true,
+    child: AnimatedContainer(
+      duration: motion(context, Motion.toggle),
+      decoration: BoxDecoration(
+        color: selected ? colors.accentSoft : colors.surface,
+        border: Border.all(color: selected ? colors.accent : colors.line2),
+        borderRadius: BorderRadius.circular(Radii.field),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Radii.field),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          child: Center(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                color: selected ? colors.accentText : colors.ink2,
+                fontWeight: .w700,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The week ahead with the hours of the slow mode and a line at now.
+class _WeekPreview extends StatelessWidget {
+  const new({
+    required this.from,
+    required this.until,
+    required this.days,
+    required this.now,
+  });
+
+  final Duration from;
+  final Duration until;
+  final Set<int> days;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = PeercatColors.of(context);
+    final text = Theme.of(context).textTheme;
+    return Column(
+      spacing: 6,
+      children: [
+        for (var day = DateTime.monday; day <= DateTime.sunday; day++)
+          Row(
+            spacing: 10,
+            children: [
+              SizedBox(
+                width: 28,
+                child: Text(
+                  _dayName(strings, day),
+                  style: text.labelSmall!.copyWith(
+                    color: day == now.weekday ? colors.ink : colors.muted,
+                    fontWeight: day == now.weekday ? .w800 : .w500,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: SizedBox(
+                  height: 10,
+                  child: CustomPaint(
+                    painter: _RangePainter(
+                      from: from,
+                      until: until,
+                      track: colors.sunk,
+                      fill: colors.accent,
+                      // The hours past midnight belong to the day before.
+                      startsToday: days.contains(day),
+                      endsToday:
+                          days.contains(day == 1 ? 7 : day - 1) && until < from,
+                      now: day == now.weekday ? _sinceMidnight(now) : null,
+                      nowColor: colors.ink,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _RangePainter extends CustomPainter {
+  const new({
+    required this.from,
+    required this.until,
+    required this.track,
+    required this.fill,
+    this.startsToday = true,
+    this.endsToday = true,
+    this.now,
+    this.nowColor,
+  });
+
+  final Duration from;
+  final Duration until;
+  final Color track;
+  final Color fill;
+  final bool startsToday;
+  final bool endsToday;
+  final Duration? now;
+  final Color? nowColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = Radius.circular(size.height / 2);
+    double x(Duration time) =>
+        size.width * time.inMinutes / Duration.minutesPerDay;
+    void bar(double left, double right, Color color) {
+      if (right <= left) return;
+      canvas.drawRRect(
+        RRect.fromLTRBR(left, 0, right, size.height, radius),
+        Paint()..color = color,
+      );
+    }
+
+    bar(0, size.width, track);
+    if (until > from) {
+      if (startsToday) bar(x(from), x(until), fill);
+    } else {
+      if (endsToday) bar(0, x(until), fill);
+      if (startsToday) bar(x(from), size.width, fill);
+    }
+    if (now case final now?) {
+      final position = x(now);
+      canvas.drawLine(
+        Offset(position, -3),
+        Offset(position, size.height + 3),
+        Paint()
+          ..color = nowColor ?? fill
+          ..strokeWidth = 2,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RangePainter old) =>
+      old.from != from ||
+      old.until != until ||
+      old.track != track ||
+      old.fill != fill ||
+      old.startsToday != startsToday ||
+      old.endsToday != endsToday ||
+      old.now != now;
+}
+
 /// A path or address on the server; a tap edits it.
 class PathField extends StatelessWidget {
   /// Creates the field.
@@ -647,7 +1052,45 @@ class SettingsNote extends StatelessWidget {
   }
 }
 
+String _dayName(AppLocalizations strings, int weekday) => switch (weekday) {
+  DateTime.monday => strings.dayMonday,
+  DateTime.tuesday => strings.dayTuesday,
+  DateTime.wednesday => strings.dayWednesday,
+  DateTime.thursday => strings.dayThursday,
+  DateTime.friday => strings.dayFriday,
+  DateTime.saturday => strings.daySaturday,
+  _ => strings.daySunday,
+};
+
+// Days in a row join into a range such as "Mo–Fr".
+String _dayRanges(AppLocalizations strings, Set<int> days) {
+  if (days.length == 7) return strings.everyDay;
+  final ranges = <String>[];
+  var day = DateTime.monday;
+  while (day <= DateTime.sunday) {
+    if (!days.contains(day)) {
+      day++;
+      continue;
+    }
+    final start = day;
+    while (days.contains(day + 1)) {
+      day++;
+    }
+    ranges.add(
+      day - start >= 2
+          ? '${_dayName(strings, start)}–${_dayName(strings, day)}'
+          : [for (var d = start; d <= day; d++) _dayName(strings, d)]
+                .join(', '),
+    );
+    day++;
+  }
+  return ranges.join(', ').toLowerCase();
+}
+
 String _baseName(String path) {
   final parts = path.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty);
   return parts.isEmpty ? path : parts.last;
 }
+
+Duration _sinceMidnight(DateTime moment) =>
+    Duration(hours: moment.hour, minutes: moment.minute);
