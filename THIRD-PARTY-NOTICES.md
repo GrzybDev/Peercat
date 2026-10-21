@@ -4,7 +4,8 @@ Peercat's builds for Android, Windows and Linux contain fonts, icons, libraries 
 companies. This file lists each such component that ships with the builds, gives its licence and copyright, and
 contains the licence texts and notices that have to accompany the builds. Flutter writes the licences of the Dart
 packages and of its engine into every build, so of those this file lists only what their licences leave out, such as
-fonts or code of other projects that a package carries.
+fonts or code of other projects that a package carries. The app shows the components below together with Flutter's
+list under Settings › About › Licences of the components.
 
 Peercat's own source code is licensed under the GNU General Public License, version 3 or (at your option) any later
 version. That licence does not cover the components below, each of which is under its own licence only. Peercat's

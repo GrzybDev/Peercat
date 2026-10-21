@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show appBuildName;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/layout.dart';
+import 'package:peercat/app/licences.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/cat_logo.dart';
@@ -14,9 +16,11 @@ import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/features/dashboard/customize_sheet.dart';
+import 'package:peercat/features/settings/licence_text.dart';
 import 'package:peercat/features/settings/notification_settings.dart';
 import 'package:peercat/features/settings/settings_sections.dart';
 import 'package:peercat/l10n/app_localizations.dart';
+import 'package:peercat/platform/links.dart';
 import 'package:peercat_ads/peercat_ads.dart';
 
 /// A part of the settings, a page of its own on a phone and an entry of the
@@ -449,12 +453,12 @@ class AppearanceSettings extends ConsumerWidget {
 
 /// The about part: what Peercat is, its licence and the licences of what it
 /// is built from.
-class AboutSettings extends StatelessWidget {
+class AboutSettings extends ConsumerWidget {
   /// Creates the part.
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final text = Theme.of(context).textTheme;
@@ -481,12 +485,24 @@ class AboutSettings extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            '${strings.aboutVersion(appBuildName ?? '')}\n'
+            '${strings.aboutLegalese}',
+            style: text.bodySmall!.copyWith(color: colors.ink2, height: 1.45),
+          ),
+        ),
         GroupCard(
           children: [
             ListTile(
               leading: const Icon(Symbols.balance_rounded),
               title: Text(strings.licence),
               subtitle: const Text('GPL-3.0-or-later'),
+              trailing: const Icon(Symbols.chevron_right_rounded),
+              onTap: () => Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute<void>(builder: (_) => const LicenceText()),
+              ),
             ),
             ListTile(
               leading: const Icon(Symbols.library_books_rounded),
@@ -495,11 +511,29 @@ class AboutSettings extends StatelessWidget {
               onTap: () => showLicensePage(
                 context: context,
                 applicationName: strings.appTitle,
+                applicationLegalese: strings.aboutLegalese,
                 applicationIcon: const Padding(
                   padding: EdgeInsets.all(12),
                   child: CatLogo(size: 48),
                 ),
               ),
+            ),
+            ListTile(
+              leading: const Icon(Symbols.code_rounded),
+              title: Text(strings.sourceCode),
+              subtitle: Text(strings.sourceCodeHint),
+              trailing: const Icon(Symbols.open_in_new_rounded),
+              onTap: () => unawaited(
+                ref.read(linkOpenerProvider).open(sourceOfThisVersion),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Symbols.shield_person_rounded),
+              title: Text(strings.privacy),
+              subtitle: Text(strings.privacyHint),
+              trailing: const Icon(Symbols.open_in_new_rounded),
+              onTap: () =>
+                  unawaited(ref.read(linkOpenerProvider).open(privacyPage)),
             ),
           ],
         ),

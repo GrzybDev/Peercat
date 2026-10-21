@@ -2312,6 +2312,20 @@
   "fullDatesHint": "“19.10.2026, 9:38”",
   "licence": "Licence",
   "componentLicences": "Licences of the components",
+  "aboutVersion": "Version {version}",
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutLegalese": "© 2026 Marek Grzyb and contributors. Peercat comes with absolutely no warranty. It is free software: it can be shared and changed under the GNU General Public License, version 3 or any later version.",
+  "licenceTitle": "GNU GPL",
+  "sourceCode": "Source code",
+  "sourceCodeHint": "This version on GitHub",
+  "privacy": "Privacy",
+  "privacyHint": "What Peercat keeps, and where",
   "startScreen": "Start screen",
   "startDashboardHint": "speeds, attention, servers",
   "startTransfersHint": "the joint list at once",

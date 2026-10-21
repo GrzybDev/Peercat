@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:peercat/app/app.dart';
 import 'package:peercat/app/desktop_controller.dart';
+import 'package:peercat/app/licences.dart';
 import 'package:peercat/app/providers.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
@@ -58,6 +59,7 @@ Future<void> main(List<String> arguments) async {
         // the tray and notifications.
         ..listen(allSessionsProvider, (_, _) {})
         ..read(intakeProvider.notifier).addAll(IntakeItem.parseAll(arguments));
+  registerLicences();
   runApp(
     UncontrolledProviderScope(container: container, child: const PeercatApp()),
   );

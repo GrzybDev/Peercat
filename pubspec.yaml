@@ -61,6 +61,7 @@ flutter:
     # system's icon theme and their own resources.
     - path: branding/logo-256.png
       platforms: [windows]
+    - LICENSE.md
     - THIRD-PARTY-NOTICES.md
   fonts:
     - family: Archivo
