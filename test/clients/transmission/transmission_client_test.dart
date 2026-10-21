@@ -688,6 +688,30 @@ void main() {
     }
   });
 
+  group('magnet links', () {
+    for (final daemon in _daemons) {
+      test('on ${daemon.version} come for many torrents in one light request, '
+          'without those the daemon does not have', () async {
+        final replay = _Replay(daemon, 'magnets');
+        await replay.client.connect();
+
+        final links = await replay.client.magnetLinks([
+          _id(_single),
+          _id(_queued),
+          _id(_nowhere),
+        ]);
+
+        expect(links.keys, [_id(_single), _id(_queued)]);
+        expect(
+          links[_id(_queued)],
+          startsWith('magnet:?xt=urn:btih:$_queued&dn=peercat-queued.bin'),
+        );
+        expect(replay.paramsOf('torrent_get').single['fields'], hasLength(2));
+        await replay.finish();
+      });
+    }
+  });
+
   group('files', () {
     for (final daemon in _daemons) {
       test(
@@ -1182,6 +1206,11 @@ void main() {
         expect(lists[12]['fields'], ['id', name('tracker_stats')]);
         expect(lists[13]['fields'], ['id', name('peers')]);
         expect(lists[14]['fields'], isNot(contains(name('files'))));
+        expect(
+          lists[14]['fields'],
+          contains(name('tracker_stats')),
+          reason: 'the overview counts the swarm and the next announce',
+        );
         expect(files.files, hasLength(all.files.length));
         expect(trackers.trackers, hasLength(all.trackers.length));
         expect(overview.files, hasLength(all.files.length));

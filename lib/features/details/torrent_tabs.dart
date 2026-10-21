@@ -23,6 +23,10 @@ import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/features/transfers/item_presentation.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
+// Below this width the three sections of a dense overview leave their facts
+// too narrow to read, so they stack.
+const _sideBySide = 760.0;
+
 /// The numbers, actions and facts of a torrent.
 class TorrentOverview extends ConsumerWidget {
   /// Creates the tab.
@@ -257,6 +261,12 @@ class TorrentOverview extends ConsumerWidget {
         ],
       ),
     ];
+    final stacked = [
+      for (final (title, facts) in sections) ...[
+        Overline(title),
+        FactGrid(facts),
+      ],
+    ];
     return ListView(
       padding: detailsTabPadding,
       children: [
@@ -436,24 +446,26 @@ class TorrentOverview extends ConsumerWidget {
           ),
         ],
         if (dense)
-          Row(
-            crossAxisAlignment: .start,
-            spacing: 16,
-            children: [
-              for (final (title, facts) in sections)
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: .stretch,
-                    children: [Overline(title), FactGrid(facts)],
-                  ),
-                ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) =>
+                constraints.maxWidth >= _sideBySide
+                ? Row(
+                    crossAxisAlignment: .start,
+                    spacing: 16,
+                    children: [
+                      for (final (title, facts) in sections)
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: .stretch,
+                            children: [Overline(title), FactGrid(facts)],
+                          ),
+                        ),
+                    ],
+                  )
+                : Column(crossAxisAlignment: .stretch, children: stacked),
           )
         else
-          for (final (title, facts) in sections) ...[
-            Overline(title),
-            FactGrid(facts),
-          ],
+          ...stacked,
         Overline(strings.sectionMessages),
         if (item.errorText case final error?)
           _Message(

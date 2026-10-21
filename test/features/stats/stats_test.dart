@@ -41,7 +41,8 @@ void main() {
   });
 
   testWidgets('the limits sheet sets a quick download limit and keeps the '
-      'upload limit, and the slow mode switch turns it on', (tester) async {
+      'upload limit, the slow mode switch turns it on, and a custom limit is '
+      'saved', (tester) async {
     tester.view
       ..physicalSize = const Size(412, 892) * 3
       ..devicePixelRatio = 3;
@@ -94,6 +95,20 @@ void main() {
     expect(
       nas.commands.whereType<SetAlternativeSpeed>().single.enabled,
       isTrue,
+    );
+
+    // The field still builds while the dialog fades out after saving.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Custom…').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '2,5');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(
+      nas.commands
+          .whereType<SetGlobalSpeedLimits>()
+          .last
+          .downloadBytesPerSecond,
+      2500000,
     );
   });
 }

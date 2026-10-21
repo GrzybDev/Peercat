@@ -1,0 +1,155 @@
+[
+  {
+    "request": {
+      "session_id": null,
+      "body": {
+        "jsonrpc": "2.0",
+        "method": "session_get",
+        "params": {
+          "fields": [
+            "version",
+            "rpc_version",
+            "rpc_version_semver",
+            "download_dir",
+            "speed_limit_down",
+            "speed_limit_down_enabled",
+            "speed_limit_up",
+            "speed_limit_up_enabled",
+            "alt_speed_enabled",
+            "alt_speed_down",
+            "alt_speed_up",
+            "units"
+          ]
+        },
+        "id": 1
+      }
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "x-transmission-session-id": "GqtFKW4VMfdTPt2xmViS4XI0ILuGlxM5FaONfp5fOC4PygVC",
+        "x-transmission-rpc-version": "6.0.1",
+        "content-type": "text/html; charset=ISO-8859-1"
+      },
+      "body": "<h1>409: Conflict</h1><p>Your request had an invalid session_id header.</p><p>To fix this, follow these steps:<ol><li> When reading a response, get its X-Transmission-Session-Id header and remember it<li> Add the updated header to your outgoing requests<li> When you get this 409 error message, resend your request with the updated header</ol></p><p>This requirement has been added to help prevent <a href=\"https://en.wikipedia.org/wiki/Cross-site_request_forgery\">CSRF</a> attacks.</p><p><code>X-Transmission-Session-Id: GqtFKW4VMfdTPt2xmViS4XI0ILuGlxM5FaONfp5fOC4PygVC</code></p>"
+    }
+  },
+  {
+    "request": {
+      "session_id": "GqtFKW4VMfdTPt2xmViS4XI0ILuGlxM5FaONfp5fOC4PygVC",
+      "body": {
+        "jsonrpc": "2.0",
+        "method": "session_get",
+        "params": {
+          "fields": [
+            "version",
+            "rpc_version",
+            "rpc_version_semver",
+            "download_dir",
+            "speed_limit_down",
+            "speed_limit_down_enabled",
+            "speed_limit_up",
+            "speed_limit_up_enabled",
+            "alt_speed_enabled",
+            "alt_speed_down",
+            "alt_speed_up",
+            "units"
+          ]
+        },
+        "id": 1
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "id": 1,
+        "jsonrpc": "2.0",
+        "result": {
+          "alt_speed_down": 50,
+          "alt_speed_enabled": true,
+          "alt_speed_up": 50,
+          "download_dir": "/downloads/complete",
+          "rpc_version": 19,
+          "rpc_version_semver": "6.0.1",
+          "speed_limit_down": 100,
+          "speed_limit_down_enabled": false,
+          "speed_limit_up": 100,
+          "speed_limit_up_enabled": false,
+          "units": {
+            "memory_bytes": 1024,
+            "memory_units": [
+              "B",
+              "KiB",
+              "MiB",
+              "GiB",
+              "TiB"
+            ],
+            "size_bytes": 1000,
+            "size_units": [
+              "B",
+              "kB",
+              "MB",
+              "GB",
+              "TB"
+            ],
+            "speed_bytes": 1000,
+            "speed_units": [
+              "B/s",
+              "kB/s",
+              "MB/s",
+              "GB/s",
+              "TB/s"
+            ]
+          },
+          "version": "4.1.3 (838877323f)"
+        }
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "GqtFKW4VMfdTPt2xmViS4XI0ILuGlxM5FaONfp5fOC4PygVC",
+      "body": {
+        "jsonrpc": "2.0",
+        "method": "torrent_get",
+        "params": {
+          "ids": [
+            "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa",
+            "795db022591f60f977d3d3c9d4be6bcad3001032",
+            "0123456789abcdef0123456789abcdef01234567"
+          ],
+          "fields": [
+            "hash_string",
+            "magnet_link"
+          ]
+        },
+        "id": 2
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "id": 2,
+        "jsonrpc": "2.0",
+        "result": {
+          "torrents": [
+            {
+              "hash_string": "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa",
+              "magnet_link": "magnet:?xt=urn:btih:9f98b8a4ebf759bd884524d9884fd0121b8ab9fa&dn=peercat-renamed.iso&tr=http%3A%2F%2Ftracker%3A6969%2Fannounce"
+            },
+            {
+              "hash_string": "795db022591f60f977d3d3c9d4be6bcad3001032",
+              "magnet_link": "magnet:?xt=urn:btih:795db022591f60f977d3d3c9d4be6bcad3001032&dn=peercat-queued.bin&tr=http%3A%2F%2Ftracker%3A6969%2Fannounce"
+            }
+          ]
+        }
+      }
+    }
+  }
+]

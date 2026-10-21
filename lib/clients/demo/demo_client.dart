@@ -24,7 +24,8 @@ final class DemoClient
         SettingsSource,
         PortTestSource,
         AccountHostsSource,
-        FreeSpaceSource {
+        FreeSpaceSource,
+        MagnetLinkSource {
   /// Creates the server.
   ///
   /// [serverId] the id of the server profile.
@@ -286,6 +287,12 @@ final class DemoClient
     }
     throw ServerError('No item ${id.nativeId}');
   }
+
+  @override
+  Future<Map<ItemId, String>> magnetLinks(List<ItemId> ids) async => {
+    for (final id in ids)
+      if (_torrents[id.nativeId] case final torrent?) id: torrent.magnetLink,
+  };
 
   @override
   Future<void> execute(ClientCommand command) async {
@@ -1411,9 +1418,12 @@ final class _Torrent implements _Transfer {
       createdAt: added.subtract(const Duration(days: 180)),
       creator: 'Transmission/4.1.3',
       comment: comment,
-      magnetLink: 'magnet:?xt=urn:btih:$hash&dn=${Uri.encodeComponent(name)}',
+      magnetLink: magnetLink,
     );
   }
+
+  String get magnetLink =>
+      'magnet:?xt=urn:btih:$hash&dn=${Uri.encodeComponent(name)}';
 }
 
 final class _Link {

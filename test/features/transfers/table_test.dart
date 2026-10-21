@@ -5,13 +5,19 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/app.dart';
+import 'package:peercat/app/theme/tokens.dart';
+import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/details/details_page.dart';
+import 'package:peercat/features/transfers/transfer_table.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/platform/desktop/file_opener.dart';
 
@@ -26,41 +32,25 @@ final _nas = ServerProfile(
   ),
 );
 
-FakeClient _client() =>
-    FakeClient(
-        capabilities: const {
-          Capability.startStop,
-          Capability.remove,
-          Capability.queueMove,
-          Capability.itemSpeedLimits,
-        },
-      )
-      ..results.add(
-        Snapshot(
-          items: [
-            torrent('a', name: 'Alpha', progress: 0.2),
-            torrent('b', name: 'Bravo', progress: 0.9),
-            torrent('c', name: 'Charlie'),
-            torrent('d', name: 'Delta', progress: 0.7),
-          ],
-          stats: const ServerStats(),
-        ),
-      );
-
-Future<(FakeClient, ProviderContainer)> _open(WidgetTester tester) async {
+Future<(_Torrents, ProviderContainer)> _open(
+  WidgetTester tester, {
+  Size size = const Size(1440, 900),
+  bool detailsBelow = true,
+}) async {
   tester.view
-    ..physicalSize = const Size(1440, 900)
+    ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final client = _client();
+  final client = _Torrents();
   final container = await pumpPeercat(
     tester,
     profiles: [_nas],
-    settings: const AppSettings(
+    settings: AppSettings(
       startScreen: .transfers,
       transfersView: .table,
       sort: .name,
       descending: false,
+      detailsBelow: detailsBelow,
     ),
     factory: FakeClientFactory({'nas': client}),
   );
@@ -247,30 +237,212 @@ void main() {
     expect(before.height, 30);
   });
 
-  testWidgets('the menu copies magnet links, sets the priority and opens the '
-      'properties', (tester) async {
-    final (client, container) = await _open(tester);
-    client.itemDetails['a'] = TorrentDetails(
-      item: torrent('a', name: 'Alpha'),
-      files: const [],
-      trackers: const [],
-      peers: const [],
-      options: const TorrentOptions(
-        downloadLimited: false,
-        downloadLimit: 0,
-        uploadLimited: false,
-        uploadLimit: 0,
-        ratioMode: .global,
-        ratioLimit: 2,
-        idleMode: .global,
-        idleLimit: Duration(minutes: 30),
-        peerLimit: 50,
-        priority: .normal,
-        honorsSessionLimits: true,
-        queuePosition: 0,
-      ),
-      magnetLink: 'magnet:?xt=urn:btih:a&dn=Alpha',
+  testWidgets('a column dragged rightwards lands after the one it is dropped '
+      'on, the last place too, and a column shown from the menu keeps the '
+      'order', (tester) async {
+    final (_, container) = await _open(tester, size: const Size(1920, 1080));
+    List<TableColumn> columns() =>
+        container.read(settingsProvider).tableColumns;
+    Future<void> move(String title, String onto, {required bool right}) async {
+      final drag = await tester.startGesture(
+        tester.getCenter(find.text(title)),
+      );
+      await drag.moveBy(Offset(right ? 20 : -20, 0));
+      await drag.moveTo(tester.getCenter(find.text(onto)));
+      await drag.up();
+      await tester.pumpAndSettle();
+    }
+
+    await move('Server', 'Size', right: true);
+    expect(columns().take(3), [
+      TableColumn.name,
+      TableColumn.size,
+      TableColumn.server,
+    ]);
+    await move('Server', 'Ratio', right: true);
+    expect(columns().last, TableColumn.server);
+    await move('State', 'Size', right: false);
+
+    await tester.tap(find.text('Columns'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CheckboxMenuButton, 'Queue'));
+    await tester.pumpAndSettle();
+    expect(columns(), [
+      TableColumn.name,
+      TableColumn.state,
+      TableColumn.size,
+      TableColumn.progress,
+      TableColumn.seeds,
+      TableColumn.peers,
+      TableColumn.downloadSpeed,
+      TableColumn.uploadSpeed,
+      TableColumn.eta,
+      TableColumn.ratio,
+      TableColumn.server,
+      TableColumn.queue,
+    ]);
+  });
+
+  testWidgets('the name column saves no width from the space it fills, and '
+      'keeps one it is widened to', (tester) async {
+    final (_, container) = await _open(tester, size: const Size(1920, 1080));
+    double name() => tester
+        .getSize(
+          find
+              .ancestor(of: find.text('Name'), matching: find.byType(SizedBox))
+              .first,
+        )
+        .width;
+    // The name's edge sits just before the next column's title.
+    Offset edge() =>
+        tester.getTopLeft(find.byType(DragTarget<TableColumn>).first) +
+        const Offset(-4, 15);
+    final filled = name();
+    expect(filled, greaterThan(400));
+
+    await tester.dragFrom(
+      edge(),
+      const Offset(-40, 0),
+      kind: PointerDeviceKind.mouse,
     );
+    await tester.pumpAndSettle();
+    expect(name(), filled);
+    expect(container.read(settingsProvider).tableWidths[TableColumn.name], 280);
+
+    tester.view.physicalSize = const Size(1440, 900);
+    await tester.pumpAndSettle();
+    expect(name(), 280);
+
+    await tester.dragFrom(
+      edge(),
+      const Offset(40, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      container.read(settingsProvider).tableWidths[TableColumn.name],
+      closeTo(280 + 40, 3),
+    );
+  });
+
+  testWidgets('details beside the table leave it the whole width until an '
+      'item is focused, and go below it where the table would be too '
+      'narrow, with their sections stacked', (tester) async {
+    final (_, container) = await _open(tester, detailsBelow: false);
+    final table = find.byType(TransferTable);
+    final details = find.byType(DetailsPage);
+    final full = tester.getSize(table).width;
+    expect(details, findsNothing);
+
+    await tester.tap(find.text('Alpha'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(details).width, 420);
+    expect(tester.getSize(table).width, full - 421);
+    expect(tester.getTopLeft(details).dx, tester.getTopRight(table).dx + 1);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+    await tester.pumpAndSettle();
+    expect(details, findsNothing);
+    expect(tester.getSize(table).width, full);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+    tester.view.physicalSize = const Size(1024, 720);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(details).dy,
+      greaterThan(tester.getBottomLeft(table).dy),
+    );
+    expect(
+      tester
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byIcon(Symbols.vertical_split_rounded),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+      reason: 'the details do not fit beside the table',
+    );
+    expect(
+      tester.getTopLeft(find.text('SWARM AND TRACKER')).dy,
+      greaterThan(tester.getBottomLeft(find.text('TRANSFER')).dy),
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(details).dx, tester.getTopRight(table).dx + 1);
+    expect(container.read(settingsProvider).detailsBelow, isFalse);
+  });
+
+  testWidgets('with reduced motion the details and the filters beside the '
+      'table open and close at once', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _open(tester, detailsBelow: false);
+    final details = find.byType(DetailsPage);
+
+    final filters = find.byType(FilterSidebar);
+
+    await tester.tap(find.text('Alpha'));
+    await tester.pump();
+    expect(tester.getSize(details).width, 420);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+    await tester.pump();
+    expect(details, findsNothing);
+    expect(filters, findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+    await tester.pump();
+    expect(tester.getSize(filters).width, 232);
+  });
+
+  testWidgets('in the smallest desktop window a server page fits its toolbar '
+      'with the columns button as an icon, and the details below give way '
+      'to the table', (tester) async {
+    final (_, container) = await _open(tester, size: const Size(800, 600));
+    container.read(routerProvider).go('/server/nas');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Alpha'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Columns'), findsOneWidget);
+    expect(tester.getSize(find.byType(DetailsPage)).height, 160);
+    expect(
+      tester.getSize(find.byType(TransferTable)).height,
+      greaterThan(31 + Sizes.tableRow),
+    );
+
+    tester.view.physicalSize = const Size(1024, 720);
+    await tester.pumpAndSettle();
+    expect(find.text('Columns'), findsOneWidget);
+    expect(tester.getSize(find.byType(DetailsPage)).height, greaterThan(160));
+    expect(
+      tester.getSize(find.byType(TransferTable)).height,
+      31 + 3 * Sizes.tableRow,
+    );
+  });
+
+  testWidgets('the sections of the details below a wide table stand side by '
+      'side', (tester) async {
+    await _open(tester, size: const Size(1920, 1080));
+
+    await tester.tap(find.text('Alpha'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getTopLeft(find.text('SWARM AND TRACKER')).dy,
+      tester.getTopLeft(find.text('TRANSFER')).dy,
+    );
+  });
+
+  testWidgets('the menu copies the magnet links of the chosen torrents in one '
+      'request, sets the priority and opens the properties', (tester) async {
+    final (client, container) = await _open(tester);
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -291,11 +463,33 @@ void main() {
         .read(settingsProvider.notifier)
         .update((s) => s.copyWith(tableDetails: false));
 
+    await tester.tap(find.text('Charlie').first);
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.tap(find.text('Alpha').first);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Alpha').first, buttons: kSecondaryButton);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Copy magnet link'));
     await tester.pumpAndSettle();
-    expect(copied, 'magnet:?xt=urn:btih:a&dn=Alpha');
+    expect(copied, 'magnet:?xt=urn:btih:c\nmagnet:?xt=urn:btih:a');
+    expect(client.linkRequests, [
+      [const ItemId('nas', 'c'), const ItemId('nas', 'a')],
+    ]);
+    expect(client.calls, isNot(contains('details')));
+    expect(find.text('2 magnet links copied'), findsOneWidget);
+
+    client.linkFailure = const TimedOut();
+    await tester.tap(find.text('Alpha').first, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy magnet link'));
+    await tester.pumpAndSettle();
+    expect(find.text('The server did not answer in time'), findsOneWidget);
+
+    await tester.pump(kDoubleTapTimeout);
+    await tester.tap(find.text('Alpha').first);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Alpha').first, buttons: kSecondaryButton);
     await tester.pumpAndSettle();
@@ -317,6 +511,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(settingsProvider).tableFilters, isFalse);
   });
+}
+
+/// A Transmission server with four torrents, whose magnet links the test
+/// decides.
+final class _Torrents extends FakeClient implements MagnetLinkSource {
+  new()
+    : super(
+        capabilities: const {
+          Capability.startStop,
+          Capability.remove,
+          Capability.queueMove,
+          Capability.itemSpeedLimits,
+          Capability.globalStartStop,
+          Capability.alternativeSpeed,
+        },
+      ) {
+    results.add(
+      Snapshot(
+        items: [
+          torrent('a', name: 'Alpha', progress: 0.2),
+          torrent('b', name: 'Bravo', progress: 0.9),
+          torrent('c', name: 'Charlie'),
+          torrent('d', name: 'Delta', progress: 0.7),
+        ],
+        stats: const ServerStats(),
+      ),
+    );
+  }
+
+  /// The torrents of each request for magnet links so far.
+  final linkRequests = <List<ItemId>>[];
+
+  /// What a request for magnet links throws, if anything.
+  ClientFailure? linkFailure;
+
+  @override
+  Future<Map<ItemId, String>> magnetLinks(List<ItemId> ids) async {
+    linkRequests.add(ids);
+    if (linkFailure case final failure?) throw failure;
+    return {for (final id in ids) id: 'magnet:?xt=urn:btih:${id.nativeId}'};
+  }
 }
 
 class _Files extends Fake implements FileOpener {

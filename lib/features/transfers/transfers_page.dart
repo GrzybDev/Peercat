@@ -283,6 +283,20 @@ class _TransfersFrame extends ConsumerWidget {
 class _TableMode extends ConsumerWidget {
   const new({required this.scope, required this.header});
 
+  // Beside the details the table keeps room for its name and a few columns;
+  // a narrower window has the details below it.
+  static const _besideDetails = 420.0;
+  static const _narrowestTable = 480.0;
+
+  // Below the table the details give way in a low window, so that the table
+  // keeps its header and a few rows, down to the least they can show.
+  static const _belowDetails = 320.0;
+  static const _lowestDetails = 160.0;
+  static const double _shortestTable = 31 + 3 * Sizes.tableRow;
+
+  // A narrower toolbar has room for the columns button's icon alone.
+  static const _labelledToolbar = 640.0;
+
   final String? scope;
   final List<Widget> header;
 
@@ -292,7 +306,7 @@ class _TableMode extends ConsumerWidget {
     final colors = PeercatColors.of(context);
     final focused = ref.watch(focusedItemProvider);
     final targets = ref.watch(tableTargetsProvider);
-    final (details, filters, below) = ref.watch(
+    final (details, filters, detailsBelow) = ref.watch(
       settingsProvider.select(
         (s) => (s.tableDetails, s.tableFilters, s.detailsBelow),
       ),
@@ -306,14 +320,6 @@ class _TableMode extends ConsumerWidget {
           onPressed: targets.isEmpty ? null : onPressed,
           icon: Icon(icon),
         );
-    Widget panel(Widget Function(ItemId focused) child) => MotionSize(
-      duration: Motion.toggle * 2,
-      alignment: below ? Alignment.topCenter : Alignment.centerLeft,
-      child: details && focused != null
-          ? child(focused)
-          : const SizedBox(width: double.infinity),
-    );
-    final table = Expanded(child: TransferTable(scope: scope));
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.f11): () =>
@@ -348,131 +354,178 @@ class _TableMode extends ConsumerWidget {
                 : const SizedBox(height: double.infinity),
           ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: .stretch,
-              children: [
-                for (final part in header)
-                  if (part is! QuickFilters) part,
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 0, 12, 6),
-                  child: Row(
-                    spacing: 2,
-                    children: [
-                      button(
-                        Symbols.play_arrow_rounded,
-                        '${strings.actionResume} (F3)',
-                        actions.start,
-                      ),
-                      button(
-                        Symbols.pause_rounded,
-                        '${strings.actionPause} (F4)',
-                        actions.pause,
-                      ),
-                      button(
-                        Symbols.playlist_remove_rounded,
-                        '${strings.actionRemoveFromList} (Del)',
-                        actions.removeFromList,
-                      ),
-                      const SizedBox(width: 8),
-                      button(
-                        Symbols.arrow_upward_rounded,
-                        '${strings.queueUp} (Ctrl+1)',
-                        () => actions.queue(.up),
-                      ),
-                      button(
-                        Symbols.arrow_downward_rounded,
-                        '${strings.queueDown} (Ctrl+2)',
-                        () => actions.queue(.down),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: '${strings.filtersPanel} (F11)',
-                        isSelected: filters,
-                        onPressed: () =>
-                            update((s) => s.copyWith(tableFilters: !filters)),
-                        icon: const Icon(Symbols.left_panel_open_rounded),
-                      ),
-                      IconButton(
-                        tooltip: '${strings.detailsPanel} (F12)',
-                        isSelected: details,
-                        onPressed: () =>
-                            update((s) => s.copyWith(tableDetails: !details)),
-                        icon: Icon(
-                          below
-                              ? Symbols.bottom_panel_open_rounded
-                              : Symbols.right_panel_open_rounded,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: below
-                            ? strings.detailsRightTip
-                            : strings.detailsBelowTip,
-                        onPressed: () => update(
-                          (s) => s.copyWith(
-                            detailsBelow: !below,
-                            tableDetails: true,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final besideFits =
+                    constraints.maxWidth - _besideDetails - 1 >=
+                    _narrowestTable;
+                final below = detailsBelow || !besideFits;
+                Widget panel(Widget Function(ItemId focused) child) =>
+                    MotionSize(
+                      duration: Motion.toggle * 2,
+                      alignment: below
+                          ? Alignment.topCenter
+                          : Alignment.centerLeft,
+                      child: details && focused != null
+                          ? child(focused)
+                          : below
+                          ? const SizedBox(width: double.infinity)
+                          : const SizedBox(height: double.infinity),
+                    );
+                final table = Expanded(child: TransferTable(scope: scope));
+                return Column(
+                  crossAxisAlignment: .stretch,
+                  children: [
+                    // The filters beside the table take the quick filters'
+                    // place.
+                    for (final part in header)
+                      if (part is! QuickFilters) part,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 0, 12, 6),
+                      child: Row(
+                        spacing: 2,
+                        children: [
+                          button(
+                            Symbols.play_arrow_rounded,
+                            '${strings.actionResume} (F3)',
+                            actions.start,
                           ),
-                        ),
-                        icon: Icon(
-                          below
-                              ? Symbols.vertical_split_rounded
-                              : Symbols.horizontal_split_rounded,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      const ColumnsButton(),
-                    ],
-                  ),
-                ),
-                Divider(height: 1, thickness: 1, color: colors.line),
-                if (below) ...[
-                  table,
-                  panel(
-                    (focused) => Column(
-                      children: [
-                        Divider(height: 1, thickness: 1, color: colors.line),
-                        SizedBox(
-                          height: 320,
-                          child: DetailsPage(
-                            key: ValueKey(focused),
-                            id: focused,
-                            embedded: true,
-                            dense: true,
+                          button(
+                            Symbols.pause_rounded,
+                            '${strings.actionPause} (F4)',
+                            actions.pause,
                           ),
-                        ),
-                      ],
+                          button(
+                            Symbols.playlist_remove_rounded,
+                            '${strings.actionRemoveFromList} (Del)',
+                            actions.removeFromList,
+                          ),
+                          const SizedBox(width: 8),
+                          button(
+                            Symbols.arrow_upward_rounded,
+                            '${strings.queueUp} (Ctrl+1)',
+                            () => actions.queue(.up),
+                          ),
+                          button(
+                            Symbols.arrow_downward_rounded,
+                            '${strings.queueDown} (Ctrl+2)',
+                            () => actions.queue(.down),
+                          ),
+                          const Spacer(),
+                          IconButton(
+                            tooltip: '${strings.filtersPanel} (F11)',
+                            isSelected: filters,
+                            onPressed: () => update(
+                              (s) => s.copyWith(tableFilters: !filters),
+                            ),
+                            icon: const Icon(Symbols.left_panel_open_rounded),
+                          ),
+                          IconButton(
+                            tooltip: '${strings.detailsPanel} (F12)',
+                            isSelected: details,
+                            onPressed: () => update(
+                              (s) => s.copyWith(tableDetails: !details),
+                            ),
+                            icon: Icon(
+                              below
+                                  ? Symbols.bottom_panel_open_rounded
+                                  : Symbols.right_panel_open_rounded,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: below
+                                ? strings.detailsRightTip
+                                : strings.detailsBelowTip,
+                            onPressed: besideFits
+                                ? () => update(
+                                    (s) => s.copyWith(
+                                      detailsBelow: !below,
+                                      tableDetails: true,
+                                    ),
+                                  )
+                                : null,
+                            icon: Icon(
+                              below
+                                  ? Symbols.vertical_split_rounded
+                                  : Symbols.horizontal_split_rounded,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          ColumnsButton(
+                            compact: constraints.maxWidth < _labelledToolbar,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ] else
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: .stretch,
-                      children: [
-                        table,
-                        panel(
-                          (focused) => Row(
+                    Divider(height: 1, thickness: 1, color: colors.line),
+                    if (below)
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, area) => Column(
                             crossAxisAlignment: .stretch,
                             children: [
-                              VerticalDivider(
-                                width: 1,
-                                thickness: 1,
-                                color: colors.line,
-                              ),
-                              SizedBox(
-                                width: 420,
-                                child: DetailsPage(
-                                  key: ValueKey(focused),
-                                  id: focused,
-                                  embedded: true,
+                              table,
+                              panel(
+                                (focused) => Column(
+                                  children: [
+                                    Divider(
+                                      height: 1,
+                                      thickness: 1,
+                                      color: colors.line,
+                                    ),
+                                    SizedBox(
+                                      height:
+                                          (area.maxHeight - 1 - _shortestTable)
+                                              .clamp(
+                                                _lowestDetails,
+                                                _belowDetails,
+                                              ),
+                                      child: DetailsPage(
+                                        key: ValueKey(focused),
+                                        id: focused,
+                                        embedded: true,
+                                        dense: true,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-              ],
+                      )
+                    else
+                      Expanded(
+                        child: Row(
+                          crossAxisAlignment: .stretch,
+                          children: [
+                            table,
+                            panel(
+                              (focused) => Row(
+                                crossAxisAlignment: .stretch,
+                                children: [
+                                  VerticalDivider(
+                                    width: 1,
+                                    thickness: 1,
+                                    color: colors.line,
+                                  ),
+                                  SizedBox(
+                                    width: _besideDetails,
+                                    child: DetailsPage(
+                                      key: ValueKey(focused),
+                                      id: focused,
+                                      embedded: true,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ],

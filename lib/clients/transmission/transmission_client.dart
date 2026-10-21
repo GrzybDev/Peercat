@@ -20,7 +20,12 @@ import 'package:peercat/domain/server_settings.dart';
 /// [connect] tries the addresses in order; the first that answers carries
 /// every later request.
 final class TransmissionClient
-    implements DownloadClient, SettingsSource, PortTestSource, FreeSpaceSource {
+    implements
+        DownloadClient,
+        SettingsSource,
+        PortTestSource,
+        FreeSpaceSource,
+        MagnetLinkSource {
   /// Creates the client; [connect] must succeed before anything else.
   ///
   /// [serverId] the id of the server profile.
@@ -95,13 +100,7 @@ final class TransmissionClient
   // the swarm they count and the next announce.
   static final List<String> _overviewFields = [
     for (final field in detailFields)
-      if (!const {
-        'files',
-        'file_stats',
-        'tracker_stats',
-        'peers',
-      }.contains(field))
-        field,
+      if (!const {'files', 'file_stats', 'peers'}.contains(field)) field,
   ];
 
   // Earlier details, from which a refresh of one part is completed; a few,
@@ -313,6 +312,19 @@ final class TransmissionClient
       _details.remove(_details.keys.first);
     }
     return detailsOf(serverId, merged, speedUnit: _speedUnit);
+  }
+
+  @override
+  Future<Map<ItemId, String>> magnetLinks(List<ItemId> ids) async {
+    final result = await _rpc.send('torrent_get', {
+      'ids': [for (final id in ids) id.nativeId],
+      'fields': const ['hash_string', 'magnet_link'],
+    });
+    return {
+      for (final row in rowsOf(result['torrents']))
+        if (row['magnet_link'] case final String link)
+          ItemId(serverId, '${row['hash_string']}'): link,
+    };
   }
 
   // Async, so that a refused command fails the future instead of throwing.

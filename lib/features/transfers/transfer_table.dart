@@ -21,6 +21,7 @@ import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/attention/attention.dart';
 import 'package:peercat/features/details/details_actions.dart';
+import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/features/transfers/item_presentation.dart';
@@ -246,13 +247,12 @@ class _TransferTableState extends ConsumerState<TransferTable> {
               final fixed = columns
                   .where((c) => c != .name)
                   .fold<double>(0, (sum, c) => sum + setWidth(c));
-              final nameWidth = max(
-                setWidth(.name),
-                constraints.maxWidth - fixed - 16,
-              );
+              final space = constraints.maxWidth - fixed - 16;
+              // Read at each call, so that drag updates arriving within one
+              // frame add up.
               double widthOf(TableColumn c) =>
-                  c == .name ? nameWidth : setWidth(c);
-              final total = fixed + nameWidth + 16;
+                  c == .name ? max(setWidth(.name), space) : setWidth(c);
+              final total = fixed + widthOf(.name) + 16;
               return Scrollbar(
                 controller: _horizontal,
                 child: SingleChildScrollView(
@@ -274,8 +274,14 @@ class _TransferTableState extends ConsumerState<TransferTable> {
                             ),
                           ),
                           onResized: (column) {
-                            final width = _resizing.remove(column);
-                            if (width == null) return;
+                            final dragged = _resizing.remove(column);
+                            if (dragged == null) return;
+                            // The name fills the space the others leave, and
+                            // that space is this window's; a name no wider
+                            // than it can only lower the width it keeps.
+                            final width = column == .name && dragged <= space
+                                ? min(dragged, setWidth(.name))
+                                : dragged;
                             ref
                                 .read(settingsProvider.notifier)
                                 .update(
@@ -441,6 +447,8 @@ class _Header extends ConsumerWidget {
   // lands after it, one dragged leftwards before it.
   Widget _movable(WidgetRef ref, TableColumn column, Widget title) {
     if (column == .name) return title;
+    bool rightwards(TableColumn dragged) =>
+        columns.indexOf(dragged) < columns.indexOf(column);
     return DragTarget<TableColumn>(
       onWillAcceptWithDetails: (details) => details.data != column,
       onAcceptWithDetails: (details) => ref
@@ -449,16 +457,18 @@ class _Header extends ConsumerWidget {
             (s) => s.copyWith(
               tableColumns: [
                 for (final c in s.tableColumns)
-                  if (c == column) ...[
-                    details.data,
-                    c,
-                  ] else if (c != details.data)
+                  if (c == column)
+                    ...rightwards(details.data)
+                        ? [c, details.data]
+                        : [details.data, c]
+                  else if (c != details.data)
                     c,
               ],
             ),
           ),
       builder: (context, candidates, _) {
         final colors = PeercatColors.of(context);
+        final mark = BorderSide(color: colors.accent, width: 2);
         return Draggable<TableColumn>(
           data: column,
           axis: Axis.horizontal,
@@ -471,14 +481,13 @@ class _Header extends ConsumerWidget {
           childWhenDragging: Opacity(opacity: 0.4, child: title),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(
-                  color: candidates.isEmpty
-                      ? Colors.transparent
-                      : colors.accent,
-                  width: 2,
+              border: switch (candidates.firstOrNull) {
+                null => null,
+                final TableColumn from when rightwards(from) => Border(
+                  right: mark,
                 ),
-              ),
+                _ => Border(left: mark),
+              },
             ),
             child: title,
           ),
@@ -788,21 +797,34 @@ final class TableActions {
   // client keeps.
   Future<void> _copyMagnets() async {
     final strings = AppLocalizations.of(context);
-    final links = <String>[];
-    for (final item in _torrents) {
-      try {
-        final details = await ref
-            .read(sessionProvider(item.id.serverId).notifier)
-            .details(item.id, scope: .overview);
-        if (details case TorrentDetails(:final magnetLink?)) {
-          links.add(magnetLink);
-        }
-      } on ClientFailure {
-        continue;
-      }
+    final ids = [for (final item in _torrents) item.id];
+    ClientFailure? failure;
+    final found = await Future.wait([
+      for (final MapEntry(key: server, value: group) in groupBy(
+        ids,
+        (id) => id.serverId,
+      ).entries)
+        ref
+            .read(sessionProvider(server).notifier)
+            .magnetLinks(group)
+            .onError<ClientFailure>((error, _) {
+              failure = error;
+              return const {};
+            }),
+    ]);
+    if (!context.mounted) return;
+    final links = {for (final part in found) ...part};
+    final copied = [for (final id in ids) ?links[id]];
+    if (copied.isNotEmpty) {
+      await _items.copy(
+        copied.join('\n'),
+        strings.magnetsCopied(copied.length),
+      );
+    } else if (failure case final failure?) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failureText(strings, failure))));
     }
-    if (links.isEmpty || !context.mounted) return;
-    await _items.copy(links.join('\n'), strings.magnetsCopied(links.length));
   }
 
   void _priority(TorrentPriority priority) {
@@ -1220,7 +1242,12 @@ class _Entry extends StatelessWidget {
 /// Chooses the table's columns; the name always stays.
 class ColumnsButton extends ConsumerWidget {
   /// Creates the button.
-  const new({super.key});
+  ///
+  /// [compact] whether it shows its icon alone, for a narrow toolbar.
+  const new({this.compact = false, super.key});
+
+  /// Whether it shows its icon alone.
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1238,11 +1265,7 @@ class ColumnsButton extends ConsumerWidget {
                   .update(
                     (s) => s.copyWith(
                       tableColumns: shown!
-                          ? [
-                              for (final c in TableColumn.values)
-                                if (s.tableColumns.contains(c) || c == column)
-                                  c,
-                            ]
+                          ? _shown(s.tableColumns, column)
                           : [
                               for (final c in s.tableColumns)
                                 if (c != column) c,
@@ -1252,12 +1275,30 @@ class ColumnsButton extends ConsumerWidget {
               child: Text(columnTitle(strings, column)),
             ),
       ],
-      builder: (context, controller, _) => OutlinedButton.icon(
-        onPressed: () =>
-            controller.isOpen ? controller.close() : controller.open(),
-        icon: const Icon(Symbols.view_column_rounded),
-        label: Text(strings.columns),
-      ),
+      builder: (context, controller, _) {
+        void toggle() =>
+            controller.isOpen ? controller.close() : controller.open();
+        const icon = Icon(Symbols.view_column_rounded);
+        return compact
+            ? IconButton(
+                tooltip: strings.columns,
+                onPressed: toggle,
+                icon: icon,
+              )
+            : OutlinedButton.icon(
+                onPressed: toggle,
+                icon: icon,
+                label: Text(strings.columns),
+              );
+      },
     );
   }
+
+  // A shown column goes after the last one that comes before it by default,
+  // so the order the user dragged stays.
+  static List<TableColumn> _shown(
+    List<TableColumn> columns,
+    TableColumn column,
+  ) => [...columns]
+    ..insert(columns.lastIndexWhere((c) => c.index < column.index) + 1, column);
 }

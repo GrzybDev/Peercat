@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/app.dart';
+import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
@@ -96,33 +97,12 @@ void main() {
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     const hash = '0123456789abcdef0123456789abcdef01234567';
-    final client = FakeClient()
+    final client = _Magnets('magnet:?xt=urn:btih:$hash&dn=Alpha')
       ..results.add(
         Snapshot(
           items: [torrent(hash, name: 'Alpha')],
           stats: const ServerStats(),
         ),
-      )
-      ..itemDetails[hash] = TorrentDetails(
-        item: torrent(hash, name: 'Alpha'),
-        files: const [],
-        trackers: const [],
-        peers: const [],
-        options: const TorrentOptions(
-          downloadLimited: false,
-          downloadLimit: 0,
-          uploadLimited: false,
-          uploadLimit: 0,
-          ratioMode: .global,
-          ratioLimit: 2,
-          idleMode: .global,
-          idleLimit: Duration(minutes: 30),
-          peerLimit: 50,
-          priority: .normal,
-          honorsSessionLimits: true,
-          queuePosition: 0,
-        ),
-        magnetLink: 'magnet:?xt=urn:btih:$hash&dn=Alpha',
       );
     await pumpPeercat(
       tester,
@@ -165,4 +145,16 @@ void main() {
     expect(reads, 0);
     expect(find.textContaining('from the clipboard'), findsNothing);
   });
+}
+
+/// A server whose every torrent has the same magnet link.
+final class _Magnets extends FakeClient implements MagnetLinkSource {
+  new(this.link);
+
+  final String link;
+
+  @override
+  Future<Map<ItemId, String>> magnetLinks(List<ItemId> ids) async => {
+    for (final id in ids) id: link,
+  };
 }

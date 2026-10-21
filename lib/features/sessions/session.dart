@@ -256,6 +256,18 @@ class SessionNotifier extends Notifier<SessionState> {
   Future<ItemDetails> details(ItemId id, {DetailsScope scope = .all}) =>
       _requireClient().details(id, scope: scope);
 
+  /// Fetches the magnet links of torrents in one request.
+  ///
+  /// [ids] the torrents.
+  ///
+  /// Returns the link of each torrent the server still has; a server without
+  /// torrents has none.
+  Future<Map<ItemId, String>> magnetLinks(List<ItemId> ids) async =>
+      switch (_requireClient()) {
+        final MagnetLinkSource source => await source.magnetLinks(ids),
+        _ => const {},
+      };
+
   /// Connects again at once, ending a wait between attempts.
   void retryNow() {
     final profile = _profile;

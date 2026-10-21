@@ -164,6 +164,16 @@ abstract interface class FreeSpaceSource {
   Future<int?> freeSpaceAt(String path);
 }
 
+/// A client whose torrents have magnet links.
+abstract interface class MagnetLinkSource {
+  /// Fetches the magnet links of torrents in one request.
+  ///
+  /// [ids] the torrents.
+  ///
+  /// Returns the link of each torrent the server still has.
+  Future<Map<ItemId, String>> magnetLinks(List<ItemId> ids);
+}
+
 /// A client whose server keeps accounts at file hosts.
 abstract interface class AccountHostsSource {
   /// Fetches the file hosts the server takes accounts for.
