@@ -978,6 +978,14 @@
       }
     }
   },
+  "queuedStartCollected": "Starting {what}",
+  "@queuedStartCollected": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "queuedStop": "Stopping {what}",
   "@queuedStop": {
     "placeholders": {
@@ -1314,6 +1322,7 @@
   "unsupportedReason": "The server cannot do this.",
   "allRunningReason": "Everything selected already runs.",
   "allStoppedReason": "Everything selected already rests.",
+  "pauseWaitingReason": "Nothing downloads before a start.",
   "onlyTorrents": "Torrents only ({count})",
   "@onlyTorrents": {
     "placeholders": {
@@ -1386,6 +1395,69 @@
   "swipePause": "Pause",
   "swipeResume": "Resume",
   "swipeRemove": "Remove",
+  "stateMoving": "Moving to downloads…",
+  "linksMoving": "{total, plural, =1{{moving} of 1 link} other{{moving} of {total} links}}",
+  "@linksMoving": {
+    "placeholders": {
+      "moving": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "movedToDownloads": "Moved to downloads: {what}.",
+  "@movedToDownloads": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "goneLinksStay": "{count, plural, =1{The unavailable link stayed in the list.} other{The unavailable links stayed in the list.}}",
+  "@goneLinksStay": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyPackagesStay": "{count, plural, =1{1 package has only unavailable links.} other{{count} packages have only unavailable links.}}",
+  "@emptyPackagesStay": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linksAllGoneReason": "All links are unavailable.",
+  "forceStartWaitingReason": "Download queue items only; {count, plural, =1{1 not started package is selected} other{{count} not started packages are selected}}.",
+  "@forceStartWaitingReason": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noFilesReason": "Nothing is on disk before a start.",
+  "noFiles": "no files",
+  "removedFromListOnly": "{count, plural, =1{1 item removed from the list.} other{{count} items removed from the list.}}",
+  "@removedFromListOnly": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "removeNoFiles": "{count, plural, =1{1 not started package has no files and only leaves the list.} other{{count} not started packages have no files and only leave the list.}}",
+  "@removeNoFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "add": "Add",
   "addTracker": "Add",
   "addTrackerTitle": "Add a tracker",

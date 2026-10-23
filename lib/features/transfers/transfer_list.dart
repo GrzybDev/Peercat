@@ -18,9 +18,11 @@ import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/details/details_page.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/transfers/arrival_glow.dart';
 import 'package:peercat/features/transfers/filter_sheet.dart';
 import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/features/transfers/item_row.dart';
+import 'package:peercat/features/transfers/row_slots.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
@@ -32,7 +34,21 @@ final focusedItemProvider = NotifierProvider<FocusedItemNotifier, ItemId?>(
 /// Chooses the item of the desktop details panel.
 class FocusedItemNotifier extends Notifier<ItemId?> {
   @override
-  ItemId? build() => null;
+  ItemId? build() {
+    // An item that leaves the list, as a started package of JDownloader's
+    // link grabber does, leaves the panel without a focus.
+    ref.listen(allSessionsProvider, (_, sessions) {
+      final focused = state;
+      if (focused == null) return;
+      final known = sessions.any(
+        (entry) =>
+            entry.$1.id == focused.serverId &&
+            entry.$2.items.containsKey(focused.nativeId),
+      );
+      if (!known) state = null;
+    });
+    return null;
+  }
 
   /// The item shown, if any.
   ItemId? get focused => state;
@@ -321,7 +337,7 @@ String stateFilterName(AppLocalizations strings, StateFilter state) =>
 
 /// The items of one server, or of all servers for null, as a lazy list with
 /// fixed row heights.
-class TransferList extends ConsumerWidget {
+class TransferList extends ConsumerStatefulWidget {
   /// Creates the list.
   ///
   /// [scope] the server, or null for all servers.
@@ -331,7 +347,15 @@ class TransferList extends ConsumerWidget {
   final String? scope;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TransferList> createState() => _TransferListState();
+}
+
+class _TransferListState extends ConsumerState<TransferList>
+    with TickerProviderStateMixin, RowSlots {
+  @override
+  Widget build(BuildContext context) {
+    followRows();
+    final scope = widget.scope;
     final listing = ref.watch(listingProvider(scope));
     final density = ref.watch(settingsProvider.select((s) => s.density));
     final selection = ref.watch(selectionProvider);
@@ -346,22 +370,29 @@ class TransferList extends ConsumerWidget {
       slivers: [
         SliverVariedExtentList.builder(
           itemCount: rows.length,
-          itemExtentBuilder: (index, _) =>
-              index < rows.length && rows[index] is ListingGroup
-              ? 40
-              : extent + 1,
+          itemExtentBuilder: (index, _) => index >= rows.length
+              ? extent + 1
+              : switch (rows[index]) {
+                  ListingGroup() => 40,
+                  final ItemId id => (extent + 1) * heightOf(id),
+                  _ => extent + 1,
+                },
           itemBuilder: (context, index) => switch (rows[index]) {
             final ListingGroup group => _GroupHeading(group),
-            final ItemId id => _ListRow(
-              key: ValueKey(id),
-              id: id,
-              scope: scope,
-              density: density,
-              showServer: scope == null && servers > 1,
-              selected: selection.contains(id) || (desktop && focused == id),
-              selecting: selection.isNotEmpty,
-              removalAt: removals[id],
-              desktop: desktop,
+            final ItemId id => slotted(
+              id,
+              extent + 1,
+              _ListRow(
+                key: ValueKey(id),
+                id: id,
+                scope: scope,
+                density: density,
+                showServer: scope == null && servers > 1,
+                selected: selection.contains(id) || (desktop && focused == id),
+                selecting: selection.isNotEmpty,
+                removalAt: removals[id],
+                desktop: desktop,
+              ),
             ),
             _ => const SizedBox.shrink(),
           },
@@ -400,31 +431,38 @@ class _ListRow extends ConsumerWidget {
     final selection = ref.read(selectionProvider.notifier);
     Widget row(VoidCallback? open) => Column(
       children: [
-        ItemRow(
-          id,
-          density: density,
-          showServer: showServer,
-          selected: selected,
-          selecting: selecting,
-          removalAt: removalAt,
-          onTap: () {
-            final keys = HardwareKeyboard.instance;
-            if (selecting || keys.isControlPressed) {
-              selection.toggle(id);
-            } else if (keys.isShiftPressed && desktop) {
-              _selectRange(ref);
-            } else if (desktop) {
-              ref.read(focusedItemProvider.notifier).focused = id;
-            } else {
-              open?.call();
-            }
-          },
-          onLongPress: () => selection.toggle(id),
+        ArrivalGlow(
+          id: id,
+          child: ItemRow(
+            id,
+            density: density,
+            showServer: showServer,
+            selected: selected,
+            selecting: selecting,
+            removalAt: removalAt,
+            onTap: () {
+              final keys = HardwareKeyboard.instance;
+              if (selecting || keys.isControlPressed) {
+                selection.toggle(id);
+              } else if (keys.isShiftPressed && desktop) {
+                _selectRange(ref);
+              } else if (desktop) {
+                ref.read(focusedItemProvider.notifier).focused = id;
+              } else {
+                open?.call();
+              }
+            },
+            onLongPress: () => selection.toggle(id),
+          ),
         ),
         Divider(height: 1, thickness: 1, color: colors.line),
       ],
     );
-    if (desktop || removalAt != null) return row(null);
+    final listed = ref.watch(
+      sessionProvider(id.serverId)
+          .select((s) => s.items.containsKey(id.nativeId)),
+    );
+    if (desktop || removalAt != null || !listed) return row(null);
     return _Swipe(
       id: id,
       child: OpenContainer<void>(
@@ -456,8 +494,9 @@ class _ListRow extends ConsumerWidget {
   }
 }
 
-/// Swiping right pauses or resumes; swiping left removes from the list with
-/// undo. The row springs back either way.
+/// Swiping right pauses, resumes or starts a package waiting for a start;
+/// swiping left removes from the list with undo. The row springs back
+/// either way.
 class _Swipe extends ConsumerWidget {
   const new({required this.id, required this.child});
 
@@ -472,6 +511,7 @@ class _Swipe extends ConsumerWidget {
       sessionProvider(id.serverId).select((s) => s.items[id.nativeId]?.state),
     );
     final running = state != null && isRunning(state);
+    final waiting = state == .collected;
     Widget side(
       Color background,
       Color foreground,
@@ -505,7 +545,11 @@ class _Swipe extends ConsumerWidget {
         colors.accent,
         colors.onAccent,
         running ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
-        running ? strings.swipePause : strings.swipeResume,
+        running
+            ? strings.swipePause
+            : waiting
+            ? strings.start
+            : strings.swipeResume,
         Alignment.centerLeft,
       ),
       secondaryBackground: side(

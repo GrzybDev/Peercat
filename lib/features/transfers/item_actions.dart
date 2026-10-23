@@ -72,44 +72,121 @@ final class ItemActions {
   ///
   /// [ids] the items.
   /// [command] builds the command for one server's items.
-  Future<void> run(
+  ///
+  /// Returns whether every server carried it out.
+  Future<bool> run(
     Iterable<ItemId> ids,
     ClientCommand Function(List<ItemId> ids) command,
   ) async {
     final strings = AppLocalizations.of(context);
     final groups = groupBy(ids, (id) => id.serverId);
+    var done = true;
     for (final MapEntry(key: server, value: group) in groups.entries) {
       try {
         await ref
             .read(sessionProvider(server).notifier)
             .execute(command(group));
       } on ClientFailure catch (failure) {
-        if (!context.mounted) return;
-        _message(strings.commandFailed(failureText(strings, failure)));
+        done = false;
+        if (!context.mounted) return false;
+        final text = switch (failure) {
+          // A package that no longer waits for a start leaves the list with
+          // the next poll.
+          NothingToStart(gone: true) => null,
+          // A start with nothing left to move is no refusal of the server.
+          NothingToStart() => failureText(strings, failure),
+          _ => strings.commandFailed(failureText(strings, failure)),
+        };
+        if (text != null) _message(text);
       }
     }
+    return done;
   }
 
-  /// Starts items.
+  /// Starts items; packages waiting for a start move to the downloads with
+  /// the links that may download, and a message tells what moved once the
+  /// start went out to a connected server. Packages already on their way
+  /// are left alone.
   ///
   /// [ids] the items.
   /// [force] whether they skip the queue.
-  Future<void> start(Iterable<ItemId> ids, {bool force = false}) =>
-      run(ids, (group) => StartItems(group, force: force));
+  Future<void> start(Iterable<ItemId> ids, {bool force = false}) async {
+    final strings = AppLocalizations.of(context);
+    final started = ref.read(startingProvider);
+    final waiting = [
+      for (final item in itemsOf(ids))
+        if (item.state == .collected && !started.containsKey(item.id)) item,
+    ];
+    final empty = {
+      for (final item in waiting)
+        if (hasNothingToStart(item)) item.id,
+    };
+    final moving = [
+      for (final item in waiting)
+        if (!empty.contains(item.id)) item,
+    ];
+    final targets = [
+      for (final id in ids)
+        if (!empty.contains(id) && !started.containsKey(id)) id,
+    ];
+    if (targets.isEmpty) {
+      if (empty.isNotEmpty) _message(strings.linksAllGoneReason);
+      return;
+    }
+    // A start held for a server that is away shows when it is sent.
+    final sent = [
+      for (final item in moving)
+        if (ref.read(sessionProvider(item.id.serverId)).isConnected) item,
+    ];
+    final starting = ref.read(startingProvider.notifier)..start(sent);
+    final done = await run(targets, (group) => StartItems(group, force: force));
+    if (!done) starting.end([for (final item in sent) item.id]);
+    if (!done || sent.isEmpty || !context.mounted) return;
+    final gone = sent
+        .expand(
+          (item) => switch (item.extras) {
+            PackageExtras(:final links) => links,
+            TorrentExtras() => const <HosterLink>[],
+          },
+        )
+        .where((link) => link.availability == .offline)
+        .length;
+    _message(
+      [
+        strings.movedToDownloads(
+          sent.length == 1
+              ? strings.quotedName(sent.single.name)
+              : strings.packageCount(sent.length),
+        ),
+        if (gone > 0) strings.goneLinksStay(gone),
+        if (empty.isNotEmpty) strings.emptyPackagesStay(empty.length),
+      ].join(' '),
+    );
+  }
 
-  /// Pauses items, with undo.
+  /// Pauses items, with undo; packages waiting for a start have nothing to
+  /// pause and stay out of both.
   ///
   /// [ids] the items.
   Future<void> pause(Iterable<ItemId> ids) async {
     final strings = AppLocalizations.of(context);
-    final items = itemsOf(ids);
-    await run(ids, StopItems.new);
+    final waiting = {
+      for (final item in itemsOf(ids))
+        if (item.state == .collected) item.id,
+    };
+    final targets = [
+      for (final id in ids)
+        if (!waiting.contains(id)) id,
+    ];
+    if (targets.isEmpty) return;
+    final items = itemsOf(targets);
+    await run(targets, StopItems.new);
     if (!context.mounted || items.isEmpty) return;
     _message(
       strings.paused(
         items.length == 1 ? items.single.name : strings.itemCount(items.length),
       ),
-      undo: () => unawaited(start(ids)),
+      undo: () => unawaited(start(targets)),
     );
   }
 
@@ -119,22 +196,30 @@ final class ItemActions {
   /// [ids] the items.
   void removeFromList(List<ItemId> ids) {
     final strings = AppLocalizations.of(context);
+    final items = itemsOf(ids);
     final removals = ref.read(pendingRemovalsProvider.notifier)..remove(ids);
     _message(
-      strings.removedFromList(ids.length),
+      items.isNotEmpty && items.every((item) => item.state == .collected)
+          ? strings.removedFromListOnly(ids.length)
+          : strings.removedFromList(ids.length),
       undo: () => removals.undo(ids),
     );
   }
 
-  /// Asks how to remove items, showing what each server loses.
+  /// Asks how to remove items, showing what each server loses; packages
+  /// waiting for a start have nothing on disk, so they alone leave the list
+  /// without asking.
   ///
   /// [ids] the items.
   /// [withData] whether removing the data is chosen at first.
   Future<void> remove(List<ItemId> ids, {bool withData = false}) async {
+    final items = itemsOf(ids);
+    if (items.isNotEmpty && items.every((item) => item.state == .collected)) {
+      return removeFromList(ids);
+    }
     final choice = await showDialog<bool>(
       context: context,
-      builder: (context) =>
-          _RemoveDialog(items: itemsOf(ids), withData: withData),
+      builder: (context) => _RemoveDialog(items: items, withData: withData),
     );
     if (choice == null || !context.mounted) return;
     if (choice) {
@@ -203,6 +288,11 @@ final class ItemActions {
     if (context.mounted) _message(message);
   }
 
+  /// Says why an action does nothing.
+  ///
+  /// [reason] the reason.
+  void explain(String reason) => _message(reason);
+
   ServerProfile? _serverOf(DownloadItem item) => ref
       .read(profilesProvider)
       .firstWhereOrNull((profile) => profile.id == item.id.serverId);
@@ -250,6 +340,7 @@ class _RemoveDialogState extends ConsumerState<_RemoveDialog> {
       0,
       (sum, item) => sum + (item.doneBytes ?? 0),
     );
+    final waiting = items.where((item) => item.state == .collected).length;
     return AlertDialog(
       title: Text(strings.removeTitle(items.length)),
       scrollable: true,
@@ -326,7 +417,12 @@ class _RemoveDialogState extends ConsumerState<_RemoveDialog> {
                       ],
                     ),
                   ),
-                  if (item.sizeBytes case final size?)
+                  if (item.state == .collected)
+                    Text(
+                      strings.noFiles,
+                      style: text.bodySmall!.copyWith(color: colors.muted),
+                    )
+                  else if (item.sizeBytes case final size?)
                     Text(
                       formats.bytesOf(item.doneBytes ?? 0, size),
                       style: text.bodySmall!.copyWith(color: colors.muted),
@@ -361,7 +457,11 @@ class _RemoveDialogState extends ConsumerState<_RemoveDialog> {
                                   ),
                                 ),
                                 Text(
-                                  strings.removeDataWarningBody,
+                                  [
+                                    strings.removeDataWarningBody,
+                                    if (waiting > 0)
+                                      strings.removeNoFiles(waiting),
+                                  ].join(' '),
                                   style: text.bodySmall!.copyWith(
                                     color: colors.badText,
                                   ),

@@ -19,12 +19,14 @@ class StateGlyph extends StatelessWidget {
   /// [label] what the glyph tells a screen reader where it alone shows the
   /// state or says more than the text beside it; without one the glyph
   /// stays out of the semantics tree.
+  /// [busy] whether a spinner takes the icon's place while the item moves.
   const new(
     this.state, {
     this.size = 36,
     this.queuePosition,
     this.style,
     this.label,
+    this.busy = false,
     super.key,
   });
 
@@ -43,18 +45,29 @@ class StateGlyph extends StatelessWidget {
   /// What the glyph tells a screen reader.
   final String? label;
 
+  /// Whether a spinner takes the icon's place.
+  final bool busy;
+
   @override
   Widget build(BuildContext context) {
     final style = this.style ?? StateStyle.of(state, PeercatColors.of(context));
     final glyph = SizedBox.square(
-      key: ValueKey((state, style.icon)),
+      key: ValueKey((state, style.icon, busy)),
       dimension: size,
       child: CustomPaint(
         painter: _GlyphPainter(style, radius: size * 0.3),
-        child: IconTheme(
-          data: style.iconTheme.copyWith(size: size * 0.55),
-          child: Icon(style.icon),
-        ),
+        child: busy
+            ? Padding(
+                padding: EdgeInsets.all(size * 0.25),
+                child: CircularProgressIndicator(
+                  strokeWidth: max(1.5, size / 14),
+                  color: style.foreground,
+                ),
+              )
+            : IconTheme(
+                data: style.iconTheme.copyWith(size: size * 0.55),
+                child: Icon(style.icon),
+              ),
       ),
     );
     final position = queuePosition;

@@ -108,9 +108,13 @@ abstract final class Motion {
   /// How far an entering row travels, in pixels.
   static const double rowInOffset = 8;
 
-  /// A removed row collapsing once the server confirms, with
-  /// [Easing.standard].
+  /// A removed row collapsing once the server confirms, or a row growing
+  /// as its item comes into the list, with [Easing.standard].
   static const rowCollapse = Duration(milliseconds: 250);
+
+  /// A row lighting up as its item comes into the list and fading, with
+  /// [Easing.standard].
+  static const arrival = Duration(milliseconds: 900);
 
   /// The countdown before an item leaves the list, with undo, linear.
   static const removalCountdown = Duration(seconds: 5);

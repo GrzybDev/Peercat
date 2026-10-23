@@ -327,6 +327,7 @@ String failureText(AppLocalizations strings, ClientFailure failure) =>
       ServerError(:final message) => strings.failureServer(message),
       UntrustedCertificate() => strings.statusUntrusted,
       RateLimited() => strings.failureRateLimited,
+      NothingToStart() => strings.linksAllGoneReason,
       Unreachable() || Unsupported() => strings.failureUnreachable,
     };
 

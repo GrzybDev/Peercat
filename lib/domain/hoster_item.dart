@@ -51,6 +51,10 @@ final class const HosterLink({
   /// The server's structured description of the state, not translated.
   required final String rawState,
 
+  /// The id the link takes in the download queue once its package is
+  /// started, when the server gives it another one there.
+  final ItemId? startedId,
+
   /// The server's own status text, in the server's language.
   final String statusText = '',
 
@@ -106,6 +110,7 @@ final class const HosterLink({
     required int downloadRate,
   }) => HosterLink(
     id: id,
+    startedId: startedId,
     name: name,
     state: state,
     rawState: rawState,
@@ -129,6 +134,7 @@ final class const HosterLink({
   bool operator ==(Object other) =>
       other is HosterLink &&
       other.id == id &&
+      other.startedId == startedId &&
       other.name == name &&
       other.state == state &&
       other.rawState == rawState &&

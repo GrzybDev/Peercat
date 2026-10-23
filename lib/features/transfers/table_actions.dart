@@ -25,8 +25,20 @@ final tableTargetsProvider = Provider<List<ItemId>>((ref) {
   return selection.isNotEmpty ? [...selection] : [?focused];
 });
 
+/// The states of the items the table acts on, which decide what its
+/// buttons offer.
+final tableTargetStatesProvider = Provider<List<ItemState?>>(
+  (ref) => [
+    for (final id in ref.watch(tableTargetsProvider))
+      ref.watch(
+        sessionProvider(id.serverId).select((s) => s.items[id.nativeId]?.state),
+      ),
+  ],
+);
+
 /// The commands of the table's selection, as menu entries with their keys
-/// and as shortcuts, offered only where every chosen server can do them.
+/// and as shortcuts, offered only where every chosen server can do them and
+/// where the chosen items' states let them do something.
 final class TableActions {
   /// Creates the actions.
   ///
@@ -49,18 +61,51 @@ final class TableActions {
     return targets.isNotEmpty && _items.can(targets, capability);
   }
 
-  /// Starts the chosen items.
+  List<DownloadItem> get _chosen => _items.itemsOf(_targets);
+
+  int get _waiting => _chosen.where((item) => item.state == .collected).length;
+
+  // Packages waiting for a start have nothing on disk yet.
+  bool get _onlyWaiting {
+    final chosen = _chosen;
+    return chosen.isNotEmpty &&
+        chosen.every((item) => item.state == .collected);
+  }
+
+  bool get _startable =>
+      _chosen.any((item) => !isRunning(item.state) && !hasNothingToStart(item));
+
+  bool get _pausable => _chosen.any((item) => isRunning(item.state));
+
+  /// The name of the start: "Start" when every chosen item waits for one.
+  String get startLabel {
+    final strings = AppLocalizations.of(context);
+    return _onlyWaiting ? strings.start : strings.actionResume;
+  }
+
+  /// Why the chosen items cannot be paused, or null when they can.
+  String? get pauseReason {
+    final strings = AppLocalizations.of(context);
+    if (_targets.isEmpty || _pausable) return null;
+    return _onlyWaiting ? strings.pauseWaitingReason : strings.allStoppedReason;
+  }
+
+  /// Starts the chosen items; when they are packages whose files are all
+  /// gone, says so instead.
   ///
   /// [force] whether they skip the queue.
   void start({bool force = false}) {
-    if (_can(force ? .forceStart : .startStop)) {
+    if (!_can(force ? .forceStart : .startStop)) return;
+    if (force ? _waiting == 0 : _startable) {
       unawaited(_items.start(_targets, force: force));
+    } else if (!force && _chosen.any(hasNothingToStart)) {
+      _items.explain(AppLocalizations.of(context).linksAllGoneReason);
     }
   }
 
   /// Pauses the chosen items.
   void pause() {
-    if (_can(.startStop)) unawaited(_items.pause(_targets));
+    if (_can(.startStop) && _pausable) unawaited(_items.pause(_targets));
   }
 
   /// Opens the file or folder of the one chosen item on this computer, or
@@ -68,8 +113,7 @@ final class TableActions {
   ///
   /// [reveal] whether to show it in the file manager.
   void openLocal({bool reveal = false}) {
-    final items = _items.itemsOf(_targets);
-    if (items case [final item]) {
+    if (_chosen case [final item] when item.state != .collected) {
       unawaited(_items.openLocal(item, reveal: reveal));
     }
   }
@@ -109,7 +153,7 @@ final class TableActions {
   }
 
   void _removeWithData() {
-    if (_can(.removeWithData)) {
+    if (_can(.removeWithData) && !_onlyWaiting) {
       unawaited(_items.remove(_targets, withData: true));
     }
   }
@@ -232,6 +276,8 @@ final class TableActions {
   List<Widget> menu() {
     final strings = AppLocalizations.of(context);
     final single = _targets.length == 1;
+    // What the chosen items' states rule out is greyed with the reason,
+    // which hovering shows.
     Widget item(
       IconData icon,
       String label,
@@ -239,31 +285,54 @@ final class TableActions {
       VoidCallback action, {
       SingleActivator? shortcut,
       bool enabled = true,
-    }) => MenuItemButton(
-      leadingIcon: Icon(icon, size: 18),
-      shortcut: shortcut,
-      onPressed: enabled && _can(capability) ? action : null,
-      child: Text(label),
-    );
-    final local = switch (_items.itemsOf(_targets)) {
-      [final one] => _items.localTarget(one) != null,
+      String? reason,
+    }) {
+      final button = MenuItemButton(
+        leadingIcon: Icon(icon, size: 18),
+        shortcut: shortcut,
+        onPressed: enabled && _can(capability) ? action : null,
+        child: Text(label),
+      );
+      return enabled || reason == null
+          ? button
+          : Tooltip(message: reason, child: button);
+    }
+
+    final noFiles = _onlyWaiting ? strings.noFilesReason : null;
+    final local = switch (_chosen) {
+      [final one] => one.state != .collected && _items.localTarget(one) != null,
       _ => false,
     };
+    Widget open(
+      String label,
+      IconData icon,
+      SingleActivator key, {
+      required bool reveal,
+    }) {
+      final button = MenuItemButton(
+        leadingIcon: Icon(icon, size: 18),
+        shortcut: key,
+        onPressed: local ? () => openLocal(reveal: reveal) : null,
+        child: Text(label),
+      );
+      return noFiles == null
+          ? button
+          : Tooltip(message: noFiles, child: button);
+    }
+
+    final waiting = _waiting;
     return [
-      MenuItemButton(
-        leadingIcon: const Icon(Symbols.open_in_new_rounded, size: 18),
-        shortcut: const SingleActivator(LogicalKeyboardKey.enter),
-        onPressed: local ? openLocal : null,
-        child: Text(strings.actionOpen),
+      open(
+        strings.actionOpen,
+        Symbols.open_in_new_rounded,
+        const SingleActivator(LogicalKeyboardKey.enter),
+        reveal: false,
       ),
-      MenuItemButton(
-        leadingIcon: const Icon(Symbols.folder_open_rounded, size: 18),
-        shortcut: const SingleActivator(
-          LogicalKeyboardKey.enter,
-          control: true,
-        ),
-        onPressed: local ? () => openLocal(reveal: true) : null,
-        child: Text(strings.actionOpenFolder),
+      open(
+        strings.actionOpenFolder,
+        Symbols.folder_open_rounded,
+        const SingleActivator(LogicalKeyboardKey.enter, control: true),
+        reveal: true,
       ),
       MenuItemButton(
         leadingIcon: const Icon(Symbols.content_copy_rounded, size: 18),
@@ -273,10 +342,14 @@ final class TableActions {
       const Divider(height: 8),
       item(
         Symbols.play_arrow_rounded,
-        strings.actionResume,
+        startLabel,
         .startStop,
         start,
         shortcut: const SingleActivator(LogicalKeyboardKey.f3),
+        enabled: _startable,
+        reason: _chosen.every((item) => isRunning(item.state))
+            ? strings.allRunningReason
+            : strings.linksAllGoneReason,
       ),
       item(
         Symbols.fast_forward_rounded,
@@ -284,6 +357,8 @@ final class TableActions {
         .forceStart,
         () => start(force: true),
         shortcut: const SingleActivator(LogicalKeyboardKey.f3, shift: true),
+        enabled: waiting == 0,
+        reason: strings.forceStartWaitingReason(waiting),
       ),
       item(
         Symbols.pause_rounded,
@@ -291,6 +366,8 @@ final class TableActions {
         .startStop,
         pause,
         shortcut: const SingleActivator(LogicalKeyboardKey.f4),
+        enabled: _pausable,
+        reason: pauseReason,
       ),
       const Divider(height: 8),
       SubmenuButton(
@@ -409,6 +486,8 @@ final class TableActions {
         .removeWithData,
         _removeWithData,
         shortcut: const SingleActivator(LogicalKeyboardKey.delete, shift: true),
+        enabled: noFiles == null,
+        reason: noFiles,
       ),
       const Divider(height: 8),
       MenuItemButton(

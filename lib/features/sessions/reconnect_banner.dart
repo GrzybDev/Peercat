@@ -208,6 +208,12 @@ class _Banner extends ConsumerWidget {
         ? strings.quotedName(items[ids.single.nativeId]?.name ?? '')
         : strings.queuedItems(ids.length);
     return switch (command) {
+      // Packages waiting for a start move to the downloads rather than resume.
+      StartItems(:final ids)
+          when ids.every(
+            (id) => items[id.nativeId]?.state == ItemState.collected,
+          ) =>
+        strings.queuedStartCollected(what(ids)),
       StartItems(:final ids) => strings.queuedStart(what(ids)),
       StopItems(:final ids) => strings.queuedStop(what(ids)),
       RemoveItems(:final ids) => strings.queuedRemove(what(ids)),

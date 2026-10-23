@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/app.dart';
+import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/command.dart';
@@ -11,6 +12,7 @@ import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/sessions/client_factory.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/transfers/arrival_glow.dart';
 import 'package:peercat/features/transfers/item_row.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/platform/app_visibility.dart';
@@ -429,6 +431,459 @@ void main() {
     expect(chip('Queued  1'), findsOneWidget);
   });
 
+  testWidgets('swiping a package waiting for a start right starts it: it '
+      'reads as moving until what stays behind shows, and a message tells '
+      'what moved and what stayed behind', (tester) async {
+    tester.view
+      ..physicalSize = const Size(412, 892) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final computer = FakeClient(serverId: 'computer', kind: .jdownloader)
+      ..results.add(
+        Snapshot(
+          items: [collectedPackage('c', name: 'Photography course')],
+          stats: const ServerStats(),
+        ),
+      );
+    final container = await pumpPeercat(
+      tester,
+      profiles: [_computer],
+      factory: FakeClientFactory({'computer': computer}),
+    );
+    container.read(routerProvider).go('/transfers');
+    await tester.pumpAndSettle();
+    Finder text(String text) => find.textContaining(text, findRichText: true);
+    final arrivals = <Set<ItemId>>[];
+    container.listen(arrivalsProvider, (_, ids) => arrivals.add(ids));
+
+    await tester.drag(find.text('Photography course'), const Offset(600, 0));
+    await tester.pump();
+    expect(find.text('Start'), findsOneWidget, reason: 'the swipe names it');
+    await tester.pump(const Duration(seconds: 1));
+
+    expect((computer.commands.single as StartItems).ids, [
+      const ItemId('computer', 'c'),
+    ]);
+    expect(text('Moving to downloads…  ·  3 of 4 links'), findsOneWidget);
+    expect(
+      find.byType(CircularProgressIndicator),
+      findsOneWidget,
+      reason: 'the glyph spins',
+    );
+    expect(
+      find.text(
+        'Moved to downloads: “Photography course”. '
+        'The unavailable link stayed in the list.',
+      ),
+      findsOneWidget,
+    );
+
+    final left = collectedPackage(
+      'c',
+      name: 'Photography course',
+      links: const [.offline],
+    );
+    computer.results.add(
+      Snapshot(
+        items: [
+          torrent('d', serverId: 'computer', name: 'Photography course'),
+          left,
+        ],
+        stats: const ServerStats(),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(text('Moving to downloads'), findsNothing);
+    expect(text('Not started  ·  1 link  ·  unavailable'), findsOneWidget);
+    expect(
+      arrivals,
+      anyElement(equals({const ItemId('computer', 'd')})),
+      reason: 'the download package lights up where it went',
+    );
+
+    await tester.drag(find.byType(ItemRow).last, const Offset(600, 0));
+    await tester.pumpAndSettle();
+    expect(computer.commands, hasLength(1), reason: 'nothing to move');
+    expect(find.text('All links are unavailable.'), findsOneWidget);
+  });
+
+  for (final reduced in [false, true]) {
+    testWidgets('a row whose item comes into the list grows into its place '
+        'to the end though the next poll comes meanwhile, '
+        '${reduced ? 'at once with reduced motion' : 'and lights up'}', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(412, 892) * 3
+        ..devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      if (reduced) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+      }
+      final alpha = torrent('a', name: 'Alpha');
+      final charlie = torrent('c', name: 'Charlie');
+      final nas = FakeClient()
+        ..results.add(
+          Snapshot(items: [alpha, charlie], stats: const ServerStats()),
+        );
+      final container = await pumpPeercat(
+        tester,
+        profiles: [_servers.first],
+        settings: const AppSettings(sort: .name, descending: false),
+        factory: FakeClientFactory({'nas': nas}),
+      );
+      container.read(routerProvider).go('/transfers');
+      await tester.pumpAndSettle();
+      double slot() =>
+          tester.getTopLeft(find.text('Charlie')).dy -
+          tester.getTopLeft(find.text('Bravo')).dy;
+
+      nas.results.add(
+        Snapshot(
+          items: [
+            alpha,
+            torrent('b', name: 'Bravo'),
+            charlie,
+          ],
+          stats: const ServerStats(),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(milliseconds: 50));
+      await container.read(sessionProvider('nas').notifier).refresh();
+      await tester.pump(const Duration(milliseconds: 50));
+      if (reduced) {
+        expect(slot(), 61);
+      } else {
+        expect(slot(), inExclusiveRange(0, 61));
+        expect(
+          find.ancestor(
+            of: find.text('Bravo'),
+            matching: find.byType(ArrivalGlow),
+          ),
+          findsOneWidget,
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(slot(), 61);
+      }
+    });
+  }
+
+  testWidgets('a package on its way to the downloads is not started again, '
+      'a start of a package that left the list ends quietly and one the '
+      'server finds nothing to move for tells why, neither ending the move '
+      'of the first', (tester) async {
+    tester.view
+      ..physicalSize = const Size(412, 892) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final computer = _Refusing()
+      ..results.add(
+        Snapshot(
+          items: [
+            collectedPackage('a', name: 'Atlas'),
+            collectedPackage('b', name: 'Bestiary'),
+          ],
+          stats: const ServerStats(),
+        ),
+      );
+    final container = await pumpPeercat(
+      tester,
+      profiles: [_computer],
+      settings: const AppSettings(sort: .name, descending: false),
+      factory: FakeClientFactory({'computer': computer}),
+    );
+    container.read(routerProvider).go('/transfers');
+    await tester.pumpAndSettle();
+    Future<void> swipe(String name) async {
+      await tester.drag(find.text(name), const Offset(600, 0));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await swipe('Atlas');
+    computer.refusal = const NothingToStart(gone: true);
+    await swipe('Atlas');
+    expect(computer.commands, hasLength(1), reason: 'it is moving already');
+
+    await swipe('Bestiary');
+    expect(computer.commands, hasLength(2));
+    expect(
+      find.text(
+        'Moved to downloads: “Atlas”. '
+        'The unavailable link stayed in the list.',
+      ),
+      findsOneWidget,
+      reason: 'no message replaces the last one',
+    );
+
+    computer.refusal = const NothingToStart();
+    await swipe('Bestiary');
+    expect(computer.commands, hasLength(3));
+    expect(find.text('All links are unavailable.'), findsOneWidget);
+    expect(container.read(startingProvider).keys, [
+      const ItemId('computer', 'a'),
+    ]);
+  });
+
+  for (final desktop in [false, true]) {
+    testWidgets('a started package whose every link moves keeps its row as '
+        'moving while it is in neither list, and the row goes once a '
+        'download package with its links arrives, at once with reduced '
+        'motion, ${desktop ? 'in the desktop table' : 'on a phone'}', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = desktop
+            ? const Size(1440, 900)
+            : const Size(412, 892) * 3
+        ..devicePixelRatio = desktop ? 1 : 3;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final course = collectedPackage(
+        'c',
+        name: 'Photography course',
+        links: const [.online, .online],
+      );
+      final computer = FakeClient(serverId: 'computer', kind: .jdownloader)
+        ..results.add(Snapshot(items: [course], stats: const ServerStats()));
+      final container = await pumpPeercat(
+        tester,
+        profiles: [_computer],
+        settings: AppSettings(transfersView: desktop ? .table : .list),
+        factory: FakeClientFactory({'computer': computer}),
+      );
+      container.read(routerProvider).go('/transfers');
+      await tester.pumpAndSettle();
+      Finder row(String id) => find.byWidgetPredicate(
+        (widget) =>
+            widget is ArrivalGlow && widget.id == ItemId('computer', id),
+      );
+
+      if (desktop) {
+        await tester.tap(find.text('Photography course'));
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      } else {
+        await tester.drag(
+          find.text('Photography course'),
+          const Offset(600, 0),
+        );
+      }
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        find.text('Moved to downloads: “Photography course”.'),
+        findsOneWidget,
+      );
+
+      computer.results.add(const Snapshot(items: [], stats: ServerStats()));
+      await tester.pump(const Duration(seconds: 6));
+      expect(
+        find.textContaining('Moving to downloads…', findRichText: true),
+        findsOneWidget,
+        reason: 'the links are in neither list for a moment',
+      );
+
+      computer.results.add(
+        Snapshot(
+          items: [
+            DownloadItem(
+              id: const ItemId('computer', 'd'),
+              name: 'Photography course',
+              state: .queued,
+              rawState: '',
+              extras: PackageExtras(
+                links: [
+                  for (final link in (course.extras as PackageExtras).links)
+                    HosterLink(
+                      id: link.id,
+                      name: link.name,
+                      state: .queued,
+                      rawState: '',
+                    ),
+                ],
+              ),
+            ),
+          ],
+          stats: const ServerStats(),
+        ),
+      );
+      for (var wait = 0; wait < 200 && row('d').evaluate().isEmpty; wait++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(
+        tester
+            .getSize(
+              find
+                  .ancestor(of: row('c'), matching: find.byType(ClipRect))
+                  .first,
+            )
+            .height,
+        0,
+        reason: 'nothing folds with reduced motion',
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(row('c'), findsNothing);
+      expect(container.read(startingProvider), isEmpty);
+    });
+  }
+
+  testWidgets('pausing a selection with a package waiting for a start pauses '
+      'only what downloads, and its undo starts nothing else', (tester) async {
+    tester.view
+      ..physicalSize = const Size(412, 892) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final computer = FakeClient(serverId: 'computer', kind: .jdownloader)
+      ..results.add(
+        Snapshot(
+          items: [
+            torrent('d', serverId: 'computer', name: 'Seed archive'),
+            collectedPackage('c', name: 'Photography course'),
+          ],
+          stats: const ServerStats(),
+        ),
+      );
+    final container = await pumpPeercat(
+      tester,
+      profiles: [_computer],
+      factory: FakeClientFactory({'computer': computer}),
+    );
+    container.read(routerProvider).go('/transfers');
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('Seed archive'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Photography course'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pause'));
+    await tester.pumpAndSettle();
+    expect((computer.commands.single as StopItems).ids, [
+      const ItemId('computer', 'd'),
+    ]);
+    expect(find.text('Seed archive paused'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect((computer.commands.last as StartItems).ids, [
+      const ItemId('computer', 'd'),
+    ]);
+    expect(container.read(startingProvider), isEmpty);
+  });
+
+  testWidgets('a start held while JDownloader is away moves nothing yet: '
+      'no message, no moving row, and the banner names the start', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(412, 892) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final computer = FakeClient(serverId: 'computer', kind: .jdownloader)
+      ..results.addAll([
+        Snapshot(
+          items: [collectedPackage('c', name: 'Kurs fotografii')],
+          stats: const ServerStats(),
+        ),
+        const TimedOut(),
+      ]);
+    final container = await pumpPeercat(
+      tester,
+      profiles: [_computer],
+      settings: const AppSettings(language: 'pl'),
+      factory: FakeClientFactory({'computer': computer}),
+    );
+    container.read(routerProvider).go('/server/computer');
+    await tester.pumpAndSettle();
+    computer.connectFailure = const TimedOut();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.text('Kurs fotografii'), const Offset(600, 0));
+    await tester.pumpAndSettle();
+
+    expect(
+      container.read(sessionProvider('computer')).queued.single,
+      isA<StartItems>(),
+    );
+    expect(computer.commands, isEmpty);
+    expect(find.textContaining('Przeniesiono'), findsNothing);
+    expect(container.read(startingProvider), isEmpty);
+    expect(
+      find.text(
+        'Uruchomienie „Kurs fotografii” zostanie wysłane po połączeniu',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('selected packages waiting for a start start by name, cannot '
+      'be forced or paused, and leave the list without a question about '
+      'data', (tester) async {
+    tester.view
+      ..physicalSize = const Size(412, 892) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final computer = FakeClient(serverId: 'computer', kind: .jdownloader)
+      ..results.add(
+        Snapshot(
+          items: [
+            collectedPackage('a', name: 'Atlas'),
+            collectedPackage('b', name: 'Bestiary'),
+          ],
+          stats: const ServerStats(),
+        ),
+      );
+    final container = await pumpPeercat(
+      tester,
+      profiles: [_computer],
+      factory: FakeClientFactory({'computer': computer}),
+    );
+    container.read(routerProvider).go('/transfers');
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('Atlas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bestiary'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start'), findsOneWidget);
+    expect(find.text('Resume'), findsNothing);
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Download queue items only; 2 not started packages are selected.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(200, 40));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Pause'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing downloads before a start.'), findsOneWidget);
+    expect(computer.commands, isEmpty);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('2 items removed from the list.'), findsOneWidget);
+    expect(container.read(pendingRemovalsProvider).keys, hasLength(2));
+  });
+
   testWidgets("Shift on a desktop server's own list selects the range of its "
       'rows alone', (tester) async {
     tester.view
@@ -536,4 +991,17 @@ void main() {
       '/data/archive',
     );
   });
+}
+
+/// A JDownloader that refuses the commands it is given once a refusal is set.
+final class _Refusing extends FakeClient {
+  new() : super(serverId: 'computer', kind: .jdownloader);
+
+  ClientFailure? refusal;
+
+  @override
+  Future<void> execute(ClientCommand command) async {
+    await super.execute(command);
+    if (refusal case final refusal?) throw refusal;
+  }
 }

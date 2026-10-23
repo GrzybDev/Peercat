@@ -257,6 +257,20 @@ final class ServerError extends ClientFailure {
   final String message;
 }
 
+/// The packages to start have no link that may download; nothing was sent.
+final class NothingToStart extends ClientFailure {
+  /// Creates the failure.
+  ///
+  /// [gone] whether the packages no longer wait for a start, as when the
+  /// server started them by itself or they were removed there, rather than
+  /// waiting with only links whose files are gone.
+  const new({this.gone = false});
+
+  /// Whether the packages no longer wait for a start, rather than waiting
+  /// with only links whose files are gone.
+  final bool gone;
+}
+
 /// The server asks to slow down.
 final class RateLimited extends ClientFailure {
   /// Creates the failure.

@@ -96,6 +96,9 @@ HosterLink linkOf(
       serverId,
       '${inLinkGrabber ? linkGrabberPrefix : ''}${json['uuid']}',
     ),
+    // A link keeps its id when it moves to the download list, without the
+    // mark of the link grabber.
+    startedId: inLinkGrabber ? ItemId(serverId, '${json['uuid']}') : null,
     name: json['name'] as String? ?? '',
     state: state,
     rawState: _rawStateOf(status),

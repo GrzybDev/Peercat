@@ -425,8 +425,9 @@ class SessionNotifier extends Notifier<SessionState> {
   }
 
   // Each command goes out once; one the server refuses now, as for an item
-  // removed meanwhile, is dropped like the others. Once the server is away
-  // again, those not sent wait for it again.
+  // removed meanwhile or a start with nothing left to move, is dropped like
+  // the others. Once the server is away again, those not sent wait for it
+  // again.
   Future<void> _sendQueued(int generation, DownloadClient client) async {
     final queued = state.queued;
     if (queued.isEmpty || generation != _generation || !state.isConnected) {
@@ -447,7 +448,11 @@ class SessionNotifier extends Notifier<SessionState> {
       try {
         await client.execute(command);
       } on ClientFailure catch (failure) {
-        if (failure case ServerError() || Unsupported() || ProtocolError()) {
+        if (failure
+            case ServerError() ||
+                Unsupported() ||
+                ProtocolError() ||
+                NothingToStart()) {
           continue;
         }
         // A change whose connection broke under it may have been carried

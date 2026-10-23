@@ -307,6 +307,7 @@ class _TableMode extends ConsumerWidget {
     final colors = PeercatColors.of(context);
     final focused = ref.watch(focusedItemProvider);
     final targets = ref.watch(tableTargetsProvider);
+    ref.watch(tableTargetStatesProvider);
     final (details, filters, detailsBelow) = ref.watch(
       settingsProvider.select(
         (s) => (s.tableDetails, s.tableFilters, s.detailsBelow),
@@ -315,12 +316,17 @@ class _TableMode extends ConsumerWidget {
     final actions = TableActions(ref, context);
     void update(AppSettings Function(AppSettings s) change) =>
         ref.read(settingsProvider.notifier).update(change);
-    Widget button(IconData icon, String tooltip, VoidCallback onPressed) =>
-        IconButton(
-          tooltip: tooltip,
-          onPressed: targets.isEmpty ? null : onPressed,
-          icon: Icon(icon),
-        );
+    // A button the chosen items rule out is greyed, and its tip says why.
+    Widget button(
+      IconData icon,
+      String tooltip,
+      VoidCallback onPressed, {
+      String? reason,
+    }) => IconButton(
+      tooltip: [tooltip, ?reason].join('\n'),
+      onPressed: targets.isEmpty || reason != null ? null : onPressed,
+      icon: Icon(icon),
+    );
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.f11): () =>
@@ -388,13 +394,14 @@ class _TableMode extends ConsumerWidget {
                         children: [
                           button(
                             Symbols.play_arrow_rounded,
-                            '${strings.actionResume} (F3)',
+                            '${actions.startLabel} (F3)',
                             actions.start,
                           ),
                           button(
                             Symbols.pause_rounded,
                             '${strings.actionPause} (F4)',
                             actions.pause,
+                            reason: actions.pauseReason,
                           ),
                           button(
                             Symbols.playlist_remove_rounded,

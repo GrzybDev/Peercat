@@ -16,6 +16,7 @@ import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/sessions/ticking.dart';
 import 'package:peercat/features/transfers/item_presentation.dart';
+import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 /// The fixed height of a row at a density, so long lists lay out only the
@@ -78,9 +79,12 @@ class ItemRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final item = ref.watch(
+    final listed = ref.watch(
       sessionProvider(id.serverId).select((s) => s.items[id.nativeId]),
     );
+    // A started package that left the list stays until its row folds away.
+    final starting = ref.watch(startingProvider.select((s) => s[id]));
+    final item = listed ?? starting?.item;
     if (item == null) return const SizedBox.shrink();
     final profile = ref.watch(
       profilesProvider.select(
@@ -103,6 +107,7 @@ class ItemRow extends ConsumerWidget {
     );
     final style = look.styleOf(colors);
     final removing = removalAt != null;
+    final moving = !removing && starting != null;
     final queue = switch (item.extras) {
       TorrentExtras(:final queuePosition) => queuePosition + 1,
       _ => null,
@@ -121,7 +126,11 @@ class ItemRow extends ConsumerWidget {
             TextSpan(
               children: [
                 TextSpan(
-                  text: removing ? strings.stateRemoving : look.label,
+                  text: removing
+                      ? strings.stateRemoving
+                      : moving
+                      ? strings.stateMoving
+                      : look.label,
                   style: small.copyWith(
                     color: removing ? colors.ink2 : look.labelColor,
                     fontWeight: .w700,
@@ -141,6 +150,11 @@ class ItemRow extends ConsumerWidget {
                         textScaler: .noScaling,
                       ),
                     ),
+                  )
+                else if (moving)
+                  TextSpan(
+                    text: '  ·  ${_movingLinks(item, strings)}',
+                    style: small.copyWith(color: colors.muted),
                   )
                 else ...[
                   if (look.lead.isNotEmpty)
@@ -237,8 +251,11 @@ class ItemRow extends ConsumerWidget {
               // The text beside the glyph names the state, except in a
               // compact row.
               label: density == .compact
-                  ? look.glyphLabel ?? look.label
+                  ? moving
+                        ? strings.stateMoving
+                        : look.glyphLabel ?? look.label
                   : look.glyphLabel,
+              busy: moving,
             ),
           ),
           const SizedBox(width: 12),
@@ -295,7 +312,23 @@ class ItemRow extends ConsumerWidget {
     );
     return Semantics(
       selected: selected,
-      child: InkWell(onTap: onTap, onLongPress: onLongPress, child: row),
+      child: InkWell(
+        onTap: listed == null ? null : onTap,
+        onLongPress: listed == null ? null : onLongPress,
+        child: row,
+      ),
+    );
+  }
+
+  // The links a start moves: all but those whose file is gone.
+  static String _movingLinks(DownloadItem item, AppLocalizations strings) {
+    final links = switch (item.extras) {
+      PackageExtras(:final links) => links,
+      TorrentExtras() => const <HosterLink>[],
+    };
+    return strings.linksMoving(
+      links.where((link) => link.availability != .offline).length,
+      links.length,
     );
   }
 

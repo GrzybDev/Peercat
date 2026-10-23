@@ -165,7 +165,9 @@ final class _Collector {
   ///
   /// [packages] the packages' ids in the link grabber.
   ///
-  /// Throws a [ServerError] when none of their links may download.
+  /// Throws [NothingToStart] when none of their links may download, gone
+  /// when none of them is left to show, as after JDownloader confirmed the
+  /// packages by itself or they were started or removed in its window.
   Future<void> start(List<int> packages) async {
     // Read right before the move: a start held while the server was away
     // can go out before any poll has read the link grabber again.
@@ -174,15 +176,17 @@ final class _Collector {
         '${JDownloaderClient._grabber}/queryLinks',
         {'availability': true, 'jobUUID': true, 'packageUUIDs': packages},
       ))
-        if (!_hidden.containsKey(link['jobUUID']) &&
-            link['availability'] != 'OFFLINE')
-          JDownloaderClient._uuidOf(link),
+        if (!_hidden.containsKey(link['jobUUID'])) link,
+    ];
+    final moving = [
+      for (final link in links)
+        if (link['availability'] != 'OFFLINE') JDownloaderClient._uuidOf(link),
     ];
     // Even a move of nothing has a stopped JDownloader start its whole
     // download queue.
-    if (links.isEmpty) throw const ServerError('No link to start');
+    if (moving.isEmpty) throw NothingToStart(gone: links.isEmpty);
     await _client._call('${JDownloaderClient._grabber}/moveToDownloadlist', [
-      links,
+      moving,
       <int>[],
     ]);
     touch(packages);

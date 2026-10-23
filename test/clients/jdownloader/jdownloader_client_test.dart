@@ -564,6 +564,14 @@ void main() {
         },
         {'peercat-notes.zip': true, 'sample-small.bin': false},
       );
+      expect(
+        {for (final link in (started.extras as PackageExtras).links) link.id},
+        {
+          for (final link in (waiting.extras as PackageExtras).links)
+            if (link.availability != .offline) link.startedId,
+        },
+        reason: 'the links tell the ids they keep in the download list',
+      );
     });
 
     test('adds links for review with the chosen name, folder and password', () {
@@ -1342,7 +1350,8 @@ void main() {
       test('starts the links that may download as they are right before the '
           'move, also from a new client whose first poll was hidden, refuses '
           'a start with nothing to move, as a move of nothing starts '
-          "JDownloader's queue, and pauses only downloads", () async {
+          "JDownloader's queue, telling unavailable links from a package "
+          'that left the link grabber, and pauses only downloads', () async {
         final jd = device();
         final client = JDownloaderClient('desk', jd, clock: () => now);
         final reads = readsOf(jd);
@@ -1367,14 +1376,32 @@ void main() {
           reason: 'switched off links stay off',
         );
 
+        Matcher nothingToStart({required bool gone}) =>
+            throwsA(isA<NothingToStart>().having((f) => f.gone, 'gone', gone));
         links = [link(2, 'OFFLINE')];
         await expectLater(
           client.execute(StartItems([waiting])),
-          throwsA(isA<ServerError>()),
+          nothingToStart(gone: false),
         );
         expect(reads(), [
           linkQuery([course]),
         ]);
+
+        await client.checkLinks([Uri.parse('https://cloud.example.net/f/4')]);
+        reads();
+        for (final left in [
+          <Map<String, Object?>>[],
+          [link(4, 'ONLINE', job: check)],
+        ]) {
+          links = left;
+          await expectLater(
+            client.execute(StartItems([waiting])),
+            nothingToStart(gone: true),
+          );
+          expect(reads(), [
+            linkQuery([course]),
+          ]);
+        }
 
         await client.execute(StopItems([waiting, const ItemId('desk', '42')]));
         expect(reads(), isEmpty);

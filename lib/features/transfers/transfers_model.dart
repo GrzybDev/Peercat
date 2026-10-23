@@ -9,6 +9,7 @@ import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
+import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/attention/attention.dart';
 import 'package:peercat/features/sessions/session.dart';
 
@@ -336,9 +337,17 @@ final ProviderFamily<Listing, String?> listingProvider = Provider.family((
     settingsProvider.select((s) => (s.sort, s.descending, s.grouping)),
   );
   final sessions = ref.watch(allSessionsProvider);
+  final starting = ref.watch(startingProvider);
   final items = [
     for (final (profile, session) in sessions)
-      if (server == null || profile.id == server) ...session.items.values,
+      if (server == null || profile.id == server) ...[
+        ...session.items.values,
+        // A started package keeps its place until its row folds away.
+        for (final MapEntry(key: id, value: start) in starting.entries)
+          if (id.serverId == profile.id &&
+              !session.items.containsKey(id.nativeId))
+            start.item,
+      ],
   ];
   final shown = items.where(filter.matches).toList()
     ..sort(comparatorOf(sort, descending: descending));
@@ -446,7 +455,18 @@ final selectionProvider = NotifierProvider<SelectionNotifier, Set<ItemId>>(
 /// Chooses items for bulk actions.
 class SelectionNotifier extends Notifier<Set<ItemId>> {
   @override
-  Set<ItemId> build() => const {};
+  Set<ItemId> build() {
+    // Items that leave their list leave the selection, as a started package
+    // of JDownloader's link grabber comes back under a new id.
+    ref.listen(allSessionsProvider, (_, sessions) {
+      if (state.isEmpty) return;
+      final known = _idsOf(sessions);
+      if (!state.every(known.contains)) {
+        state = state.where(known.contains).toSet();
+      }
+    });
+    return const {};
+  }
 
   /// Adds or removes an item.
   ///
@@ -485,10 +505,7 @@ class PendingRemovalsNotifier extends Notifier<Map<ItemId, DateTime>> {
       // A removal is over once the server's list no longer has the item.
       ..listen(allSessionsProvider, (_, sessions) {
         if (state.isEmpty) return;
-        final known = {
-          for (final (_, session) in sessions)
-            for (final item in session.items.values) item.id,
-        };
+        final known = _idsOf(sessions);
         final gone = [
           for (final id in state.keys)
             if (!known.contains(id) && !(_timers[id]?.isActive ?? false)) id,
@@ -536,6 +553,174 @@ class PendingRemovalsNotifier extends Notifier<Map<ItemId, DateTime>> {
 
   static Iterable<(String, List<ItemId>)> _byServer(List<ItemId> ids) =>
       groupBy(ids, (id) => id.serverId).entries.map((e) => (e.key, e.value));
+}
+
+Set<ItemId> _idsOf(List<(ServerProfile, SessionState)> sessions) => {
+  for (final (_, session) in sessions)
+    for (final item in session.items.values) item.id,
+};
+
+/// Whether starting an item has nothing to move: it waits for a start and
+/// the file of each of its links is gone.
+///
+/// [item] the item.
+bool hasNothingToStart(DownloadItem item) =>
+    item.state == .collected &&
+    switch (item.extras) {
+      PackageExtras(:final links) => links.every(
+        (link) => link.availability == .offline,
+      ),
+      TorrentExtras() => false,
+    };
+
+/// A package waiting for a start that was just started, shown as moving
+/// until its server's list tells where its links went.
+@immutable
+final class const Starting({
+  /// The package as it was when it was started, which its row shows once
+  /// it left the list.
+  required final DownloadItem item,
+
+  /// Whether the move showed while the package was gone from the list, so
+  /// that its row folds away.
+  final bool leaving = false,
+}) {
+  /// Creates the entry.
+  this;
+}
+
+/// Packages waiting for a start that were just started, by their ids.
+final startingProvider =
+    NotifierProvider<StartingNotifier, Map<ItemId, Starting>>(
+      StartingNotifier.new,
+    );
+
+/// Keeps started packages in their rows as moving until a download package
+/// with one of their links arrives or what stays behind shows, so that the
+/// rows do not flicker while the links are in neither list.
+class StartingNotifier extends Notifier<Map<ItemId, Starting>> {
+  // A move the list never shows is forgotten after this.
+  static const _limit = Duration(seconds: 30);
+  final _timers = <ItemId, Timer>{};
+
+  @override
+  Map<ItemId, Starting> build() {
+    ref
+      ..onDispose(() {
+        for (final timer in _timers.values) {
+          timer.cancel();
+        }
+      })
+      ..listen(allSessionsProvider, (_, sessions) {
+        if (state.isEmpty) return;
+        final items = {
+          for (final (_, session) in sessions)
+            for (final item in session.items.values) item.id: item,
+        };
+        // Finishing replaces the map, so the loop goes on over the old one.
+        for (final MapEntry(key: id, value: start) in state.entries) {
+          if (!start.leaving &&
+              (_leftBehind(items[id], start.item) ||
+                  _arrived(start.item, items.values))) {
+            _finish(id);
+          }
+        }
+      });
+    return const {};
+  }
+
+  /// Shows packages as moving.
+  ///
+  /// [items] the packages.
+  void start(Iterable<DownloadItem> items) {
+    if (items.isEmpty) return;
+    state = {...state, for (final item in items) item.id: Starting(item: item)};
+    for (final item in items) {
+      _timers.remove(item.id)?.cancel();
+      _timers[item.id] = Timer(_limit, () => _finish(item.id));
+    }
+  }
+
+  /// Shows packages as they are again, as when their start failed.
+  ///
+  /// [ids] the packages.
+  void end(Iterable<ItemId> ids) {
+    if (ids.isEmpty) return;
+    for (final id in ids) {
+      _timers.remove(id)?.cancel();
+    }
+    state = {
+      for (final MapEntry(:key, :value) in state.entries)
+        if (!ids.contains(key)) key: value,
+    };
+  }
+
+  // A row whose package is gone from the list folds away before it goes.
+  void _finish(ItemId id) {
+    final start = state[id];
+    if (start == null) return;
+    final gone = !ref
+        .read(sessionProvider(id.serverId))
+        .items
+        .containsKey(id.nativeId);
+    if (!gone) return end([id]);
+    _timers.remove(id)?.cancel();
+    _timers[id] = Timer(Motion.rowCollapse, () => end([id]));
+    state = {...state, id: Starting(item: start.item, leaving: true)};
+  }
+
+  static List<HosterLink> _linksOf(DownloadItem item) => switch (item.extras) {
+    PackageExtras(:final links) => links,
+    TorrentExtras() => const [],
+  };
+
+  // The package is back with fewer links: those that stay behind.
+  static bool _leftBehind(DownloadItem? item, DownloadItem started) =>
+      item != null &&
+      !const ListEquality<ItemId>().equals(
+        [for (final link in _linksOf(item)) link.id],
+        [for (final link in _linksOf(started)) link.id],
+      );
+
+  // Another package holds one of its links: the one they moved to.
+  static bool _arrived(DownloadItem started, Iterable<DownloadItem> items) {
+    final links = {
+      for (final link in _linksOf(started)) link.startedId ?? link.id,
+    };
+    return items.any(
+      (item) =>
+          item.id != started.id &&
+          _linksOf(item).any((link) => links.contains(link.id)),
+    );
+  }
+}
+
+/// The items that came into their server's list with its latest poll; a
+/// server's first data brings none.
+final arrivalsProvider = NotifierProvider<ArrivalsNotifier, Set<ItemId>>(
+  ArrivalsNotifier.new,
+);
+
+/// Notes which items each poll brings, so that their rows can show where
+/// they went in the list.
+class ArrivalsNotifier extends Notifier<Set<ItemId>> {
+  @override
+  Set<ItemId> build() {
+    ref.listen(allSessionsProvider, (previous, sessions) {
+      final before = <String, SessionState>{
+        for (final (profile, session) in [...?previous]) profile.id: session,
+      };
+      final arrived = {
+        for (final (profile, session) in sessions)
+          if (before[profile.id] case final old?
+              when old.hasData && !identical(old.items, session.items))
+            for (final item in session.items.values)
+              if (!old.items.containsKey(item.id.nativeId)) item.id,
+      };
+      if (arrived.isNotEmpty || state.isNotEmpty) state = arrived;
+    });
+    return const {};
+  }
 }
 
 /// The active items of one server, or of all for null, in the order of

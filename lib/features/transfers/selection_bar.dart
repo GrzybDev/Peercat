@@ -134,9 +134,10 @@ class SelectionActions extends ConsumerWidget {
     final items = actions.itemsOf(ids);
     final allRunning = items.every((i) => isRunning(i.state));
     final allStopped = items.every((i) => !isRunning(i.state));
-    void explain(String reason) => ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(reason)));
+    final startable = items.any(
+      (i) => !isRunning(i.state) && !hasNothingToStart(i),
+    );
+    final allWaiting = items.every((i) => i.state == .collected);
     Widget action(
       IconData icon,
       String label,
@@ -144,7 +145,7 @@ class SelectionActions extends ConsumerWidget {
       String? unavailable,
     }) => Expanded(
       child: InkWell(
-        onTap: unavailable == null ? onTap : () => explain(unavailable),
+        onTap: unavailable == null ? onTap : () => actions.explain(unavailable),
         child: Opacity(
           opacity: unavailable == null ? 1 : PeercatColors.disabledOpacity,
           child: Padding(
@@ -177,15 +178,23 @@ class SelectionActions extends ConsumerWidget {
             children: [
               action(
                 Symbols.play_arrow_rounded,
-                strings.actionResume,
+                allWaiting ? strings.start : strings.actionResume,
                 () => unawaited(actions.start(ids)),
-                unavailable: allRunning ? strings.allRunningReason : null,
+                unavailable: startable
+                    ? null
+                    : allRunning
+                    ? strings.allRunningReason
+                    : strings.linksAllGoneReason,
               ),
               action(
                 Symbols.pause_rounded,
                 strings.actionPause,
                 () => unawaited(actions.pause(ids)),
-                unavailable: allStopped ? strings.allStoppedReason : null,
+                unavailable: !allStopped
+                    ? null
+                    : allWaiting
+                    ? strings.pauseWaitingReason
+                    : strings.allStoppedReason,
               ),
               action(
                 Symbols.vertical_align_top_rounded,
@@ -225,6 +234,7 @@ class SelectionActions extends ConsumerWidget {
         if (i.extras is TorrentExtras) i.id,
     ];
     final packages = items.length - torrents.length;
+    final waiting = items.where((i) => i.state == .collected).length;
     return showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -263,11 +273,15 @@ class SelectionActions extends ConsumerWidget {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
               ),
+              // A start gives a waiting package a new id, which a forced
+              // start cannot follow.
               tile(
                 Symbols.fast_forward_rounded,
                 strings.actionForceStart,
-                strings.actionForceStartHint,
-                actions.can(ids, .forceStart)
+                waiting > 0
+                    ? strings.forceStartWaitingReason(waiting)
+                    : strings.actionForceStartHint,
+                waiting == 0 && actions.can(ids, .forceStart)
                     ? () => unawaited(actions.start(ids, force: true))
                     : null,
               ),

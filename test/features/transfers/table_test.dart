@@ -17,6 +17,7 @@ import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/details/details_page.dart';
+import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/transfer_table.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/platform/desktop/file_opener.dart';
@@ -200,6 +201,171 @@ void main() {
       isNull,
       reason: 'no mapping covers /srv',
     );
+  });
+
+  testWidgets('the menu and toolbar of packages waiting for a start offer '
+      'Start and grey what needs a download or files with the reason; F3 '
+      'starts them, and their row reads as moving until the download '
+      'package arrives, then folds away', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1440, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final atlas = collectedPackage('a', name: 'Atlas', links: const [.online]);
+    final computer =
+        FakeClient(
+            serverId: 'computer',
+            kind: .jdownloader,
+            capabilities: const {
+              Capability.startStop,
+              Capability.forceStart,
+              Capability.remove,
+              Capability.removeWithData,
+              Capability.queueMove,
+            },
+          )
+          ..results.add(
+            Snapshot(
+              items: [
+                atlas,
+                collectedPackage('b', name: 'Bestiary'),
+                collectedPackage('g', name: 'Gone', links: const [.offline]),
+              ],
+              stats: const ServerStats(),
+            ),
+          );
+    final container = await pumpPeercat(
+      tester,
+      profiles: [
+        ServerProfile(
+          id: 'computer',
+          name: 'Computer',
+          connection: JDownloaderLocalConnection(
+            address: Uri.parse('http://192.168.1.30:3128'),
+          ),
+        ),
+      ],
+      settings: const AppSettings(
+        startScreen: .transfers,
+        transfersView: .table,
+        sort: .name,
+        descending: false,
+      ),
+      factory: FakeClientFactory({'computer': computer}),
+    );
+    await tester.pumpAndSettle();
+    VoidCallback? pressed(String label) => tester
+        .widget<MenuItemButton>(find.widgetWithText(MenuItemButton, label))
+        .onPressed;
+
+    await tester.tap(find.text('Atlas').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Atlas').first, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+
+    expect(pressed('Start'), isNotNull);
+    for (final label in [
+      'Force start',
+      'Pause',
+      'Remove with data…',
+      'Open',
+      'Open folder',
+    ]) {
+      expect(pressed(label), isNull, reason: label);
+    }
+    expect(
+      find.byTooltip(
+        'Download queue items only; 1 not started package is selected.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Nothing is on disk before a start.'), findsWidgets);
+    expect(find.byTooltip('Nothing downloads before a start.'), findsOneWidget);
+    expect(pressed('Remove from the list'), isNotNull);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byTooltip(
+                'Pause (F4)\nNothing downloads before a start.',
+              ),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect((computer.commands.single as StartItems).ids, [
+      const ItemId('computer', 'a'),
+    ]);
+    expect(find.text('Moving to downloads…'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    computer.results.add(
+      Snapshot(
+        items: [
+          collectedPackage('b', name: 'Bestiary'),
+          collectedPackage('g', name: 'Gone', links: const [.offline]),
+          DownloadItem(
+            id: const ItemId('computer', 'd'),
+            name: 'Atlas',
+            state: .queued,
+            rawState: '',
+            extras: PackageExtras(
+              links: [
+                for (final link in (atlas.extras as PackageExtras).links)
+                  HosterLink(
+                    id: link.id,
+                    name: link.name,
+                    state: .queued,
+                    rawState: '',
+                  ),
+              ],
+            ),
+          ),
+        ],
+        stats: const ServerStats(),
+      ),
+    );
+    for (var wait = 0; wait < 200; wait++) {
+      if (container.read(sessionProvider('computer')).items.containsKey('d')) {
+        break;
+      }
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(
+      tester
+          .getSize(
+            find
+                .ancestor(
+                  of: find.text('Moving to downloads…'),
+                  matching: find.byType(ClipRect),
+                )
+                .first,
+          )
+          .height,
+      inExclusiveRange(0, Sizes.tableRow),
+      reason: 'it folds away',
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Moving to downloads…'), findsNothing);
+
+    // The context menu stays open behind its keys until a click elsewhere.
+    await tester.tapAt(const Offset(1200, 860));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Gone'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('All links are unavailable.'), findsOneWidget);
+    expect(computer.commands, hasLength(1));
   });
 
   testWidgets('a column grows by its edge and moves by its title, and both '

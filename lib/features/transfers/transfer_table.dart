@@ -18,8 +18,10 @@ import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/features/attention/attention.dart';
 import 'package:peercat/features/sessions/session.dart';
+import 'package:peercat/features/transfers/arrival_glow.dart';
 import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/features/transfers/item_presentation.dart';
+import 'package:peercat/features/transfers/row_slots.dart';
 import 'package:peercat/features/transfers/table_actions.dart';
 import 'package:peercat/features/transfers/transfer_list.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
@@ -98,7 +100,8 @@ class TransferTable extends ConsumerStatefulWidget {
   ConsumerState<TransferTable> createState() => _TransferTableState();
 }
 
-class _TransferTableState extends ConsumerState<TransferTable> {
+class _TransferTableState extends ConsumerState<TransferTable>
+    with TickerProviderStateMixin, RowSlots {
   final _horizontal = ScrollController();
   final _vertical = ScrollController();
   final _menu = MenuController();
@@ -201,6 +204,7 @@ class _TransferTableState extends ConsumerState<TransferTable> {
 
   @override
   Widget build(BuildContext context) {
+    followRows();
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final listing = ref.watch(listingProvider(widget.scope));
@@ -298,16 +302,28 @@ class _TransferTableState extends ConsumerState<TransferTable> {
                                   controller: _vertical,
                                   child: ListView.builder(
                                     controller: _vertical,
-                                    itemExtent: Sizes.tableRow,
+                                    itemExtentBuilder: (index, _) =>
+                                        index < ids.length
+                                        ? Sizes.tableRow * heightOf(ids[index])
+                                        : Sizes.tableRow,
                                     itemCount: ids.length,
-                                    itemBuilder: (context, index) => _Row(
-                                      id: ids[index],
-                                      columns: columns,
-                                      widthOf: widthOf,
-                                      selected: targets.contains(ids[index]),
-                                      onTap: () => _click(ids[index]),
-                                      onMenu: (position) =>
-                                          _openMenu(ids[index], position),
+                                    itemBuilder: (context, index) => slotted(
+                                      ids[index],
+                                      Sizes.tableRow,
+                                      ArrivalGlow(
+                                        id: ids[index],
+                                        child: _Row(
+                                          id: ids[index],
+                                          columns: columns,
+                                          widthOf: widthOf,
+                                          selected: targets.contains(
+                                            ids[index],
+                                          ),
+                                          onTap: () => _click(ids[index]),
+                                          onMenu: (position) =>
+                                              _openMenu(ids[index], position),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -505,10 +521,14 @@ class _Row extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final item = ref.watch(
+    final listed = ref.watch(
       sessionProvider(id.serverId).select((s) => s.items[id.nativeId]),
     );
+    // A started package that left the list stays until its row folds away.
+    final starting = ref.watch(startingProvider.select((s) => s[id]));
+    final item = listed ?? starting?.item;
     if (item == null) return const SizedBox.shrink();
+    final moving = starting != null;
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final formats = Formats.of(context);
@@ -551,7 +571,10 @@ class _Row extends ConsumerWidget {
             // The state column names the state, when it is shown.
             label: columns.contains(TableColumn.state)
                 ? look.glyphLabel
+                : moving
+                ? strings.stateMoving
                 : look.glyphLabel ?? look.label,
+            busy: moving,
           ),
           Expanded(
             child: Text(
@@ -607,6 +630,12 @@ class _Row extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+      .state when moving => Text(
+        strings.stateMoving,
+        maxLines: 1,
+        overflow: .ellipsis,
+        style: text.copyWith(color: colors.muted),
       ),
       .state => Text(
         [
@@ -683,8 +712,10 @@ class _Row extends ConsumerWidget {
       child: Material(
         color: selected ? colors.accentSoft : Colors.transparent,
         child: InkWell(
-          onTap: onTap,
-          onSecondaryTapDown: (details) => onMenu(details.globalPosition),
+          onTap: listed == null ? null : onTap,
+          onSecondaryTapDown: listed == null
+              ? null
+              : (details) => onMenu(details.globalPosition),
           child: Row(
             children: [
               const SizedBox(width: 8),

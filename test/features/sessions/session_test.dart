@@ -508,6 +508,47 @@ void main() {
     });
   });
 
+  test('a held start the server finds nothing to move for is dropped: the '
+      'session stays connected and what was held after it goes out', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    fakeAsync((async) {
+      final client = _Failing()
+        ..results.addAll([
+          Snapshot(
+            items: [
+              collectedPackage('c', serverId: 'nas'),
+              torrent('a'),
+            ],
+            stats: const ServerStats(),
+          ),
+          const Unreachable('Connection refused'),
+        ]);
+      final (:container, visible: _) = _start(async, client);
+      final session = container.read(sessionProvider('nas').notifier);
+      SessionState state() => container.read(sessionProvider('nas'));
+      async
+        ..flushMicrotasks()
+        ..elapse(const Duration(seconds: 5));
+      final start = StartItems([const ItemId('nas', 'c')]);
+      final stop = StopItems([const ItemId('nas', 'a')]);
+      session
+        ..execute(start).ignore()
+        ..execute(stop).ignore();
+      async.flushMicrotasks();
+      expect(state().queued, [start, stop]);
+
+      client.failures.add(const NothingToStart());
+      async.elapse(const Duration(seconds: 3));
+      expect(state().phase, SessionPhase.connected);
+      expect(state().queued, isEmpty);
+      expect(client.commands, [stop]);
+
+      async.elapse(const Duration(seconds: 12));
+      expect(state().phase, SessionPhase.connected);
+      expect(client.commands, [stop], reason: 'the start is not sent again');
+    });
+  });
+
   test('an attempt that a newer one replaced ends quietly: it neither throws '
       'the connected session back nor stays open', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
