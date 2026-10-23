@@ -164,6 +164,37 @@ void main() {
     expect(nextSlowStart(now, from, const {}), isNull);
   });
 
+  testWidgets("JDownloader's link list tells what a move starts and how long "
+      'JDownloader waits before it moves links by itself, and its switches '
+      'reach JDownloader', (tester) async {
+    final container = await open(tester, '/servers/demo-computer/settings');
+    JDownloaderOptions options() =>
+        (container.read(serverSettingsProvider('demo-computer')).value!
+                as JDownloaderSettings)
+            .options;
+
+    await tester.scrollUntilVisible(find.text('Watch the clipboard'), 300);
+    await tester.pumpAndSettle();
+    expect(find.text('LINK LIST'), findsOneWidget);
+    expect(
+      find.text(
+        'When downloads stand still, JDownloader starts its whole queue',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('15 s after the last added link; unavailable ones stay'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Move links automatically'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start downloads after moving'));
+    await tester.pumpAndSettle();
+    expect(options().autoConfirm, isTrue);
+    expect(options().startAfterMove, isFalse);
+  });
+
   testWidgets('an account added through the dialog joins the list, and its '
       'switch reaches JDownloader', (tester) async {
     final container = await open(

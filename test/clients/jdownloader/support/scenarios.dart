@@ -253,6 +253,8 @@ Future<void> settingsScenario(JDownloaderClient client, ScenarioRun run) async {
           speedLimit: 1000000,
           autoReconnect: false,
           clipboardMonitoring: false,
+          startAfterMove: false,
+          autoConfirm: true,
         ),
       ),
     ),

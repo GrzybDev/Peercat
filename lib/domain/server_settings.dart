@@ -305,6 +305,14 @@ final class const JDownloaderOptions({
 
   /// Whether JDownloader picks up links copied on its computer.
   final bool? clipboardMonitoring,
+
+  /// Whether moving links from the link grabber to the download list starts
+  /// JDownloader's downloads, all of its queue, while they stand still.
+  final bool? startAfterMove,
+
+  /// Whether JDownloader moves links from the link grabber to the download
+  /// list by itself a while after the last one arrived.
+  final bool? autoConfirm,
 }) {
   /// Creates the options.
   this;
@@ -321,6 +329,8 @@ final class const JDownloaderOptions({
     useAccounts: changes.useAccounts ?? useAccounts,
     autoReconnect: changes.autoReconnect ?? autoReconnect,
     clipboardMonitoring: changes.clipboardMonitoring ?? clipboardMonitoring,
+    startAfterMove: changes.startAfterMove ?? startAfterMove,
+    autoConfirm: changes.autoConfirm ?? autoConfirm,
   );
 }
 
@@ -380,6 +390,10 @@ final class const JDownloaderSettings({
 
   /// The premium accounts in JDownloader's order.
   final List<PremiumAccount> accounts = const [],
+
+  /// How long JDownloader waits after the last link arrived before it moves
+  /// links by itself, when [JDownloaderOptions.autoConfirm] is on.
+  final Duration autoConfirmDelay = const Duration(seconds: 15),
 }) extends ServerSettings {
   /// Creates the settings.
   this;
@@ -387,6 +401,9 @@ final class const JDownloaderSettings({
   /// Returns the settings with the options of [changes] that are not null.
   ///
   /// [changes] the options that change.
-  JDownloaderSettings merge(JDownloaderOptions changes) =>
-      JDownloaderSettings(options: options.merge(changes), accounts: accounts);
+  JDownloaderSettings merge(JDownloaderOptions changes) => JDownloaderSettings(
+    options: options.merge(changes),
+    accounts: accounts,
+    autoConfirmDelay: autoConfirmDelay,
+  );
 }

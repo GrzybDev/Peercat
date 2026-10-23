@@ -48,7 +48,7 @@
   {
     "path": "/config/list",
     "params": [
-      ".*[.](MaxSimultaneDownloads|MaxSimultaneDownloadsPerHost|MaxDownloadsPerHostEnabled|DownloadSpeedLimit|DownloadSpeedLimitEnabled|UseAvailableAccounts|AutoReconnectEnabled|ClipboardMonitored)",
+      ".*[.](MaxSimultaneDownloads|MaxSimultaneDownloadsPerHost|MaxDownloadsPerHostEnabled|DownloadSpeedLimit|DownloadSpeedLimitEnabled|UseAvailableAccounts|AutoReconnectEnabled|ClipboardMonitored|LinkgrabberAutoStartEnabled|LinkgrabberAutoConfirmEnabled|AutoConfirmDelay)",
       false,
       true,
       false,
@@ -109,6 +109,28 @@
           "type": "boolean",
           "value": true,
           "key": "ClipboardMonitored"
+        },
+        {
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings",
+          "type": "boolean",
+          "value": false,
+          "key": "LinkgrabberAutoConfirmEnabled"
+        },
+        {
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings",
+          "type": "boolean",
+          "value": true,
+          "key": "LinkgrabberAutoStartEnabled"
+        },
+        {
+          "docs": "AutoConfirm waits a delay before confirming the links. Default is 15000ms",
+          "abstractType": "INT",
+          "interfaceName": "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings",
+          "type": "int",
+          "value": 15000,
+          "key": "AutoConfirmDelay"
         },
         {
           "docs": "AutoReconnect enabled?",
@@ -213,6 +235,32 @@
     }
   },
   {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings",
+      null,
+      "LinkgrabberAutoStartEnabled",
+      false
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings",
+      null,
+      "LinkgrabberAutoConfirmEnabled",
+      true
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
     "path": "/accountsV2/listAccounts",
     "params": [
       {
@@ -233,7 +281,7 @@
   {
     "path": "/config/list",
     "params": [
-      ".*[.](MaxSimultaneDownloads|MaxSimultaneDownloadsPerHost|MaxDownloadsPerHostEnabled|DownloadSpeedLimit|DownloadSpeedLimitEnabled|UseAvailableAccounts|AutoReconnectEnabled|ClipboardMonitored)",
+      ".*[.](MaxSimultaneDownloads|MaxSimultaneDownloadsPerHost|MaxDownloadsPerHostEnabled|DownloadSpeedLimit|DownloadSpeedLimitEnabled|UseAvailableAccounts|AutoReconnectEnabled|ClipboardMonitored|LinkgrabberAutoStartEnabled|LinkgrabberAutoConfirmEnabled|AutoConfirmDelay)",
       false,
       true,
       false,
@@ -294,6 +342,28 @@
           "type": "boolean",
           "value": false,
           "key": "ClipboardMonitored"
+        },
+        {
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings",
+          "type": "boolean",
+          "value": true,
+          "key": "LinkgrabberAutoConfirmEnabled"
+        },
+        {
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings",
+          "type": "boolean",
+          "value": false,
+          "key": "LinkgrabberAutoStartEnabled"
+        },
+        {
+          "docs": "AutoConfirm waits a delay before confirming the links. Default is 15000ms",
+          "abstractType": "INT",
+          "interfaceName": "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings",
+          "type": "int",
+          "value": 15000,
+          "key": "AutoConfirmDelay"
         },
         {
           "docs": "AutoReconnect enabled?",
@@ -340,7 +410,7 @@
   {
     "path": "/config/list",
     "params": [
-      ".*[.](MaxSimultaneDownloads|MaxSimultaneDownloadsPerHost|MaxDownloadsPerHostEnabled|DownloadSpeedLimit|DownloadSpeedLimitEnabled|UseAvailableAccounts|AutoReconnectEnabled|ClipboardMonitored)",
+      ".*[.](MaxSimultaneDownloads|MaxSimultaneDownloadsPerHost|MaxDownloadsPerHostEnabled|DownloadSpeedLimit|DownloadSpeedLimitEnabled|UseAvailableAccounts|AutoReconnectEnabled|ClipboardMonitored|LinkgrabberAutoStartEnabled|LinkgrabberAutoConfirmEnabled|AutoConfirmDelay)",
       false,
       true,
       false,
@@ -401,6 +471,28 @@
           "type": "boolean",
           "value": false,
           "key": "ClipboardMonitored"
+        },
+        {
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings",
+          "type": "boolean",
+          "value": true,
+          "key": "LinkgrabberAutoConfirmEnabled"
+        },
+        {
+          "abstractType": "BOOLEAN",
+          "interfaceName": "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings",
+          "type": "boolean",
+          "value": false,
+          "key": "LinkgrabberAutoStartEnabled"
+        },
+        {
+          "docs": "AutoConfirm waits a delay before confirming the links. Default is 15000ms",
+          "abstractType": "INT",
+          "interfaceName": "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings",
+          "type": "int",
+          "value": 15000,
+          "key": "AutoConfirmDelay"
         },
         {
           "docs": "AutoReconnect enabled?",
@@ -498,6 +590,32 @@
       null,
       "ClipboardMonitored",
       true
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings",
+      null,
+      "LinkgrabberAutoStartEnabled",
+      true
+    ],
+    "status": 200,
+    "response": {
+      "data": true
+    }
+  },
+  {
+    "path": "/config/set",
+    "params": [
+      "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings",
+      null,
+      "LinkgrabberAutoConfirmEnabled",
+      false
     ],
     "status": 200,
     "response": {

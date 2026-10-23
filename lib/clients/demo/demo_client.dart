@@ -109,6 +109,8 @@ final class DemoClient
     useAccounts: true,
     autoReconnect: true,
     clipboardMonitoring: true,
+    startAfterMove: true,
+    autoConfirm: false,
   );
   final _accounts = <PremiumAccount>[
     PremiumAccount(

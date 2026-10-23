@@ -20,7 +20,7 @@ import 'package:peercat/features/servers/server_settings_provider.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 /// JDownloader's simultaneous downloads, speed limit, accounts, reconnection
-/// and clipboard monitoring.
+/// and what happens to links in its link grabber.
 class GeneralPart extends ConsumerWidget {
   /// Creates the part.
   ///
@@ -141,6 +141,28 @@ class GeneralPart extends ConsumerWidget {
               value: o.autoReconnect ?? false,
               onChanged: (value) =>
                   set(JDownloaderOptions(autoReconnect: value)),
+            ),
+          ],
+        ),
+        Overline(strings.linkListGroup),
+        GroupCard(
+          children: [
+            SwitchListTile(
+              secondary: const Icon(Symbols.play_circle_rounded),
+              title: Text(strings.startAfterMove),
+              subtitle: Text(strings.startAfterMoveHint),
+              value: o.startAfterMove ?? false,
+              onChanged: (value) =>
+                  set(JDownloaderOptions(startAfterMove: value)),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Symbols.auto_mode_rounded),
+              title: Text(strings.autoConfirm),
+              subtitle: Text(
+                strings.autoConfirmHint(settings.autoConfirmDelay.inSeconds),
+              ),
+              value: o.autoConfirm ?? false,
+              onChanged: (value) => set(JDownloaderOptions(autoConfirm: value)),
             ),
             SwitchListTile(
               secondary: const Icon(Symbols.content_paste_search_rounded),

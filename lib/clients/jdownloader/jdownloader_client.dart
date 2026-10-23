@@ -108,12 +108,17 @@ final class JDownloaderClient
   static const _reconnectSettings = 'jd.controlling.reconnect.ReconnectConfig';
   static const _windowSettings =
       'org.jdownloader.settings.GraphicalUserInterfaceSettings';
+  static const _grabberSettings =
+      'org.jdownloader.gui.views.linkgrabber.addlinksdialog.'
+      'LinkgrabberSettings';
   // JDownloader matches the pattern against the whole "interface.key", and
   // takes no backslash in it.
   static const _optionsPattern =
       '.*[.](MaxSimultaneDownloads|MaxSimultaneDownloadsPerHost|'
       'MaxDownloadsPerHostEnabled|DownloadSpeedLimit|DownloadSpeedLimitEnabled|'
-      'UseAvailableAccounts|AutoReconnectEnabled|ClipboardMonitored)';
+      'UseAvailableAccounts|AutoReconnectEnabled|ClipboardMonitored|'
+      'LinkgrabberAutoStartEnabled|LinkgrabberAutoConfirmEnabled|'
+      'AutoConfirmDelay)';
   static const Map<String, Object?> _accountQuery = {
     'userName': true,
     'validUntil': true,
@@ -590,8 +595,11 @@ final class JDownloaderClient
         useAccounts: flag('UseAvailableAccounts'),
         autoReconnect: flag('AutoReconnectEnabled'),
         clipboardMonitoring: flag('ClipboardMonitored'),
+        startAfterMove: flag('LinkgrabberAutoStartEnabled'),
+        autoConfirm: flag('LinkgrabberAutoConfirmEnabled'),
       ),
       accounts: [for (final account in _maps(accounts)) accountOf(account)],
+      autoConfirmDelay: Duration(milliseconds: number('AutoConfirmDelay')),
     );
   }
 
@@ -1193,6 +1201,16 @@ final class JDownloaderClient
     }
     if (options.clipboardMonitoring case final watch?) {
       await _setting('ClipboardMonitored', watch, _windowSettings);
+    }
+    if (options.startAfterMove case final start?) {
+      await _setting('LinkgrabberAutoStartEnabled', start, _grabberSettings);
+    }
+    if (options.autoConfirm case final confirm?) {
+      await _setting(
+        'LinkgrabberAutoConfirmEnabled',
+        confirm,
+        _grabberSettings,
+      );
     }
   }
 

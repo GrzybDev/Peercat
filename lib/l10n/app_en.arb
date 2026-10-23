@@ -1460,6 +1460,18 @@
   "filterAvailable": "Available",
   "filterUnavailable": "Unavailable",
   "filterUnknown": "Unknown",
+  "linkListGroup": "Link list",
+  "startAfterMove": "Start downloads after moving",
+  "startAfterMoveHint": "When downloads stand still, JDownloader starts its whole queue",
+  "autoConfirm": "Move links automatically",
+  "autoConfirmHint": "{seconds} s after the last added link; unavailable ones stay",
+  "@autoConfirmHint": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "removedFromListOnly": "{count, plural, =1{1 item removed from the list.} other{{count} items removed from the list.}}",
   "@removedFromListOnly": {
     "placeholders": {

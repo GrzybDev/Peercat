@@ -791,14 +791,18 @@ void main() {
       expect(before.useAccounts, isTrue);
       expect(before.autoReconnect, isTrue);
       expect(before.clipboardMonitoring, isTrue);
-      expect(
-        (run.results['settings']! as JDownloaderSettings).accounts,
-        isEmpty,
-      );
+      expect(before.startAfterMove, isTrue, reason: "JDownloader's default");
+      expect(before.autoConfirm, isFalse);
+      final settings = run.results['settings']! as JDownloaderSettings;
+      expect(settings.autoConfirmDelay, const Duration(seconds: 15));
+      expect(settings.accounts, isEmpty);
     });
 
     test('changes only the options given, each in its own settings', () {
       final changed = options('changed');
+      const grabber =
+          'org.jdownloader.gui.views.linkgrabber.addlinksdialog.'
+          'LinkgrabberSettings';
 
       expect(
         [
@@ -841,6 +845,8 @@ void main() {
             'ClipboardMonitored',
             false,
           ],
+          [grabber, 'LinkgrabberAutoStartEnabled', false],
+          [grabber, 'LinkgrabberAutoConfirmEnabled', true],
         ],
       );
       expect(changed.simultaneousDownloads, 4);
@@ -849,6 +855,8 @@ void main() {
       expect(changed.speedLimit, 1000000);
       expect(changed.autoReconnect, isFalse);
       expect(changed.clipboardMonitoring, isFalse);
+      expect(changed.startAfterMove, isFalse);
+      expect(changed.autoConfirm, isTrue);
       expect(changed.useAccounts, isTrue);
     });
 
