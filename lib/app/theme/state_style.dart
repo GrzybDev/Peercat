@@ -116,6 +116,17 @@ final class const StateStyle({
     ),
   };
 
+  /// The softer look of an item or link whose file a host no longer offers.
+  ///
+  /// [colors] the tokens of the current theme.
+  factory offline(PeercatColors colors) => StateStyle(
+    icon: Symbols.link_off_rounded,
+    shape: .square,
+    background: colors.badSoft,
+    foreground: colors.badText,
+    bar: colors.bad,
+  );
+
   factory _processing(IconData icon, PeercatColors colors) => StateStyle(
     icon: icon,
     shape: .dottedCircle,

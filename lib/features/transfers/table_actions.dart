@@ -209,6 +209,14 @@ final class TableActions {
     }
   }
 
+  void _packagePriority(HosterPriority priority) {
+    if (_can(.links)) {
+      unawaited(
+        _items.run(_targets, (ids) => SetPackagesPriority(ids, priority)),
+      );
+    }
+  }
+
   /// Shows the chosen item's details below or beside the table.
   void properties() => ref
       .read(settingsProvider.notifier)
@@ -372,26 +380,61 @@ final class TableActions {
       const Divider(height: 8),
       SubmenuButton(
         leadingIcon: const Icon(Symbols.low_priority_rounded, size: 18),
-        menuChildren: [
-          for (final (priority, icon, label) in [
-            (
-              TorrentPriority.high,
-              Symbols.keyboard_double_arrow_up_rounded,
-              strings.priorityHigh,
-            ),
-            (
-              TorrentPriority.normal,
-              Symbols.drag_handle_rounded,
-              strings.priorityNormal,
-            ),
-            (
-              TorrentPriority.low,
-              Symbols.keyboard_double_arrow_down_rounded,
-              strings.priorityLow,
-            ),
-          ])
-            item(icon, label, .itemSpeedLimits, () => _priority(priority)),
-        ],
+        menuChildren: _onlyWaiting
+            ? [
+                for (final (priority, icon) in [
+                  (
+                    HosterPriority.highest,
+                    Symbols.keyboard_double_arrow_up_rounded,
+                  ),
+                  (
+                    HosterPriority.higher,
+                    Symbols.keyboard_double_arrow_up_rounded,
+                  ),
+                  (HosterPriority.high, Symbols.keyboard_arrow_up_rounded),
+                  (HosterPriority.normal, Symbols.drag_handle_rounded),
+                  (HosterPriority.low, Symbols.keyboard_arrow_down_rounded),
+                  (
+                    HosterPriority.lower,
+                    Symbols.keyboard_double_arrow_down_rounded,
+                  ),
+                  (
+                    HosterPriority.lowest,
+                    Symbols.keyboard_double_arrow_down_rounded,
+                  ),
+                ])
+                  item(
+                    icon,
+                    priorityName(strings, priority),
+                    .links,
+                    () => _packagePriority(priority),
+                  ),
+              ]
+            : [
+                for (final (priority, icon, label) in [
+                  (
+                    TorrentPriority.high,
+                    Symbols.keyboard_double_arrow_up_rounded,
+                    strings.priorityHigh,
+                  ),
+                  (
+                    TorrentPriority.normal,
+                    Symbols.drag_handle_rounded,
+                    strings.priorityNormal,
+                  ),
+                  (
+                    TorrentPriority.low,
+                    Symbols.keyboard_double_arrow_down_rounded,
+                    strings.priorityLow,
+                  ),
+                ])
+                  item(
+                    icon,
+                    label,
+                    .itemSpeedLimits,
+                    () => _priority(priority),
+                  ),
+              ],
         child: Text(strings.priority),
       ),
       SubmenuButton(
@@ -451,7 +494,7 @@ final class TableActions {
       item(Symbols.fact_check_rounded, strings.actionVerify, .verify, _verify),
       item(
         Symbols.drive_file_move_rounded,
-        strings.actionMove,
+        _onlyWaiting ? strings.actionMoveFolder : strings.actionMove,
         .setLocation,
         () => _single(.setLocation, DetailsActions(ref, context).move),
         shortcut: const SingleActivator(LogicalKeyboardKey.f6),

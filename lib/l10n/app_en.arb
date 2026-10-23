@@ -1442,6 +1442,24 @@
   },
   "noFilesReason": "Nothing is on disk before a start.",
   "noFiles": "no files",
+  "startMoves": "Start moves {links}.",
+  "@startMoves": {
+    "placeholders": {
+      "links": {
+        "type": "String"
+      }
+    }
+  },
+  "sectionPackage": "Package",
+  "collectedHint": "Start moves the available and unknown links to JDownloader's download queue; unavailable ones stay here. JDownloader decides when they start.",
+  "checkingHint": "JDownloader checks whether the files are there; the results appear by themselves.",
+  "enable": "Enable",
+  "actionMoveFolder": "Move…",
+  "queueInLinkList": "Queue in the link list",
+  "removeCollectedHint": "Nothing has downloaded; it can be undone",
+  "filterAvailable": "Available",
+  "filterUnavailable": "Unavailable",
+  "filterUnknown": "Unknown",
   "removedFromListOnly": "{count, plural, =1{1 item removed from the list.} other{{count} items removed from the list.}}",
   "@removedFromListOnly": {
     "placeholders": {

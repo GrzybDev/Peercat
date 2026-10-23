@@ -13,6 +13,7 @@ import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/item.dart';
+import 'package:peercat/features/details/collected_tabs.dart';
 import 'package:peercat/features/details/details_actions.dart';
 import 'package:peercat/features/details/package_tabs.dart';
 import 'package:peercat/features/details/torrent_tabs.dart';
@@ -21,14 +22,20 @@ import 'package:peercat/features/transfers/item_presentation.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
 /// The part of an item's details that is shown, fetched again after each
-/// poll of its server; a new tab is fetched at once.
+/// poll of its server; a new tab is fetched at once. A package waiting for a
+/// start is fetched again only when it changes, as nothing moves meanwhile.
 final FutureProviderFamily<ItemDetails, (ItemId, DetailsScope)>
 detailsProvider = FutureProvider.autoDispose.family((ref, key) async {
   final (id, scope) = key;
-  ref.watch(sessionProvider(id.serverId).select((s) => s.updatedAt));
-  return await ref
-      .read(sessionProvider(id.serverId).notifier)
-      .details(id, scope: scope);
+  final session = sessionProvider(id.serverId);
+  if (ref.watch(
+    session.select((s) => s.items[id.nativeId]?.state == .collected),
+  )) {
+    ref.watch(session.select((s) => s.items[id.nativeId]));
+  } else {
+    ref.watch(session.select((s) => s.updatedAt));
+  }
+  return await ref.read(session.notifier).details(id, scope: scope);
 });
 
 /// A tab of the details.
@@ -111,6 +118,15 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
     final item = ref.watch(
       sessionProvider(id.serverId).select((s) => s.items[id.nativeId]),
     );
+    // An item that leaves its list, as a started package of JDownloader's
+    // link grabber does, closes its page rather than leave it empty.
+    ref.listen(
+      sessionProvider(id.serverId)
+          .select((s) => s.items.containsKey(id.nativeId)),
+      (had, has) {
+        if (had == true && !has && !widget.embedded) _close();
+      },
+    );
     if (item == null) {
       return Scaffold(
         appBar: widget.embedded ? null : AppBar(),
@@ -118,6 +134,7 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
       );
     }
     final torrent = item.extras is TorrentExtras;
+    final waiting = item.state == .collected;
     final tabs = torrent
         ? const [
             DetailsTab.overview,
@@ -126,6 +143,8 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
             DetailsTab.peers,
             DetailsTab.options,
           ]
+        : waiting
+        ? const [DetailsTab.overview, DetailsTab.links]
         : const [DetailsTab.overview, DetailsTab.links, DetailsTab.extraction];
     final tab = tabs.contains(_tab) ? _tab : DetailsTab.overview;
     final scope = switch (tab) {
@@ -156,6 +175,12 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
           .overview when torrent => TorrentOverview(
             item: item,
             details: details,
+            dense: widget.dense,
+          ),
+          .overview when waiting => CollectedOverview(
+            item: item,
+            details: details,
+            embedded: widget.embedded,
             dense: widget.dense,
           ),
           .overview => PackageOverview(item: item, details: details),
@@ -217,6 +242,21 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
         ),
       ),
     );
+  }
+
+  // Sheets and dialogs opened from the page act on the item, so they close
+  // with it.
+  void _close() {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    final navigator = Navigator.of(context);
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator
+        ..popUntil((top) => top == route)
+        ..removeRoute(route);
+    }
   }
 
   static Map<DetailsTab, int> _counts(

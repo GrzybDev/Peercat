@@ -120,12 +120,14 @@ base class FakeClient implements DownloadClient {
 /// [serverId] the id of its server's profile.
 /// [name] the name shown, the id when null.
 /// [links] whether the file of each of its links is there.
+/// [disabled] the places of the links switched off.
 /// [checking] whether the server still checks its links.
 DownloadItem collectedPackage(
   String id, {
   String serverId = 'computer',
   String? name,
   List<LinkAvailability> links = const [.online, .online, .online, .offline],
+  Set<int> disabled = const {},
   bool checking = false,
 }) => DownloadItem(
   id: ItemId(serverId, id),
@@ -146,6 +148,7 @@ DownloadItem collectedPackage(
           host: 'cloud.example.net',
           url: 'https://cloud.example.net/f/$id/$index',
           availability: availability,
+          enabled: !disabled.contains(index),
         ),
     ],
     checking: checking,

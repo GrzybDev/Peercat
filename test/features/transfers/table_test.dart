@@ -364,7 +364,13 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.f3);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('All links are unavailable.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text('All links are unavailable.'),
+      ),
+      findsOneWidget,
+    );
     expect(computer.commands, hasLength(1));
   });
 
@@ -665,6 +671,66 @@ void main() {
       tester.getTopLeft(find.text('SWARM AND TRACKER')).dy,
       tester.getTopLeft(find.text('TRANSFER')).dy,
     );
+  });
+
+  testWidgets('a package waiting for a start shows its facts in three '
+      'sections under a wide table, and the menu sets the priority of the '
+      'package with its links', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1920, 1080)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final course = collectedPackage('c', name: 'Photography course');
+    final computer =
+        FakeClient(
+            serverId: 'computer',
+            kind: .jdownloader,
+            capabilities: const {Capability.startStop, Capability.links},
+          )
+          ..results.add(Snapshot(items: [course], stats: const ServerStats()))
+          ..itemDetails['c'] = PackageDetails(item: course);
+    await pumpPeercat(
+      tester,
+      profiles: [
+        ServerProfile(
+          id: 'computer',
+          name: 'Computer',
+          connection: JDownloaderLocalConnection(
+            address: Uri.parse('http://192.168.1.30:3128'),
+          ),
+        ),
+      ],
+      settings: const AppSettings(
+        startScreen: .transfers,
+        transfersView: .table,
+      ),
+      factory: FakeClientFactory({'computer': computer}),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Photography course').first);
+    await tester.pumpAndSettle();
+    expect(
+      {
+        for (final title in ['PACKAGE', 'LINKS', 'LOCATION'])
+          tester.getTopLeft(find.text(title)).dy,
+      },
+      hasLength(1),
+      reason: 'side by side',
+    );
+
+    await tester.tap(
+      find.text('Photography course').first,
+      buttons: kSecondaryButton,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SubmenuButton, 'Priority'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Highest'));
+    await tester.pumpAndSettle();
+    final priority = computer.commands.single as SetPackagesPriority;
+    expect(priority.ids, [course.id]);
+    expect(priority.priority, HosterPriority.highest);
   });
 
   testWidgets('the menu copies the magnet links of the chosen torrents in one '

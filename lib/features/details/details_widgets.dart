@@ -4,6 +4,7 @@ import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
 import 'package:peercat/app/widgets/live_values.dart';
+import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/features/add/clipboard_suggestion.dart';
 
 /// The padding of a details tab's scrolling content.
@@ -160,6 +161,57 @@ class _FactCell extends ConsumerWidget {
   }
 }
 
+/// Titled sections of facts: side by side where a wide, low panel has room
+/// for them, one under the other otherwise.
+class FactSections extends StatelessWidget {
+  /// Creates the sections.
+  ///
+  /// [sections] each section's title and facts, in reading order.
+  /// [dense] whether they stand side by side where there is room.
+  const new(this.sections, {this.dense = false, super.key});
+
+  /// Each section's title and facts, in reading order.
+  final List<(String, List<Fact>)> sections;
+
+  /// Whether they stand side by side where there is room.
+  final bool dense;
+
+  // Below this width sections side by side leave their facts too narrow to
+  // read, so they stack.
+  static const _sideBySide = 760.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final stacked = Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        for (final (title, facts) in sections) ...[
+          Overline(title),
+          FactGrid(facts),
+        ],
+      ],
+    );
+    if (!dense) return stacked;
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth >= _sideBySide
+          ? Row(
+              crossAxisAlignment: .start,
+              spacing: 16,
+              children: [
+                for (final (title, facts) in sections)
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: .stretch,
+                      children: [Overline(title), FactGrid(facts)],
+                    ),
+                  ),
+              ],
+            )
+          : stacked,
+    );
+  }
+}
+
 /// A round action with its name under it, as in the row under the numbers
 /// of the details.
 class CircleAction extends StatelessWidget {
@@ -168,10 +220,12 @@ class CircleAction extends StatelessWidget {
   /// [icon] the icon.
   /// [label] the name.
   /// [onTap] called when tapped, or null when unavailable.
+  /// [dimmed] whether it shows as unavailable while a tap still tells why.
   const new({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.dimmed = false,
     super.key,
   });
 
@@ -184,11 +238,14 @@ class CircleAction extends StatelessWidget {
   /// Called when tapped, or null when unavailable.
   final VoidCallback? onTap;
 
+  /// Whether it shows as unavailable while a tap still tells why.
+  final bool dimmed;
+
   @override
   Widget build(BuildContext context) {
     final colors = PeercatColors.of(context);
     return Opacity(
-      opacity: onTap == null ? PeercatColors.disabledOpacity : 1,
+      opacity: onTap == null || dimmed ? PeercatColors.disabledOpacity : 1,
       child: InkWell(
         borderRadius: BorderRadius.circular(Radii.tile),
         onTap: onTap,

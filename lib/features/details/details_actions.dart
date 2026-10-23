@@ -14,6 +14,21 @@ import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
+/// The name of a link priority.
+///
+/// [strings] the texts of the user's language.
+/// [priority] the priority.
+String priorityName(AppLocalizations strings, HosterPriority priority) =>
+    switch (priority) {
+      .highest => strings.priorityHighest,
+      .higher => strings.priorityHigher,
+      .high => strings.priorityHigh,
+      .normal => strings.priorityDefault,
+      .low => strings.priorityLow,
+      .lower => strings.priorityLower,
+      .lowest => strings.priorityLowest,
+    };
+
 /// The actions offered in an item's details and its "More" sheet.
 final class DetailsActions {
   /// Creates the actions.
@@ -39,7 +54,8 @@ final class DetailsActions {
     if (magnet != null) unawaited(_items.copy(magnet, strings.magnetCopied));
   }
 
-  /// Opens every action of an item, those that remove last.
+  /// Opens every action of an item, those that remove last; a package
+  /// waiting for a start offers only what its link grabber does.
   ///
   /// [item] the item.
   /// [details] its details, once fetched.
@@ -47,9 +63,11 @@ final class DetailsActions {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final torrent = item.extras is TorrentExtras;
+    // Nothing is on disk and nothing downloads before a start.
+    final waiting = item.state == .collected;
     final ids = [item.id];
     final can = _items.can;
-    final local = _items.localTarget(item);
+    final local = waiting ? null : _items.localTarget(item);
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -99,14 +117,15 @@ final class DetailsActions {
                   () => unawaited(_items.openLocal(item, reveal: true)),
                 ),
               ],
-              action(
-                Symbols.fast_forward_rounded,
-                strings.actionForceStart,
-                can(ids, .forceStart)
-                    ? () => unawaited(_items.start(ids, force: true))
-                    : null,
-                subtitle: strings.actionForceStartHint,
-              ),
+              if (!waiting)
+                action(
+                  Symbols.fast_forward_rounded,
+                  strings.actionForceStart,
+                  can(ids, .forceStart)
+                      ? () => unawaited(_items.start(ids, force: true))
+                      : null,
+                  subtitle: strings.actionForceStartHint,
+                ),
               if (torrent) ...[
                 action(
                   Symbols.fact_check_rounded,
@@ -123,10 +142,58 @@ final class DetailsActions {
               ],
               action(
                 Symbols.drive_file_move_rounded,
-                strings.actionMove,
+                waiting ? strings.actionMoveFolder : strings.actionMove,
                 () => unawaited(move(item)),
                 subtitle: item.savePath,
               ),
+              if (item.extras case PackageExtras(:final priority)
+                  when waiting && can(ids, .links))
+                action(
+                  Symbols.low_priority_rounded,
+                  strings.priority,
+                  () => unawaited(packagePriority(item.id, priority)),
+                  subtitle: priorityName(strings, priority),
+                ),
+              if (waiting && can(ids, .queueMove))
+                ListTile(
+                  leading: const Icon(Symbols.format_list_numbered_rounded),
+                  title: Text(strings.queueInLinkList),
+                  trailing: Row(
+                    mainAxisSize: .min,
+                    children: [
+                      for (final (move, icon, label) in [
+                        (
+                          QueueMove.top,
+                          Symbols.vertical_align_top_rounded,
+                          strings.queueTop,
+                        ),
+                        (
+                          QueueMove.up,
+                          Symbols.arrow_upward_rounded,
+                          strings.queueUp,
+                        ),
+                        (
+                          QueueMove.down,
+                          Symbols.arrow_downward_rounded,
+                          strings.queueDown,
+                        ),
+                        (
+                          QueueMove.bottom,
+                          Symbols.vertical_align_bottom_rounded,
+                          strings.queueBottom,
+                        ),
+                      ])
+                        IconButton(
+                          tooltip: label,
+                          onPressed: () {
+                            Navigator.pop(sheet);
+                            unawaited(_items.moveInQueue(ids, move));
+                          },
+                          icon: Icon(icon),
+                        ),
+                    ],
+                  ),
+                ),
               if (torrent)
                 action(
                   Symbols.sell_rounded,
@@ -153,20 +220,76 @@ final class DetailsActions {
                   _items.removeFromList(ids);
                   Navigator.maybePop(context).ignore();
                 },
-                subtitle: strings.actionRemoveFromListHint,
+                subtitle: waiting
+                    ? strings.removeCollectedHint
+                    : strings.actionRemoveFromListHint,
               ),
-              action(
-                Symbols.delete_forever_rounded,
-                strings.actionRemoveWithData,
-                () => unawaited(_items.remove(ids, withData: true)),
-                subtitle: strings.actionRemoveWithDataHint,
-                color: colors.badText,
-              ),
+              if (!waiting)
+                action(
+                  Symbols.delete_forever_rounded,
+                  strings.actionRemoveWithData,
+                  () => unawaited(_items.remove(ids, withData: true)),
+                  subtitle: strings.actionRemoveWithDataHint,
+                  color: colors.badText,
+                ),
               const SizedBox(height: 12),
             ],
           ),
         );
       },
+    );
+  }
+
+  /// Asks for a priority for a package and gives it to the package with
+  /// all its links, also when it had that priority already, as its links
+  /// may have others.
+  ///
+  /// [package] the package.
+  /// [current] the package's own priority.
+  Future<void> packagePriority(ItemId package, HosterPriority current) async {
+    final chosen = await _askPriority(current);
+    if (chosen == null || !context.mounted) return;
+    await _items.run([package], (ids) => SetPackagesPriority(ids, chosen));
+  }
+
+  /// Asks for a priority for a link of a package and gives it to the link.
+  ///
+  /// [package] the package the link belongs to.
+  /// [link] the link.
+  Future<void> linkPriority(ItemId package, HosterLink link) async {
+    final chosen = await _askPriority(link.priority);
+    if (chosen == null || chosen == link.priority || !context.mounted) return;
+    await _items.run([package], (_) => SetLinksPriority([link.id], chosen));
+  }
+
+  Future<HosterPriority?> _askPriority(HosterPriority current) {
+    final strings = AppLocalizations.of(context);
+    return showModalBottomSheet<HosterPriority>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheet) => SingleChildScrollView(
+        child: Column(
+          mainAxisSize: .min,
+          crossAxisAlignment: .stretch,
+          children: [
+            ListTile(
+              title: Text(
+                strings.priority,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+            ),
+            for (final priority in HosterPriority.values.reversed)
+              ListTile(
+                title: Text(priorityName(strings, priority)),
+                selected: priority == current,
+                onTap: () => Navigator.pop(sheet, priority),
+              ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
     );
   }
 
@@ -183,7 +306,12 @@ final class DetailsActions {
         controllers: [controller],
         child: StatefulBuilder(
           builder: (context, setState) => AlertDialog(
-            title: Text(strings.moveTitle),
+            // Before a start there is no data to move, only the folder.
+            title: Text(
+              item.state == .collected
+                  ? strings.targetFolder
+                  : strings.moveTitle,
+            ),
             content: SizedBox(
               width: 420,
               child: Column(

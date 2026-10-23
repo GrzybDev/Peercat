@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
+import 'package:peercat/app/theme/state_style.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
 import 'package:peercat/app/widgets/motion.dart';
@@ -149,21 +150,6 @@ class PackageOverview extends ConsumerWidget {
   }
 }
 
-/// The name of a link priority.
-///
-/// [strings] the texts of the user's language.
-/// [priority] the priority.
-String priorityName(AppLocalizations strings, HosterPriority priority) =>
-    switch (priority) {
-      .highest => strings.priorityHighest,
-      .higher => strings.priorityHigher,
-      .high => strings.priorityHigh,
-      .normal => strings.priorityDefault,
-      .low => strings.priorityLow,
-      .lower => strings.priorityLower,
-      .lowest => strings.priorityLowest,
-    };
-
 /// The package's progress split into its links: done, in progress and the
 /// rest, each in proportion to its size.
 class _LinkBar extends StatelessWidget {
@@ -217,7 +203,8 @@ class _LinkBar extends StatelessWidget {
   }
 }
 
-/// The links of a package, each with its own state and actions.
+/// The links of a package, each with its own state and actions; those of a
+/// package waiting for a start tell whether their files are there.
 class PackageLinks extends ConsumerStatefulWidget {
   /// Creates the tab.
   ///
@@ -235,7 +222,7 @@ class PackageLinks extends ConsumerStatefulWidget {
   ConsumerState<PackageLinks> createState() => _PackageLinksState();
 }
 
-enum _LinkFilter { all, finished, waiting }
+enum _LinkFilter { all, finished, waiting, available, unavailable, unknown }
 
 class _PackageLinksState extends ConsumerState<PackageLinks> {
   _LinkFilter _filter = .all;
@@ -254,16 +241,86 @@ class _PackageLinksState extends ConsumerState<PackageLinks> {
     final waiting = links.where((l) => l.waitUntil != null).toList();
     bool waits(HosterLink link) =>
         link.state != .finished && link.state != .downloading;
+    final collected = widget.item.state == .collected;
+    final checking = switch (widget.item.extras) {
+      PackageExtras(:final checking) => checking,
+      TorrentExtras() => false,
+    };
+    bool has(HosterLink link, LinkAvailability availability) =>
+        link.availability == availability;
+    // Before a start the links differ only in whether their files are there.
+    final filters = collected
+        ? [
+            (_LinkFilter.all, strings.allItems, links.length),
+            (
+              _LinkFilter.available,
+              strings.filterAvailable,
+              links.where((l) => has(l, .online)).length,
+            ),
+            (
+              _LinkFilter.unavailable,
+              strings.filterUnavailable,
+              links.where((l) => has(l, .offline)).length,
+            ),
+            (
+              _LinkFilter.unknown,
+              strings.filterUnknown,
+              links.where((l) => has(l, .unknown)).length,
+            ),
+          ]
+        : [
+            (_LinkFilter.all, strings.allItems, links.length),
+            (
+              _LinkFilter.finished,
+              strings.filterFinished,
+              links.where((l) => l.state == .finished).length,
+            ),
+            (
+              _LinkFilter.waiting,
+              strings.filterWaiting,
+              links.where(waits).length,
+            ),
+          ];
+    final filter = filters.any((f) => f.$1 == _filter)
+        ? _filter
+        : _LinkFilter.all;
     final shown = links.where(
-      (link) => switch (_filter) {
+      (link) => switch (filter) {
         .all => true,
         .finished => link.state == .finished,
         .waiting => waits(link),
+        .available => has(link, .online),
+        .unavailable => has(link, .offline),
+        .unknown => has(link, .unknown),
       },
     );
     return ListView(
       padding: detailsTabPadding,
       children: [
+        if (checking)
+          Container(
+            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: colors.accentSoft,
+              borderRadius: BorderRadius.circular(Radii.tile),
+            ),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: strings.linksChecked(
+                      links.where((l) => l.availability != .unknown).length,
+                      links.length,
+                    ),
+                    style: const TextStyle(fontWeight: .w700),
+                  ),
+                  TextSpan(text: '  ${strings.checkingHint}'),
+                ],
+              ),
+              style: text.bodySmall!.copyWith(color: colors.accentText),
+            ),
+          ),
         if (waiting.isNotEmpty)
           Container(
             padding: const EdgeInsets.all(12),
@@ -307,25 +364,14 @@ class _PackageLinksState extends ConsumerState<PackageLinks> {
         Wrap(
           spacing: 8,
           children: [
-            for (final (filter, label, count) in [
-              (_LinkFilter.all, strings.allItems, links.length),
-              (
-                _LinkFilter.finished,
-                strings.filterFinished,
-                links.where((l) => l.state == .finished).length,
-              ),
-              (
-                _LinkFilter.waiting,
-                strings.filterWaiting,
-                links.where(waits).length,
-              ),
-            ])
-              ChoiceChip(
-                selected: _filter == filter,
-                showCheckmark: true,
-                label: Text('$label  $count'),
-                onSelected: (_) => setState(() => _filter = filter),
-              ),
+            for (final (value, label, count) in filters)
+              if (count > 0 || value == .all || value == filter)
+                ChoiceChip(
+                  selected: filter == value,
+                  showCheckmark: true,
+                  label: Text('$label  $count'),
+                  onSelected: (_) => setState(() => _filter = value),
+                ),
           ],
         ),
         const SizedBox(height: 10),
@@ -335,6 +381,8 @@ class _PackageLinksState extends ConsumerState<PackageLinks> {
               _LinkRow(
                 packageId: widget.item.id,
                 link: link,
+                collected: collected,
+                checking: checking,
                 open: _open == link.id,
                 onTap: () =>
                     setState(() => _open = _open == link.id ? null : link.id),
@@ -350,12 +398,16 @@ class _LinkRow extends ConsumerWidget {
   const new({
     required this.packageId,
     required this.link,
+    required this.collected,
+    required this.checking,
     required this.open,
     required this.onTap,
   });
 
   final ItemId packageId;
   final HosterLink link;
+  final bool collected;
+  final bool checking;
   final bool open;
   final VoidCallback onTap;
 
@@ -366,8 +418,15 @@ class _LinkRow extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final formats = Formats.of(context);
     final actions = ItemActions(ref, context);
-    final state = link.availability == .offline ? ItemState.error : link.state;
+    final offline = link.availability == .offline;
+    final state = offline && !collected ? ItemState.error : link.state;
     final label = switch (state) {
+      _ when collected => switch (link.availability) {
+        .online => strings.linkOnline,
+        .offline => strings.stateOffline,
+        .unknown when checking => strings.linkChecking,
+        .unknown => strings.linkCheckedLater,
+      },
       .finished => strings.stateFinished,
       .downloading => formats.percent(
         (link.doneBytes ?? 0) / (link.sizeBytes ?? 1).clamp(1, 1 << 62),
@@ -391,7 +450,13 @@ class _LinkRow extends ConsumerWidget {
             child: Row(
               spacing: 10,
               children: [
-                StateGlyph(state, size: 26),
+                StateGlyph(
+                  state,
+                  size: 26,
+                  style: collected && offline
+                      ? StateStyle.offline(colors)
+                      : null,
+                ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: .start,
@@ -415,6 +480,7 @@ class _LinkRow extends ConsumerWidget {
                           if (link.sizeBytes case final size?)
                             formats.bytes(size),
                           label,
+                          if (collected && !link.enabled) strings.disabled,
                         ].join(' · '),
                         maxLines: 1,
                         overflow: .ellipsis,
@@ -456,24 +522,42 @@ class _LinkRow extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      ActionChip(
-                        avatar: const Icon(Symbols.restart_alt_rounded),
-                        label: Text(strings.reset),
-                        onPressed: () => unawaited(
-                          actions.run([
-                            packageId,
-                          ], (_) => ResetLinks([link.id])),
+                      if (collected)
+                        ActionChip(
+                          avatar: const Icon(Symbols.low_priority_rounded),
+                          label: Text(
+                            '${strings.priority}: '
+                            '${priorityName(strings, link.priority)}',
+                          ),
+                          onPressed: () => unawaited(
+                            DetailsActions(
+                              ref,
+                              context,
+                            ).linkPriority(packageId, link),
+                          ),
                         ),
-                      ),
-                      ActionChip(
-                        avatar: const Icon(Symbols.fast_forward_rounded),
-                        label: Text(strings.force),
-                        onPressed: () => unawaited(
-                          actions.run([
-                            packageId,
-                          ], (_) => ForceLinks([link.id])),
+                      // Nothing downloads before a start, so there is
+                      // nothing to reset or force.
+                      if (!collected) ...[
+                        ActionChip(
+                          avatar: const Icon(Symbols.restart_alt_rounded),
+                          label: Text(strings.reset),
+                          onPressed: () => unawaited(
+                            actions.run([
+                              packageId,
+                            ], (_) => ResetLinks([link.id])),
+                          ),
                         ),
-                      ),
+                        ActionChip(
+                          avatar: const Icon(Symbols.fast_forward_rounded),
+                          label: Text(strings.force),
+                          onPressed: () => unawaited(
+                            actions.run([
+                              packageId,
+                            ], (_) => ForceLinks([link.id])),
+                          ),
+                        ),
+                      ],
                       if (link.url case final url?)
                         ActionChip(
                           avatar: const Icon(Symbols.content_copy_rounded),

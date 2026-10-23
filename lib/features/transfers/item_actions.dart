@@ -110,7 +110,10 @@ final class ItemActions {
   ///
   /// [ids] the items.
   /// [force] whether they skip the queue.
-  Future<void> start(Iterable<ItemId> ids, {bool force = false}) async {
+  ///
+  /// Returns whether packages waiting for a start went out to their servers,
+  /// rather than failing or waiting for a server that is away.
+  Future<bool> start(Iterable<ItemId> ids, {bool force = false}) async {
     final strings = AppLocalizations.of(context);
     final started = ref.read(startingProvider);
     final waiting = [
@@ -131,7 +134,7 @@ final class ItemActions {
     ];
     if (targets.isEmpty) {
       if (empty.isNotEmpty) _message(strings.linksAllGoneReason);
-      return;
+      return false;
     }
     // A start held for a server that is away shows when it is sent.
     final sent = [
@@ -141,7 +144,8 @@ final class ItemActions {
     final starting = ref.read(startingProvider.notifier)..start(sent);
     final done = await run(targets, (group) => StartItems(group, force: force));
     if (!done) starting.end([for (final item in sent) item.id]);
-    if (!done || sent.isEmpty || !context.mounted) return;
+    if (!done || sent.isEmpty) return false;
+    if (!context.mounted) return true;
     final gone = sent
         .expand(
           (item) => switch (item.extras) {
@@ -162,6 +166,7 @@ final class ItemActions {
         if (empty.isNotEmpty) strings.emptyPackagesStay(empty.length),
       ].join(' '),
     );
+    return true;
   }
 
   /// Pauses items, with undo; packages waiting for a start have nothing to

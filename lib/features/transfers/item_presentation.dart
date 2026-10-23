@@ -285,15 +285,7 @@ final class const ItemPresentation({
   /// [colors] the tokens of the current theme.
   StateStyle styleOf(PeercatColors colors) {
     final style = StateStyle.of(glyphState, colors);
-    if (isOffline) {
-      return StateStyle(
-        icon: Symbols.link_off_rounded,
-        shape: .square,
-        background: colors.badSoft,
-        foreground: colors.badText,
-        bar: colors.bad,
-      );
-    }
+    if (isOffline) return StateStyle.offline(colors);
     if (icon case final icon?) {
       return StateStyle(
         icon: icon,

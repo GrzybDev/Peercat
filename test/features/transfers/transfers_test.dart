@@ -7,6 +7,7 @@ import 'package:peercat/app/app.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
+import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
@@ -14,6 +15,7 @@ import 'package:peercat/features/sessions/client_factory.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/arrival_glow.dart';
 import 'package:peercat/features/transfers/item_row.dart';
+import 'package:peercat/features/transfers/transfer_list.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/platform/app_visibility.dart';
 
@@ -882,6 +884,255 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('2 items removed from the list.'), findsOneWidget);
     expect(container.read(pendingRemovalsProvider).keys, hasLength(2));
+  });
+
+  testWidgets('a package waiting for a start opens into what a start moves, '
+      'its links tell whether their files are there and take a priority, '
+      'and its page closes with the sheet open on it once the package leaves '
+      'the list', (tester) async {
+    tester.view
+      ..physicalSize = const Size(412, 892) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final course = collectedPackage(
+      'c',
+      name: 'Photography course',
+      disabled: const {2},
+    );
+    final computer =
+        FakeClient(
+            serverId: 'computer',
+            kind: .jdownloader,
+            capabilities: const {
+              Capability.startStop,
+              Capability.remove,
+              Capability.links,
+            },
+          )
+          ..results.add(Snapshot(items: [course], stats: const ServerStats()))
+          ..itemDetails['c'] = PackageDetails(item: course);
+    final container = await pumpPeercat(
+      tester,
+      profiles: [_computer],
+      factory: FakeClientFactory({'computer': computer}),
+    );
+    container.read(routerProvider).go('/transfers');
+    await tester.pumpAndSettle();
+    final links = [
+      for (final link in (course.extras as PackageExtras).links) link.id,
+    ];
+
+    await tester.tap(find.text('Photography course'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start moves 3 of 4 links.'), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    expect(
+      tester.getSemantics(find.text('Start moves 3 of 4 links.')).label,
+      'Not started\nStart moves 3 of 4 links.',
+      reason: 'the glyph beside the state adds nothing',
+    );
+    semantics.dispose();
+    expect(find.textContaining('Start moves the available'), findsOneWidget);
+    expect(find.text('3 available · 1 unavailable'), findsOneWidget);
+    expect(find.text('Extraction'), findsNothing);
+    final fetched = computer.calls.where((call) => call == 'details').length;
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(
+      computer.calls.where((call) => call == 'details'),
+      hasLength(fetched),
+      reason: 'an unchanged package is not fetched again after a poll',
+    );
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Priority'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Default'));
+    await tester.pumpAndSettle();
+    final package = computer.commands.single as SetPackagesPriority;
+    expect(package.ids, [course.id]);
+    expect(
+      package.priority,
+      HosterPriority.normal,
+      reason: 'the package has it, but its links may not',
+    );
+
+    await tester.tap(find.textContaining('Links'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unknown  0'), findsNothing);
+    expect(find.textContaining('· Available'), findsNWidgets(3));
+    expect(
+      find.text('cloud.example.net · Available · disabled'),
+      findsOneWidget,
+      reason: 'a link switched off still tells whether its file is there',
+    );
+    await tester.tap(find.text('Unavailable  1'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· Available'), findsNothing);
+    expect(find.textContaining('· Unavailable'), findsOneWidget);
+    await tester.tap(find.text('All  4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('module-0.zip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy the address'), findsOneWidget);
+    expect(find.text('Reset'), findsNothing);
+    await tester.tap(find.text('Priority: Default'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Low'));
+    await tester.pumpAndSettle();
+    final link = computer.commands.last as SetLinksPriority;
+    expect(link.links, [links.first]);
+    expect(link.priority, HosterPriority.low);
+
+    await tester.tap(find.text('Overview'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(InkWell, 'Start').first);
+    await tester.pump(const Duration(seconds: 1));
+    expect(computer.commands.last, isA<StartItems>());
+    expect(
+      find.textContaining('Start moves the available'),
+      findsOneWidget,
+      reason: 'the page stays until the package leaves the list',
+    );
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rename…'), findsOneWidget, reason: 'its sheet is open');
+
+    computer.results.add(const Snapshot(items: [], stats: ServerStats()));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Rename…'), findsNothing);
+    expect(find.textContaining('Start moves the available'), findsNothing);
+    expect(find.text('Photography course'), findsOneWidget, reason: 'the list');
+    expect(
+      find.text('Search all servers'),
+      findsOneWidget,
+      reason: 'only the page of the details closed',
+    );
+  });
+
+  testWidgets('the priority a sample package not started is given in its '
+      'details shows there, and its links take it too', (tester) async {
+    tester.view
+      ..physicalSize = const Size(412, 892) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await pumpPeercat(
+      tester,
+      profiles: [demoProfiles.last],
+      settings: const AppSettings(startScreen: .transfers),
+    );
+    await tester.pumpAndSettle();
+    // The row shortens the long name in its middle.
+    final package = find.textContaining('Photography co');
+    await tester.tap(package);
+    await tester.pumpAndSettle();
+    expect(find.text('Default'), findsOneWidget);
+
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Higher'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Higher'), findsOneWidget);
+
+    await tester.tap(find.textContaining('Links'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('photography-module-1.zip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Priority: Higher'), findsOneWidget);
+  });
+
+  testWidgets('on a desktop a start from the details panel, or the package '
+      'leaving the list, leaves the panel without a focus, and a package '
+      'without available links tells why it cannot start', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1440, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final course = collectedPackage('c', name: 'Photography course');
+    final gone = collectedPackage(
+      'g',
+      name: 'Gone links',
+      links: const [.offline, .offline],
+    );
+    final computer = FakeClient(serverId: 'computer', kind: .jdownloader)
+      ..results.add(Snapshot(items: [course, gone], stats: const ServerStats()))
+      ..itemDetails['c'] = PackageDetails(item: course)
+      ..itemDetails['g'] = PackageDetails(item: gone);
+    final container = await pumpPeercat(
+      tester,
+      profiles: [_computer],
+      factory: FakeClientFactory({'computer': computer}),
+    );
+    container.read(routerProvider).go('/transfers');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Gone links').first);
+    await tester.pumpAndSettle();
+    expect(find.text('All links are unavailable.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(InkWell, 'Start').first);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('All links are unavailable.'),
+      findsNWidgets(2),
+      reason: 'the dimmed start says why',
+    );
+    expect(computer.commands, isEmpty);
+
+    await tester.tap(find.text('Photography course').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(InkWell, 'Start').first);
+    await tester.pump(const Duration(seconds: 1));
+    expect(computer.commands.single, isA<StartItems>());
+    expect(container.read(focusedItemProvider), isNull);
+
+    await tester.tap(find.text('Photography course').first);
+    await tester.pump(const Duration(seconds: 1));
+    expect(container.read(focusedItemProvider), course.id);
+    computer.results.add(Snapshot(items: [gone], stats: const ServerStats()));
+    await tester.pump(const Duration(seconds: 6));
+    expect(container.read(focusedItemProvider), isNull);
+  });
+
+  testWidgets('on a desktop a start held while JDownloader is away keeps the '
+      'panel on the package and tells of no move', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1440, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final course = collectedPackage('c', name: 'Photography course');
+    final computer = FakeClient(serverId: 'computer', kind: .jdownloader)
+      ..results.addAll([
+        Snapshot(items: [course], stats: const ServerStats()),
+        const TimedOut(),
+      ])
+      ..itemDetails['c'] = PackageDetails(item: course);
+    final container = await pumpPeercat(
+      tester,
+      profiles: [_computer],
+      factory: FakeClientFactory({'computer': computer}),
+    );
+    container.read(routerProvider).go('/transfers');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Photography course').first);
+    await tester.pumpAndSettle();
+    computer.connectFailure = const TimedOut();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(InkWell, 'Start').first);
+    await tester.pumpAndSettle();
+    expect(
+      container.read(sessionProvider('computer')).queued.single,
+      isA<StartItems>(),
+    );
+    expect(container.read(focusedItemProvider), course.id);
+    expect(find.textContaining('Moved to downloads'), findsNothing);
+    expect(container.read(startingProvider), isEmpty);
   });
 
   testWidgets("Shift on a desktop server's own list selects the range of its "
