@@ -75,18 +75,25 @@ void main() {
       },
     );
 
-    test('lists every package with the state its links sum up to', () {
+    test('lists every package with the state its links sum up to, then '
+        'those waiting in the link grabber as not started', () {
       expect(
-        {for (final item in firstPoll().items) item.name: item.state},
-        {
-          'Notes archive': ItemState.extracting,
-          'Finished and missing': ItemState.error,
-          'Slow large': ItemState.downloading,
-          'Busy host': ItemState.waitingForHost,
-          'Disabled part': ItemState.stopped,
-          'Duplicate': ItemState.downloading,
-        },
+        [for (final item in firstPoll().items) (item.name, item.state)],
+        unorderedEquals(<(String, ItemState)>[
+          ('Notes archive', .extracting),
+          ('Finished and missing', .error),
+          ('Slow large', .downloading),
+          ('Busy host', .waitingForHost),
+          ('Disabled part', .stopped),
+          ('Duplicate', .downloading),
+          ('sample-small', .collected),
+          ('sample-medium', .collected),
+          ('Not started', .collected),
+        ]),
       );
+      expect([
+        for (final item in firstPoll().items.reversed.take(3)) item.state,
+      ], everyElement(ItemState.collected));
     });
 
     test('names the error of a package with an offline file', () {
@@ -241,19 +248,38 @@ void main() {
       );
     });
 
-    test('lists the link grabber with whether each file is there', () {
-      final grabber = run.results['link grabber']! as LinkGrabberSnapshot;
+    test('shows a package waiting for a start with whether each file is '
+        'there and which links are switched off, without progress', () {
+      final waiting = item('Not started');
+      final details = run.results['collected details']! as PackageDetails;
 
-      expect(grabber.collecting, isFalse);
+      expect(waiting.id.nativeId, startsWith(linkGrabberPrefix));
+      expect(waiting.progress, isNull);
+      expect(waiting.doneBytes, isNull);
+      expect(waiting.sizeBytes, 20292, reason: 'the size of enabled links');
+      expect(waiting.savePath, '/output/Not started');
       expect(
-        [for (final package in grabber.packages) package.name],
-        ['sample-small', 'sample-medium'],
+        [
+          for (final link in links(waiting))
+            (link.name, link.state, link.availability),
+        ],
+        <(String, ItemState, LinkAvailability)>[
+          ('missing-part.bin', .collected, .offline),
+          ('peercat-notes.zip', .collected, .online),
+          ('sample-small.bin', .stopped, .unknown),
+        ],
       );
-      final package = grabber.packages.first;
-      expect(package.id.nativeId, startsWith(linkGrabberPrefix));
-      expect(package.links.single.availability, LinkAvailability.online);
-      expect(package.links.single.id.nativeId, startsWith(linkGrabberPrefix));
-      expect(package.sizeBytes, 65536);
+      expect(
+        (waiting.extras as PackageExtras).checking,
+        isFalse,
+        reason: 'the unknown link waits for a busy host, unchecked',
+      );
+      expect(details.item.state, ItemState.collected);
+      expect(details.archives, isEmpty);
+      expect(
+        links(details.item).map((link) => link.url),
+        everyElement(startsWith('$filesServer/')),
+      );
     });
   });
 
@@ -434,37 +460,110 @@ void main() {
       expect(run.calls['add magnet'], isEmpty);
     });
 
-    test('reviews the link grabber with the methods of the link grabber', () {
-      final grabber = run.results['link grabber']! as LinkGrabberSnapshot;
+    test('changes packages waiting for a start with the methods of the link '
+        'grabber and reads it again after them', () {
       int id(ItemId item) =>
           int.parse(item.nativeId.substring(linkGrabberPrefix.length));
-      final first = id(grabber.packages.first.id);
+      final container = before().items.firstWhere(
+        (item) => item.name == 'sample-small',
+      );
+      final changed =
+          run.results['poll after the grabber changes']! as Snapshot;
 
       expect(sent('grabber folder'), [
         [
           '/linkgrabberv2/setDownloadDirectory',
           '/output/From container',
-          [first],
+          [id(container.id)],
         ],
       ]);
       expect(sent('grabber rename'), [
-        ['/linkgrabberv2/renamePackage', first, 'Container samples'],
+        ['/linkgrabberv2/renamePackage', id(container.id), 'Container samples'],
       ]);
+      final link = id((container.extras as PackageExtras).links.single.id);
       expect(sent('grabber uncheck'), [
         [
           '/linkgrabberv2/setEnabled',
           false,
-          [id(grabber.packages.last.links.first.id)],
+          [link],
           <int>[],
         ],
       ]);
-      expect(sent('grabber confirm'), [
+      final [query, priority] = sent('grabber priority');
+      expect(query, [
+        '/linkgrabberv2/queryLinks',
+        containsPair('packageUUIDs', [id(container.id)]),
+      ]);
+      expect(priority, [
+        '/linkgrabberv2/setPriority',
+        'HIGH',
+        [link],
+        [id(container.id)],
+      ], reason: 'the package alone would leave its links as they were');
+      final renamed = changed.items.firstWhere((i) => i.id == container.id);
+      expect(renamed.name, 'Container samples');
+      expect(renamed.savePath, '/output/From container');
+      expect((renamed.extras as PackageExtras).priority, HosterPriority.high);
+      expect(
+        (renamed.extras as PackageExtras).links.single.priority,
+        HosterPriority.high,
+      );
+      expect(
         [
-          '/linkgrabberv2/moveToDownloadlist',
-          <int>[],
-          [for (final package in grabber.packages) id(package.id)],
+          for (final call in run.calls['poll after the grabber changes']!)
+            if (call.path == '/linkgrabberv2/queryLinks') call.params.single,
         ],
-      ]);
+        [
+          containsPair('packageUUIDs', [id(container.id)]),
+        ],
+        reason: 'the links of the other packages stayed as they were',
+      );
+    });
+
+    test('starts packages waiting for a start by moving every link that may '
+        'download, switched off or not, and leaves those whose file is '
+        'gone', () {
+      int id(ItemId item) =>
+          int.parse(item.nativeId.substring(linkGrabberPrefix.length));
+      final waiting = before().items.firstWhere((i) => i.name == 'Not started');
+      final after = run.results['poll after']! as Snapshot;
+      final [read, move] = sent('grabber start');
+
+      expect(read.first, '/linkgrabberv2/queryLinks');
+      expect(
+        read[1],
+        containsPair('packageUUIDs', [
+          for (final item in before().items)
+            if (item.state == .collected) id(item.id),
+        ]),
+        reason: 'the links are read right before the move',
+      );
+      expect(move.first, '/linkgrabberv2/moveToDownloadlist');
+      expect(move.last, <int>[]);
+      expect(move[1], hasLength(4), reason: 'two of the container, two more');
+      for (final link in (waiting.extras as PackageExtras).links) {
+        expect(
+          (move[1]! as List).contains(id(link.id)),
+          link.availability != .offline,
+          reason: link.name,
+        );
+      }
+      final left = after.items.firstWhere((item) => item.id == waiting.id);
+      expect(left.state, ItemState.collected);
+      expect(
+        (left.extras as PackageExtras).links.single.name,
+        'missing-part.bin',
+      );
+      final started = after.items.firstWhere(
+        (item) => item.name == 'Not started' && item.id != waiting.id,
+      );
+      expect(
+        {
+          for (final link in (started.extras as PackageExtras).links)
+            link.name: link.enabled,
+        },
+        {'peercat-notes.zip': true, 'sample-small.bin': false},
+      );
     });
 
     test('adds links for review with the chosen name, folder and password', () {
@@ -580,6 +679,11 @@ void main() {
             .firstWhere((item) => item.name == 'Container samples')
             .savePath,
         '/output/From container',
+      );
+      expect(
+        after.items.firstWhere((item) => item.name == 'Added by Peercat').state,
+        ItemState.collected,
+        reason: 'added without starting',
       );
       expect(after.attention, hasLength(1));
     });
@@ -939,6 +1043,384 @@ void main() {
         emitsInOrder([emitsError(isA<Unauthorized>()), emitsDone]),
       );
       expect(device.calls, hasLength(1), reason: 'neither again nor away');
+    });
+
+    group('a link grabber', () {
+      const course = 1792700000010;
+      const check = 1792700000500;
+      const started = 1792700000600;
+      const grabberQuery = '/linkgrabberv2/queryPackages';
+      String linkQuery(List<int> packages) =>
+          '/linkgrabberv2/queryLinks $packages';
+      var numbers = <String, Object?>{'crawledPackageCount': 0};
+      var checker = 'IDLE';
+      var structure = -1;
+      var now = DateTime.utc(2026, 10, 23, 9);
+      Map<String, Object?> link(
+        int uuid,
+        String availability, {
+        int? job,
+        int package = course,
+      }) => {
+        'uuid': uuid,
+        'packageUUID': package,
+        'name': 'module-$uuid.zip',
+        'host': 'cloud.example.net',
+        'availability': availability,
+        'bytesTotal': 1000000,
+        'enabled': true,
+        'jobUUID': ?job,
+      };
+      var links = <Map<String, Object?>>[];
+      var jobs = <int>[];
+      bool asked(List<Object?> params, Object? package) => switch (params) {
+        [{'packageUUIDs': final List<Object?> packages}] => packages.contains(
+          package,
+        ),
+        _ => true,
+      };
+      _FakeTransport device() => _FakeTransport(
+        reachesDevice: true,
+        answer: (path, params) async => switch (path) {
+          '/jd/getCoreRevision' => 50639,
+          '/config/get' => '/output',
+          '/polling/poll' => [
+            {
+              'eventName': 'aggregatedNumbers',
+              'eventData': {'data': numbers},
+            },
+            {
+              'eventName': 'linkGrabberState',
+              'eventData': {'data': checker},
+            },
+          ],
+          '/downloadsV2/getStructureChangeCounter' =>
+            params.single == structure ? -1 : structure,
+          '/linkgrabberv2/queryPackages' => [
+            for (final package in {
+              for (final link in links) link['packageUUID'],
+            })
+              if (asked(params, package))
+                {
+                  'uuid': package,
+                  'name': 'Photography course',
+                  'childCount': links
+                      .where((link) => link['packageUUID'] == package)
+                      .length,
+                  for (final (key, availability) in const [
+                    ('onlineCount', 'ONLINE'),
+                    ('offlineCount', 'OFFLINE'),
+                    ('unknownCount', 'UNKNOWN'),
+                  ])
+                    key: links
+                        .where(
+                          (link) =>
+                              link['packageUUID'] == package &&
+                              link['availability'] == availability,
+                        )
+                        .length,
+                },
+          ],
+          '/linkgrabberv2/queryLinks' => [
+            for (final link in links)
+              if (asked(params, link['packageUUID'])) link,
+          ],
+          '/linkgrabberv2/isCollecting' => false,
+          '/linkgrabberv2/addLinks' => {'id': jobs.removeAt(0)},
+          '/toolbar/getStatus' => <String, Object?>{},
+          '/dialogs/list' || '/system/getStorageInfos' => <Object?>[],
+          _ when path.endsWith('/queryPackages') => <Object?>[],
+          _ => -1,
+        },
+      );
+      // The link grabber's calls since the last look, with the packages
+      // whose links were read.
+      List<String> Function() readsOf(_FakeTransport jd) {
+        var seen = 0;
+        return () {
+          final paths = [
+            for (final (path, params) in jd.calls.skip(seen))
+              if (path.startsWith('/linkgrabberv2/'))
+                switch (params) {
+                  [{'packageUUIDs': final List<Object?> packages}] =>
+                    '$path $packages',
+                  _ => path,
+                },
+          ];
+          seen = jd.calls.length;
+          return paths;
+        };
+      }
+
+      setUp(() {
+        numbers = {'crawledPackageCount': 0};
+        checker = 'IDLE';
+        structure = -1;
+        now = DateTime.utc(2026, 10, 23, 9);
+        links = [link(1, 'ONLINE'), link(2, 'OFFLINE')];
+        jobs = [check, started];
+      });
+
+      test('is read only when its numbers change, never while it is empty or '
+          'Peercat is hidden, after a command only for the packages it '
+          'changed, and in full after a new connection', () async {
+        final jd = device();
+        final client = JDownloaderClient('desk', jd, clock: () => now);
+        final reads = readsOf(jd);
+
+        await client.connect();
+        expect((await client.poll()).items, isEmpty);
+        expect(reads(), isEmpty, reason: 'nothing waits');
+
+        numbers = {'crawledPackageCount': 1, 'crawledLinksCount': 2};
+        final first = await client.poll();
+        expect(reads(), [
+          grabberQuery,
+          linkQuery([course]),
+        ]);
+        expect(first.items.single.state, ItemState.collected);
+
+        await client.poll();
+        expect(reads(), isEmpty, reason: 'the numbers stayed');
+
+        numbers = {'crawledPackageCount': 2, 'crawledLinksCount': 3};
+        links = [...links, link(3, 'ONLINE', package: course + 1)];
+        final hidden = await client.poll(scope: .hidden);
+        expect(reads(), isEmpty);
+        expect(hidden.items, first.items, reason: 'the last packages stay');
+
+        final front = await client.poll();
+        expect(reads(), [
+          grabberQuery,
+          linkQuery([course + 1]),
+        ], reason: 'the first package did not change');
+        final [renamed, other] = front.items;
+
+        await client.execute(RenameItem(renamed.id, 'Course'));
+        reads();
+        await client.poll();
+        expect(reads(), [
+          grabberQuery,
+          linkQuery([course]),
+        ], reason: 'a rename leaves the numbers as they were');
+
+        await client.execute(
+          SetLinksEnabled([
+            (other.extras as PackageExtras).links.single.id,
+          ], enabled: false),
+        );
+        reads();
+        await client.poll();
+        expect(reads(), [
+          grabberQuery,
+          linkQuery([course + 1]),
+        ], reason: 'the package of the link');
+
+        await client.connect();
+        await client.poll();
+        expect(reads(), [
+          grabberQuery,
+          linkQuery([course, course + 1]),
+        ], reason: 'anything may have changed while it was away');
+
+        numbers = {'crawledPackageCount': 0};
+        expect((await client.poll()).items, isEmpty);
+        expect(reads(), isEmpty);
+      });
+
+      test('while JDownloader checks links it is read at most every 15 s and '
+          'only when its numbers changed, and at once when the check ends or '
+          'nothing is left to check', () async {
+        final jd = device();
+        final client = JDownloaderClient('desk', jd, clock: () => now);
+        final reads = readsOf(jd);
+        Future<(Snapshot, List<String>)> pollAfter(Duration wait) async {
+          now = now.add(wait);
+          final snapshot = await client.poll();
+          return (snapshot, reads());
+        }
+
+        bool checking(Snapshot snapshot) =>
+            (snapshot.items.single.extras as PackageExtras).checking;
+
+        await client.connect();
+        checker = 'RUNNING';
+        links = [link(1, 'UNKNOWN'), link(2, 'UNKNOWN')];
+        numbers = {
+          'crawledPackageCount': 1,
+          'crawledLinksCount': 2,
+          'crawledStatusUnknown': 2,
+        };
+        final (begun, first) = await pollAfter(Duration.zero);
+        expect(first, [
+          grabberQuery,
+          '/linkgrabberv2/isCollecting',
+          linkQuery([course]),
+        ]);
+        expect(checking(begun), isTrue);
+
+        links = [link(1, 'ONLINE'), link(2, 'UNKNOWN')];
+        numbers = {
+          ...numbers,
+          'crawledStatusOnline': 1,
+          'crawledStatusUnknown': 1,
+        };
+        expect((await pollAfter(const Duration(seconds: 5))).$2, isEmpty);
+        expect((await pollAfter(const Duration(seconds: 5))).$2, isEmpty);
+        expect((await pollAfter(const Duration(seconds: 5))).$2, [
+          grabberQuery,
+          '/linkgrabberv2/isCollecting',
+          linkQuery([course]),
+        ], reason: '15 s after the last read');
+
+        checker = 'IDLE';
+        final (ended, read) = await pollAfter(const Duration(seconds: 5));
+        expect(read, [
+          grabberQuery,
+          '/linkgrabberv2/isCollecting',
+        ], reason: 'the check ended, though a host left a link unknown');
+        expect(checking(ended), isFalse);
+        expect(
+          (await pollAfter(const Duration(seconds: 15))).$2,
+          isEmpty,
+          reason: 'the numbers stayed',
+        );
+
+        links = [link(1, 'ONLINE'), link(2, 'OFFLINE')];
+        numbers = {
+          ...numbers,
+          'crawledStatusOffline': 1,
+          'crawledStatusUnknown': 0,
+        };
+        final (over, last) = await pollAfter(const Duration(seconds: 5));
+        expect(last, [
+          grabberQuery,
+          linkQuery([course]),
+        ], reason: 'nothing is left to check');
+        expect(checking(over), isFalse);
+        expect((await pollAfter(const Duration(seconds: 5))).$2, isEmpty);
+      });
+
+      test("leaves out Peercat's own check until the review ends, and an add "
+          'that asked to start until JDownloader could move it', () async {
+        final jd = device();
+        final client = JDownloaderClient('desk', jd, clock: () => now);
+        await client.connect();
+        await client.checkLinks([Uri.parse('https://cloud.example.net/f/4')]);
+        links = [...links, link(4, 'ONLINE', job: check)];
+        numbers = {'crawledPackageCount': 1, 'crawledLinksCount': 3};
+
+        List<String> shown(Snapshot snapshot) => [
+          for (final item in snapshot.items)
+            for (final link in (item.extras as PackageExtras).links) link.name,
+        ];
+        expect(shown(await client.poll()), ['module-1.zip', 'module-2.zip']);
+
+        links = [link(4, 'ONLINE', job: check)];
+        numbers = {'crawledPackageCount': 1, 'crawledLinksCount': 1};
+        expect(
+          (await client.poll()).items,
+          isEmpty,
+          reason: 'a package of the check alone does not show',
+        );
+
+        await client.dropCheck('$check');
+        expect(shown(await client.poll()), ['module-4.zip']);
+
+        await client.add(
+          AddLinks([Uri.parse('https://cloud.example.net/f/5')]),
+        );
+        links = [link(5, 'ONLINE', job: started, package: course + 1)];
+        numbers = {'crawledPackageCount': 1, 'crawledLinksCount': 2};
+        expect((await client.poll()).items, isEmpty);
+        now = now.add(const Duration(minutes: 2));
+        expect(shown(await client.poll()), [
+          'module-5.zip',
+        ], reason: 'what JDownloader left behind shows in the end');
+      });
+
+      test('starts the links that may download as they are right before the '
+          'move, also from a new client whose first poll was hidden, refuses '
+          'a start with nothing to move, as a move of nothing starts '
+          "JDownloader's queue, and pauses only downloads", () async {
+        final jd = device();
+        final client = JDownloaderClient('desk', jd, clock: () => now);
+        final reads = readsOf(jd);
+        const waiting = ItemId('desk', '$linkGrabberPrefix$course');
+        await client.connect();
+        numbers = {'crawledPackageCount': 1, 'crawledLinksCount': 2};
+        await client.poll(scope: .hidden);
+        expect(reads(), isEmpty);
+
+        await client.execute(StartItems([waiting]));
+        expect(reads(), [
+          linkQuery([course]),
+          '/linkgrabberv2/moveToDownloadlist',
+        ]);
+        expect(jd.calls.last.$2, [
+          [1],
+          <int>[],
+        ]);
+        expect(
+          jd.calls.map((call) => call.$1),
+          isNot(contains(endsWith('setEnabled'))),
+          reason: 'switched off links stay off',
+        );
+
+        links = [link(2, 'OFFLINE')];
+        await expectLater(
+          client.execute(StartItems([waiting])),
+          throwsA(isA<ServerError>()),
+        );
+        expect(reads(), [
+          linkQuery([course]),
+        ]);
+
+        await client.execute(StopItems([waiting, const ItemId('desk', '42')]));
+        expect(reads(), isEmpty);
+        expect(jd.calls.last.$1, '/downloadsV2/setEnabled');
+        expect(jd.calls.last.$2, [
+          false,
+          <int>[],
+          [42],
+        ]);
+      });
+
+      test('after a restart of JDownloader shows its packages under their new '
+          'ids, which the numbers do not tell', () async {
+        final jd = device();
+        final client = JDownloaderClient('desk', jd, clock: () => now);
+        final reads = readsOf(jd);
+        await client.connect();
+        structure = 1792700090000;
+        await client.poll();
+        expect(reads(), isEmpty, reason: 'nothing waits');
+
+        numbers = {'crawledPackageCount': 1, 'crawledLinksCount': 2};
+        final before = (await client.poll()).items.single;
+        await client.poll();
+        reads();
+
+        structure = 1792700099000;
+        links = [
+          link(11, 'ONLINE', package: course + 5),
+          link(12, 'OFFLINE', package: course + 5),
+        ];
+        final after = (await client.poll()).items.single;
+        expect(reads(), [
+          grabberQuery,
+          linkQuery([course + 5]),
+        ]);
+        expect(after.id, isNot(before.id));
+        expect(after.id.nativeId, '$linkGrabberPrefix${course + 5}');
+        expect(
+          [for (final link in (after.extras as PackageExtras).links) link.id],
+          [
+            const ItemId('desk', '${linkGrabberPrefix}11'),
+            const ItemId('desk', '${linkGrabberPrefix}12'),
+          ],
+        );
+      });
     });
 
     test('polls without free space when JDownloader cannot tell', () async {

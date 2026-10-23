@@ -215,6 +215,70 @@ void main() {
         const ItemId('desk', '${linkGrabberPrefix}1792451263135'),
       );
       expect(link.availability, LinkAvailability.offline);
+      expect(link.state, ItemState.stopped, reason: 'switched off');
+      expect(
+        linkOf(
+          {'uuid': 1792451263136, 'enabled': true},
+          serverId: 'desk',
+          now: _now,
+          inLinkGrabber: true,
+        ).state,
+        ItemState.collected,
+      );
+    });
+  });
+
+  group('a package of the link grabber', () {
+    HosterLink link(int uuid, {int? size, bool enabled = true}) => linkOf(
+      {
+        'uuid': uuid,
+        'availability': uuid.isEven ? 'ONLINE' : 'OFFLINE',
+        'bytesTotal': ?size,
+        'enabled': enabled,
+        'addedDate': 1792451260000 + uuid,
+      },
+      serverId: 'desk',
+      now: _now,
+      inLinkGrabber: true,
+    );
+    final json = {
+      'uuid': 1792451263100,
+      'name': 'Photography course',
+      'childCount': 3,
+      'bytesTotal': 3000,
+      'saveTo': '/output/Photography course',
+    };
+
+    test('waits for a start with the size JDownloader sums up, and tells '
+        'its links in the raw state', () {
+      final item = collectedPackageOf(json, [
+        link(2, size: 1000),
+        link(3),
+        link(4, size: 2000, enabled: false),
+      ], serverId: 'desk');
+
+      expect(
+        item.id,
+        const ItemId('desk', '${linkGrabberPrefix}1792451263100'),
+      );
+      expect(item.state, ItemState.collected);
+      expect(item.sizeBytes, 3000);
+      expect(item.progress, isNull);
+      expect(item.addedAt, DateTime.fromMillisecondsSinceEpoch(1792451260002));
+      expect(item.rawState, 'LinkGrabber: ONLINE 2, OFFLINE 1, UNKNOWN 0');
+    });
+
+    test('with some links left out sums up the enabled ones it shows, and '
+        'checks only while some are unknown', () {
+      final item = collectedPackageOf(
+        json,
+        [link(2, size: 1000), link(4, size: 2000, enabled: false)],
+        serverId: 'desk',
+        checking: true,
+      );
+
+      expect(item.sizeBytes, 1000);
+      expect((item.extras as PackageExtras).checking, isFalse);
     });
   });
 

@@ -165,6 +165,10 @@ final class const PackageExtras({
 
   /// The package's comment.
   final String? comment,
+
+  /// Whether the server is still finding out whether the file hosts have
+  /// the files of links whose availability is unknown.
+  final bool checking = false,
 }) extends ItemExtras {
   /// Creates the facts.
   this;
@@ -175,7 +179,8 @@ final class const PackageExtras({
       const ListEquality<String>().equals(other.hosts, hosts) &&
       const ListEquality<HosterLink>().equals(other.links, links) &&
       other.priority == priority &&
-      other.comment == comment;
+      other.comment == comment &&
+      other.checking == checking;
 
   @override
   int get hashCode => Object.hash(Object.hashAll(links), priority);

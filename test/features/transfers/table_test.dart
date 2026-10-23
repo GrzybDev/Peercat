@@ -400,6 +400,67 @@ void main() {
     expect(tester.getSize(filters).width, 232);
   });
 
+  testWidgets('the glyph of a package not started names its state only '
+      'while the table hides its state column', (tester) async {
+    final semantics = tester.ensureSemantics();
+    tester.view
+      ..physicalSize = const Size(1440, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final computer = FakeClient(serverId: 'computer', kind: .jdownloader)
+      ..results.add(
+        Snapshot(
+          items: [collectedPackage('c', name: 'Photography course')],
+          stats: const ServerStats(),
+        ),
+      );
+    final container = await pumpPeercat(
+      tester,
+      profiles: [
+        ServerProfile(
+          id: 'computer',
+          name: 'Computer',
+          connection: JDownloaderLocalConnection(
+            address: Uri.parse('http://192.168.1.30:3128'),
+          ),
+        ),
+      ],
+      settings: const AppSettings(
+        startScreen: .transfers,
+        transfersView: .table,
+      ),
+      factory: FakeClientFactory({'computer': computer}),
+    );
+    await tester.pumpAndSettle();
+    String rowLabel() => tester
+        .getSemantics(
+          find.ancestor(
+            of: find.text('Photography course'),
+            matching: find.byType(InkWell),
+          ),
+        )
+        .label;
+    expect(
+      RegExp('Not started').allMatches(rowLabel()),
+      hasLength(1),
+      reason: 'the state column names it',
+    );
+
+    container
+        .read(settingsProvider.notifier)
+        .update(
+          (s) => s.copyWith(
+            tableColumns: [
+              for (final column in s.tableColumns)
+                if (column != .state) column,
+            ],
+          ),
+        );
+    await tester.pumpAndSettle();
+    expect(rowLabel(), startsWith('Not started\nPhotography course'));
+    semantics.dispose();
+  });
+
   testWidgets('in the smallest desktop window a server page fits its toolbar '
       'with the columns button as an icon, and the details below give way '
       'to the table', (tester) async {

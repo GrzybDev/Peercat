@@ -135,12 +135,15 @@ class FilterPanel extends ConsumerWidget {
               Overline(strings.filterState, note: strings.filterStateNote),
               wrap([
                 for (final state in StateFilter.values)
-                  chip(
-                    stateFilterName(strings, state),
-                    count(state.matches),
-                    selected: filter.states.contains(state),
-                    onTap: () => notifier.toggleState(state),
-                  ),
+                  if (!state.onlyWhenUsed ||
+                      count(state.matches) > 0 ||
+                      filter.states.contains(state))
+                    chip(
+                      stateFilterName(strings, state),
+                      count(state.matches),
+                      selected: filter.states.contains(state),
+                      onTap: () => notifier.toggleState(state),
+                    ),
               ]),
               if (sessions.length > 1) ...[
                 Overline(strings.filterServer),

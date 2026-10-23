@@ -41,13 +41,41 @@ const linkFields = {
   'status': true,
 };
 
+/// The fields of a package in the link grabber that the list shows; its
+/// counts make the package's answer change with its links' availability.
+const collectedPackageFields = {
+  'availableOfflineCount': true,
+  'availableOnlineCount': true,
+  'availableTempUnknownCount': true,
+  'availableUnknownCount': true,
+  'bytesTotal': true,
+  'childCount': true,
+  'comment': true,
+  'enabled': true,
+  'hosts': true,
+  'priority': true,
+  'saveTo': true,
+};
+
+/// The fields of a link in the link grabber that the list needs.
+const collectedLinkFields = {
+  'addedDate': true,
+  'availability': true,
+  'bytesTotal': true,
+  'enabled': true,
+  'host': true,
+  'jobUUID': true,
+  'priority': true,
+};
+
 /// Reads a link of the download list or of the link grabber.
 ///
 /// [json] the link as JDownloader reports it; absent flags are false, as
 /// JDownloader leaves out values equal to their defaults.
 /// [serverId] the server the link belongs to.
 /// [now] when the answer arrived, for wait countdowns.
-/// [inLinkGrabber] whether the link waits in the link grabber.
+/// [inLinkGrabber] whether the link waits in the link grabber, where it
+/// has no download state yet.
 HosterLink linkOf(
   Map<String, Object?> json, {
   required String serverId,
@@ -55,7 +83,13 @@ HosterLink linkOf(
   bool inLinkGrabber = false,
 }) {
   final status = _statuses(json['advancedStatus']);
-  final (state, problem, wait) = _linkState(json, status);
+  final (state, problem, wait) = inLinkGrabber
+      ? (
+          json['enabled'] == true ? ItemState.collected : ItemState.stopped,
+          null,
+          null,
+        )
+      : _linkState(json, status);
   final bytesTotal = _positive(json['bytesTotal']);
   return HosterLink(
     id: ItemId(
@@ -131,6 +165,51 @@ DownloadItem packageOf(
     finishedAt: state == .finished && finished.isNotEmpty ? finished.max : null,
     savePath: json['saveTo'] as String?,
     errorText: state == .error ? deciding?.errorText : null,
+  );
+}
+
+/// Reads a package of the link grabber with the links it shows.
+///
+/// [json] the package as JDownloader reports it.
+/// [links] the package's links that are shown, in their order.
+/// [serverId] the server the package belongs to.
+/// [checking] whether JDownloader is still finding out the availability of
+/// links.
+DownloadItem collectedPackageOf(
+  Map<String, Object?> json,
+  List<HosterLink> links, {
+  required String serverId,
+  bool checking = false,
+}) {
+  int count(LinkAvailability availability) =>
+      links.where((link) => link.availability == availability).length;
+  final added = links.map((link) => link.addedAt).nonNulls;
+  // JDownloader's size counts mirrors once and only enabled links; with
+  // some links left out, the shown ones are summed instead.
+  final whole = links.length == _int(json['childCount']);
+  final enabled = links.where((link) => link.enabled).toList();
+  final sizes = (enabled.isEmpty ? links : enabled).map((l) => l.sizeBytes);
+  return DownloadItem(
+    id: ItemId(serverId, '$linkGrabberPrefix${json['uuid']}'),
+    name: json['name'] as String? ?? '',
+    state: .collected,
+    rawState:
+        'LinkGrabber: ONLINE ${count(.online)}, OFFLINE ${count(.offline)}, '
+        'UNKNOWN ${count(.unknown)}',
+    extras: PackageExtras(
+      hosts: [...?(json['hosts'] as List?)?.whereType<String>()],
+      links: links,
+      priority: priorityOf(json['priority']),
+      comment: json['comment'] as String?,
+      checking: checking && count(.unknown) > 0,
+    ),
+    sizeBytes: whole
+        ? _positive(json['bytesTotal'])
+        : sizes.nonNulls.isEmpty
+        ? null
+        : sizes.nonNulls.sum,
+    addedAt: added.isEmpty ? null : added.min,
+    savePath: json['saveTo'] as String?,
   );
 }
 

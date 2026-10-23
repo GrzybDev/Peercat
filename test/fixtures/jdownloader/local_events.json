@@ -6,17 +6,7 @@
     ],
     "status": 200,
     "response": {
-      "data": 1792737994517
-    }
-  },
-  {
-    "path": "/dialogs/list",
-    "params": [],
-    "status": 200,
-    "response": {
-      "data": [
-        1792738015880
-      ]
+      "data": 1792755875686
     }
   },
   {
@@ -25,6 +15,7 @@
       {
         "aggregatedNumbers": true,
         "jdState": true,
+        "linkGrabberState": true,
         "captchasWaiting": true,
         "downloadProgress": null
       }
@@ -37,11 +28,67 @@
             "data": [
               {
                 "done": 0,
-                "eta": 686,
+                "eta": -1,
                 "finished": false,
                 "links": [
                   {
-                    "done": 847872,
+                    "done": 0,
+                    "eta": -1,
+                    "finished": false,
+                    "linkStatus": {
+                      "errorMessage": "DUMMY",
+                      "failed": false,
+                      "finished": false,
+                      "remainingWaittime": 0,
+                      "retryCount": 1,
+                      "status": 1,
+                      "statusText": "DUMMY",
+                      "value": 0
+                    },
+                    "size": 65536,
+                    "speed": 0,
+                    "uuid": 1792756094035
+                  }
+                ],
+                "size": 65536,
+                "speed": -1,
+                "uuid": 1792756094434
+              },
+              {
+                "done": 0,
+                "eta": -1,
+                "finished": false,
+                "links": [
+                  {
+                    "done": 0,
+                    "eta": -1,
+                    "finished": false,
+                    "linkStatus": {
+                      "errorMessage": "DUMMY",
+                      "failed": false,
+                      "finished": false,
+                      "remainingWaittime": 0,
+                      "retryCount": 1,
+                      "status": 1,
+                      "statusText": "DUMMY",
+                      "value": 0
+                    },
+                    "size": 65536,
+                    "speed": 0,
+                    "uuid": 1792756094027
+                  }
+                ],
+                "size": 65536,
+                "speed": -1,
+                "uuid": 1792756094433
+              },
+              {
+                "done": 0,
+                "eta": 776,
+                "finished": false,
+                "links": [
+                  {
+                    "done": 942080,
                     "eta": -1,
                     "finished": false,
                     "linkStatus": {
@@ -55,69 +102,13 @@
                       "value": 0
                     },
                     "size": 31457280,
-                    "speed": 44567,
-                    "uuid": 1792738014362
+                    "speed": 39317,
+                    "uuid": 1792756070643
                   }
                 ],
                 "size": 31457280,
-                "speed": 44566,
-                "uuid": 1792738015410
-              },
-              {
-                "done": 0,
-                "eta": -1,
-                "finished": false,
-                "links": [
-                  {
-                    "done": 0,
-                    "eta": -1,
-                    "finished": false,
-                    "linkStatus": {
-                      "errorMessage": "DUMMY",
-                      "failed": false,
-                      "finished": false,
-                      "remainingWaittime": 0,
-                      "retryCount": 1,
-                      "status": 1,
-                      "statusText": "DUMMY",
-                      "value": 0
-                    },
-                    "size": 65536,
-                    "speed": 0,
-                    "uuid": 1792738036001
-                  }
-                ],
-                "size": 65536,
-                "speed": -1,
-                "uuid": 1792738036406
-              },
-              {
-                "done": 0,
-                "eta": -1,
-                "finished": false,
-                "links": [
-                  {
-                    "done": 0,
-                    "eta": -1,
-                    "finished": false,
-                    "linkStatus": {
-                      "errorMessage": "DUMMY",
-                      "failed": false,
-                      "finished": false,
-                      "remainingWaittime": 0,
-                      "retryCount": 1,
-                      "status": 1,
-                      "statusText": "DUMMY",
-                      "value": 0
-                    },
-                    "size": 65536,
-                    "speed": 0,
-                    "uuid": 1792738035993
-                  }
-                ],
-                "size": 65536,
-                "speed": -1,
-                "uuid": 1792738036405
+                "speed": 39316,
+                "uuid": 1792756071228
               }
             ]
           },
@@ -131,6 +122,12 @@
         },
         {
           "eventData": {
+            "data": "IDLE"
+          },
+          "eventName": "linkGrabberState"
+        },
+        {
+          "eventData": {
             "data": []
           },
           "eventName": "captchasWaiting"
@@ -139,23 +136,33 @@
           "eventData": {
             "data": {
               "connections": 1,
-              "crawledLinksCount": 1,
-              "crawledPackageCount": 1,
-              "crawledStatusOffline": 0,
+              "crawledLinksCount": 2,
+              "crawledPackageCount": 2,
+              "crawledStatusOffline": 1,
               "crawledStatusOnline": 1,
               "crawledStatusUnknown": 0,
               "downloadSpeed": 0,
               "eta": 0,
-              "linksCount": 8,
-              "loadedBytes": 933700,
-              "packageCount": 8,
+              "linksCount": 10,
+              "loadedBytes": 4982664,
+              "packageCount": 9,
               "running": 3,
-              "totalBytes": 31674180,
+              "totalBytes": 35628936,
               "totalCrawledBytes": 4000000
             }
           },
           "eventName": "aggregatedNumbers"
         }
+      ]
+    }
+  },
+  {
+    "path": "/dialogs/list",
+    "params": [],
+    "status": 200,
+    "response": {
+      "data": [
+        1792756071680
       ]
     }
   },
@@ -168,14 +175,14 @@
         "running": true,
         "reconnect": true,
         "premium": true,
-        "download_complete": 31674180,
+        "download_complete": 35628936,
         "stopafter": false,
         "limit": false,
         "limitspeed": 0,
         "state": "RUNNING",
-        "download_current": 933700,
+        "download_current": 4986760,
         "clipboard": true,
-        "speed": 41503,
+        "speed": 38181,
         "pause": false
       }
     }
@@ -210,7 +217,7 @@
           "name": "Notes archive (renamed)",
           "statusIconKey": "true",
           "finished": true,
-          "uuid": 1792738015407,
+          "uuid": 1792756071229,
           "bytesTotal": 20292,
           "enabled": true,
           "status": "Finished"
@@ -222,8 +229,24 @@
             "peercat-jd-files"
           ],
           "name": "Disabled part",
-          "uuid": 1792738018527,
+          "uuid": 1792756074328,
           "bytesTotal": 4000000
+        },
+        {
+          "running": true,
+          "bytesLoaded": 946176,
+          "eta": -2147483648,
+          "saveTo": "/output/Slow large",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Slow large",
+          "statusIconKey": "kc.34b344b53ed9d06c38f8ae411c07c676",
+          "uuid": 1792756071228,
+          "bytesTotal": 31457280,
+          "speed": 41064,
+          "enabled": true,
+          "status": "Download (peercat-jd-files)"
         },
         {
           "bytesLoaded": 0,
@@ -233,49 +256,48 @@
           ],
           "name": "Busy host",
           "statusIconKey": "kc.5661db5cc03f07a36df1222b4da60a65",
-          "uuid": 1792738015409,
+          "uuid": 1792756071230,
           "enabled": true,
           "status": "503-Service Unavailable (peercat-jd-files)"
         },
         {
-          "running": true,
-          "bytesLoaded": 847872,
-          "eta": -2147483648,
-          "saveTo": "/output/Slow large",
-          "hosts": [
-            "peercat-jd-files"
-          ],
-          "name": "Slow large",
-          "statusIconKey": "kc.34b344b53ed9d06c38f8ae411c07c676",
-          "uuid": 1792738015410,
-          "bytesTotal": 31457280,
-          "speed": 44566,
-          "enabled": true,
-          "status": "Download (peercat-jd-files)"
-        },
-        {
-          "bytesLoaded": 65536,
+          "bytesLoaded": 0,
           "saveTo": "/output/From container",
           "hosts": [
             "peercat-jd-files"
           ],
           "name": "Container samples",
-          "statusIconKey": "true",
-          "finished": true,
-          "uuid": 1792738035331,
-          "bytesTotal": 65536,
-          "enabled": true,
-          "status": "Finished"
+          "priority": "HIGH",
+          "uuid": 1792756093370,
+          "bytesTotal": 65536
         },
         {
-          "bytesLoaded": 0,
+          "bytesLoaded": 4000000,
           "saveTo": "/output/sample-medium",
           "hosts": [
             "peercat-jd-files"
           ],
           "name": "sample-medium",
-          "uuid": 1792738035332,
-          "bytesTotal": 4000000
+          "statusIconKey": "true",
+          "finished": true,
+          "uuid": 1792756093371,
+          "bytesTotal": 4000000,
+          "enabled": true,
+          "status": "Finished"
+        },
+        {
+          "bytesLoaded": 20292,
+          "saveTo": "/output/Not started",
+          "hosts": [
+            "peercat-jd-files"
+          ],
+          "name": "Not started",
+          "statusIconKey": "true",
+          "finished": true,
+          "uuid": 1792756093372,
+          "bytesTotal": 20292,
+          "enabled": true,
+          "status": "Finished"
         },
         {
           "running": true,
@@ -286,7 +308,7 @@
             "peercat-jd-files"
           ],
           "name": "busy-first",
-          "uuid": 1792738036405,
+          "uuid": 1792756094433,
           "bytesTotal": 65536,
           "enabled": true,
           "status": "Running"
@@ -300,7 +322,7 @@
             "peercat-jd-files"
           ],
           "name": "busy-second",
-          "uuid": 1792738036406,
+          "uuid": 1792756094434,
           "bytesTotal": 65536,
           "enabled": true,
           "status": "Running"
@@ -335,11 +357,11 @@
     "response": {
       "data": [
         {
-          "addedDate": 1792738013333,
+          "addedDate": 1792756070173,
           "statusIconKey": "kc.370e711242839ea27f9f92017c21c769",
           "finished": true,
-          "packageUUID": 1792738015407,
-          "uuid": 1792738013970,
+          "packageUUID": 1792756071229,
+          "uuid": 1792756070648,
           "speed": 0,
           "enabled": true,
           "bytesLoaded": 20292,
@@ -366,12 +388,12 @@
           "host": "http links",
           "name": "peercat-notes.zip",
           "bytesTotal": 20292,
-          "finishedDate": 1792738015647,
+          "finishedDate": 1792756071545,
           "status": "Extracting"
         },
         {
           "bytesLoaded": 0,
-          "addedDate": 1792738017497,
+          "addedDate": 1792756073298,
           "advancedStatus": {
             "AvailableStatus": {
               "iconKey": "true",
@@ -381,54 +403,26 @@
           },
           "host": "http links",
           "name": "sample-medium.bin",
-          "packageUUID": 1792738018527,
-          "uuid": 1792738017532,
+          "packageUUID": 1792756074328,
+          "uuid": 1792756073432,
           "bytesTotal": 4000000,
           "speed": 0
         },
         {
-          "addedDate": 1792738013339,
-          "statusIconKey": "kc.9ee0afbc66968155a8a9a2361a9f8484",
-          "packageUUID": 1792738015409,
-          "priority": "HIGHEST",
-          "uuid": 1792738014243,
-          "speed": 0,
-          "enabled": true,
-          "bytesLoaded": 0,
-          "advancedStatus": {
-            "AvailableStatus": {
-              "iconKey": "help",
-              "label": "Temporarily uncheckable",
-              "id": "UNCHECKABLE"
-            },
-            "ConditionalSkipReason": {
-              "cause": "FILE_TEMP_UNAVAILABLE",
-              "iconKey": "kc.9ee0afbc66968155a8a9a2361a9f8484",
-              "label": "503-Service Unavailable",
-              "id": "WaitingSkipReason",
-              "timeout": 879103
-            }
-          },
-          "host": "http links",
-          "name": "sample-medium.bin",
-          "bytesTotal": 0,
-          "status": "503-Service Unavailable"
-        },
-        {
-          "addedDate": 1792738013346,
+          "addedDate": 1792756070189,
           "statusIconKey": "kc.d2cc9c369f0bb28a7788a38cecd898c5",
-          "packageUUID": 1792738015410,
-          "uuid": 1792738014362,
-          "speed": 44567,
+          "packageUUID": 1792756071228,
+          "uuid": 1792756070643,
+          "speed": 41065,
           "enabled": true,
           "running": true,
-          "bytesLoaded": 847872,
-          "eta": 686,
+          "bytesLoaded": 946176,
+          "eta": 742,
           "advancedStatus": {
             "PluginProgress": {
-              "current": 847872,
+              "current": 946176,
               "total": 31457280,
-              "eta": 686,
+              "eta": 742,
               "iconKey": "kc.d2cc9c369f0bb28a7788a38cecd898c5",
               "label": "Download",
               "id": "DOWNLOAD"
@@ -449,14 +443,60 @@
           "status": "Download"
         },
         {
-          "addedDate": 1792738018544,
-          "statusIconKey": "true",
-          "finished": true,
-          "packageUUID": 1792738035331,
-          "uuid": 1792738018644,
+          "addedDate": 1792756070179,
+          "statusIconKey": "kc.9ee0afbc66968155a8a9a2361a9f8484",
+          "packageUUID": 1792756071230,
+          "priority": "HIGHEST",
+          "uuid": 1792756070659,
           "speed": 0,
           "enabled": true,
-          "bytesLoaded": 65536,
+          "bytesLoaded": 0,
+          "advancedStatus": {
+            "AvailableStatus": {
+              "iconKey": "help",
+              "label": "Temporarily uncheckable",
+              "id": "UNCHECKABLE"
+            },
+            "ConditionalSkipReason": {
+              "cause": "FILE_TEMP_UNAVAILABLE",
+              "iconKey": "kc.9ee0afbc66968155a8a9a2361a9f8484",
+              "label": "503-Service Unavailable",
+              "id": "WaitingSkipReason",
+              "timeout": 877039
+            }
+          },
+          "host": "http links",
+          "name": "sample-medium.bin",
+          "bytesTotal": 0,
+          "status": "503-Service Unavailable"
+        },
+        {
+          "bytesLoaded": 0,
+          "addedDate": 1792756074344,
+          "advancedStatus": {
+            "AvailableStatus": {
+              "iconKey": "true",
+              "label": "Online",
+              "id": "TRUE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-small.bin",
+          "packageUUID": 1792756093370,
+          "priority": "HIGH",
+          "uuid": 1792756074451,
+          "bytesTotal": 65536,
+          "speed": 0
+        },
+        {
+          "addedDate": 1792756074344,
+          "statusIconKey": "true",
+          "finished": true,
+          "packageUUID": 1792756093371,
+          "uuid": 1792756074704,
+          "speed": 0,
+          "enabled": true,
+          "bytesLoaded": 4000000,
           "advancedStatus": {
             "FinalLinkState": {
               "iconKey": "true",
@@ -470,15 +510,26 @@
             }
           },
           "host": "http links",
-          "name": "sample-small.bin",
-          "bytesTotal": 65536,
-          "finishedDate": 1792738035562,
+          "name": "sample-medium.bin",
+          "bytesTotal": 4000000,
+          "finishedDate": 1792756093641,
           "status": "Finished"
         },
         {
-          "bytesLoaded": 0,
-          "addedDate": 1792738018544,
+          "addedDate": 1792756075363,
+          "statusIconKey": "true",
+          "finished": true,
+          "packageUUID": 1792756093372,
+          "uuid": 1792756075394,
+          "speed": 0,
+          "enabled": true,
+          "bytesLoaded": 20292,
           "advancedStatus": {
+            "FinalLinkState": {
+              "iconKey": "true",
+              "label": "Finished",
+              "id": "FINISHED"
+            },
             "AvailableStatus": {
               "iconKey": "true",
               "label": "Online",
@@ -486,17 +537,33 @@
             }
           },
           "host": "http links",
-          "name": "sample-medium.bin",
-          "packageUUID": 1792738035332,
-          "uuid": 1792738018898,
-          "bytesTotal": 4000000,
+          "name": "peercat-notes.zip",
+          "bytesTotal": 20292,
+          "finishedDate": 1792756093628,
+          "status": "Finished"
+        },
+        {
+          "bytesLoaded": 0,
+          "addedDate": 1792756075363,
+          "advancedStatus": {
+            "AvailableStatus": {
+              "iconKey": "help",
+              "label": "Temporarily uncheckable",
+              "id": "UNCHECKABLE"
+            }
+          },
+          "host": "http links",
+          "name": "sample-small.bin",
+          "packageUUID": 1792756093372,
+          "uuid": 1792756075648,
+          "bytesTotal": 0,
           "speed": 0
         },
         {
-          "addedDate": 1792738035869,
+          "addedDate": 1792756093907,
           "statusIconKey": "run",
-          "packageUUID": 1792738036405,
-          "uuid": 1792738035993,
+          "packageUUID": 1792756094433,
+          "uuid": 1792756094027,
           "speed": 0,
           "enabled": true,
           "running": true,
@@ -518,10 +585,10 @@
           "status": "Starting..."
         },
         {
-          "addedDate": 1792738035869,
+          "addedDate": 1792756093907,
           "statusIconKey": "run",
-          "packageUUID": 1792738036406,
-          "uuid": 1792738036001,
+          "packageUUID": 1792756094434,
+          "uuid": 1792756094035,
           "speed": 0,
           "enabled": true,
           "running": true,
@@ -546,9 +613,106 @@
     }
   },
   {
+    "path": "/linkgrabberv2/queryPackages",
+    "params": [
+      {
+        "availableOfflineCount": true,
+        "availableOnlineCount": true,
+        "availableTempUnknownCount": true,
+        "availableUnknownCount": true,
+        "bytesTotal": true,
+        "childCount": true,
+        "comment": true,
+        "enabled": true,
+        "hosts": true,
+        "priority": true,
+        "saveTo": true
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "onlineCount": 0,
+          "offlineCount": 1,
+          "saveTo": "/output/Not started",
+          "unknownCount": 0,
+          "hosts": [
+            "http links"
+          ],
+          "name": "Not started",
+          "childCount": 1,
+          "uuid": 1792756075393,
+          "enabled": true,
+          "tempUnknownCount": 0
+        },
+        {
+          "onlineCount": 1,
+          "offlineCount": 0,
+          "saveTo": "/output/Added",
+          "unknownCount": 0,
+          "hosts": [
+            "http links"
+          ],
+          "name": "Added by Peercat",
+          "childCount": 1,
+          "uuid": 1792756093518,
+          "bytesTotal": 4000000,
+          "enabled": true,
+          "tempUnknownCount": 0
+        }
+      ]
+    }
+  },
+  {
+    "path": "/linkgrabberv2/queryLinks",
+    "params": [
+      {
+        "addedDate": true,
+        "availability": true,
+        "bytesTotal": true,
+        "enabled": true,
+        "host": true,
+        "jobUUID": true,
+        "priority": true,
+        "packageUUIDs": [
+          1792756075393,
+          1792756093518
+        ],
+        "startAt": 0,
+        "maxResults": 500
+      }
+    ],
+    "status": 200,
+    "response": {
+      "data": [
+        {
+          "addedDate": 1792756075363,
+          "host": "http links",
+          "name": "missing-part.bin",
+          "availability": "OFFLINE",
+          "packageUUID": 1792756075393,
+          "uuid": 1792756075654,
+          "enabled": true
+        },
+        {
+          "addedDate": 1792756093376,
+          "jobUUID": 1792756093375,
+          "host": "http links",
+          "name": "sample-medium.bin",
+          "availability": "ONLINE",
+          "packageUUID": 1792756093518,
+          "uuid": 1792756093519,
+          "bytesTotal": 4000000,
+          "enabled": true
+        }
+      ]
+    }
+  },
+  {
     "path": "/dialogs/get",
     "params": [
-      1792738015880,
+      1792756071680,
       false,
       true
     ],
@@ -559,8 +723,8 @@
         "properties": {
           "okbuttontext": "Ok",
           "filepath": "/output/Notes archive/peercat-notes/readme.txt",
+          "packageid": "Notes archive_1792756070646",
           "packagename": "Notes archive",
-          "packageid": "Notes archive_1792738013968",
           "host": "http links",
           "flags": "32",
           "cancelbuttontext": "Cancel",
@@ -586,8 +750,8 @@
         "out": {
           "okbuttontext": "class java.lang.String",
           "filepath": "class java.lang.String",
-          "packagename": "class java.lang.String",
           "packageid": "class java.lang.String",
+          "packagename": "class java.lang.String",
           "host": "class java.lang.String",
           "flags": "int",
           "cancelbuttontext": "class java.lang.String",
@@ -646,13 +810,13 @@
         ],
         "maxKeepalive": 120000,
         "maxPolltimeout": 25000,
-        "subscriptionid": 1792738036510,
+        "subscriptionid": 1792756094549,
         "subscriptions": [
-          "^linkcollector\\.",
-          "^downloadwatchdog\\.",
+          "^downloads\\.",
           "^captchas\\.",
           "^dialogs\\.",
-          "^downloads\\."
+          "^linkcollector\\.",
+          "^downloadwatchdog\\."
         ],
         "subscribed": true
       }
@@ -664,7 +828,7 @@
       false,
       [],
       [
-        1792738015410
+        1792756071228
       ]
     ],
     "status": 200,
@@ -675,14 +839,25 @@
   {
     "path": "/events/listen",
     "params": [
-      1792738036510
+      1792756094549
     ],
     "status": 200,
     "response": {
       "data": [
         {
-          "eventdata": null,
-          "eventid": "REFRESH_CONTENT",
+          "eventdata": {
+            "uuid": 1792756070643,
+            "enabled": false
+          },
+          "eventid": "LINK_UPDATE.enabled",
+          "publisher": "downloads"
+        },
+        {
+          "eventdata": {
+            "uuid": 1792756071228,
+            "enabled": false
+          },
+          "eventid": "PACKAGE_UPDATE.enabled",
           "publisher": "downloads"
         },
         {
@@ -696,7 +871,7 @@
   {
     "path": "/events/unsubscribe",
     "params": [
-      1792738036510
+      1792756094549
     ],
     "status": 200,
     "response": {
@@ -706,13 +881,13 @@
         ],
         "maxKeepalive": 120000,
         "maxPolltimeout": 25000,
-        "subscriptionid": 1792738036510,
+        "subscriptionid": 1792756094549,
         "subscriptions": [
-          "^linkcollector\\.",
-          "^downloadwatchdog\\.",
+          "^downloads\\.",
           "^captchas\\.",
           "^dialogs\\.",
-          "^downloads\\."
+          "^linkcollector\\.",
+          "^downloadwatchdog\\."
         ],
         "subscribed": false
       }

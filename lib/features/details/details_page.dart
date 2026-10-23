@@ -279,7 +279,12 @@ class _Header extends ConsumerWidget {
         crossAxisAlignment: .start,
         spacing: 12,
         children: [
-          StateGlyph(look.glyphState, size: 40, style: look.styleOf(colors)),
+          StateGlyph(
+            look.glyphState,
+            size: 40,
+            style: look.styleOf(colors),
+            label: look.glyphLabel ?? look.label,
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: .start,

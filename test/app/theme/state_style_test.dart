@@ -37,6 +37,19 @@ void main() {
         );
       }
     });
+
+    test('the dashed outline of a package not started keeps 3:1 against its '
+        'fill in the $name theme', () {
+      final style = StateStyle.of(.collected, colors);
+
+      expect(
+        contrast(
+          Color.alphaBlend(style.outline!, style.background),
+          style.background,
+        ),
+        greaterThanOrEqualTo(3),
+      );
+    });
   }
 
   test('exactly the dashed and dotted shapes have an outline colour', () {

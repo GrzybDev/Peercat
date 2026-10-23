@@ -183,6 +183,8 @@ class _AddReviewState extends ConsumerState<AddReview> {
 
   Future<void> _add(ServerProfile server, LinkCheck? check) async {
     final draft = _draft;
+    final messenger = ScaffoldMessenger.of(context);
+    final strings = AppLocalizations.of(context);
     setState(() {
       _sending = true;
       _failure = null;
@@ -195,19 +197,24 @@ class _AddReviewState extends ConsumerState<AddReview> {
     };
     checking?.keep();
     try {
-      final result = await AddSender(ref).send(
-        draft.group,
-        server,
-        draft.choices(
-          startDefault: ref.read(settingsProvider).startRightAway,
-          check: check,
-        ),
-        name: draft.renamed,
+      final choices = draft.choices(
+        startDefault: ref.read(settingsProvider).startRightAway,
+        check: check,
       );
+      final result = await AddSender(ref)
+          .send(draft.group, server, choices, name: draft.renamed);
       if (!mounted) return;
       if (result case AddResult(:final id?, duplicate: true)) {
         setState(() => draft.duplicate = (server, id));
       } else {
+        // Links added without a start wait in the list for one.
+        if (draft.group is LinksGroup && !choices.start) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(strings.addedNotStarted(draft.linkCount(check))),
+            ),
+          );
+        }
         _next();
       }
     } on ClientFailure catch (failure) {

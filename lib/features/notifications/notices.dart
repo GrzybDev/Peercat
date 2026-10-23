@@ -64,7 +64,7 @@ List<Notice> noticesBetween(
     return _questions(server, before, after);
   }
   return [
-    for (final item in after.items.values)
+    for (final item in _watched(after))
       ...switch (before.items[item.id.nativeId]) {
         null => [Notice(.added, server, item: item)],
         final known => _changes(server, known, item),
@@ -86,7 +86,7 @@ List<Notice> noticesSince(
 ) {
   final known = seen.all;
   return [
-    for (final item in now.items.values)
+    for (final item in _watched(now))
       if (!known.contains(item.id.nativeId))
         Notice(.added, server, item: item)
       else ...[
@@ -106,7 +106,7 @@ SeenItems seenOf(SessionState state) {
   final done = <String>{};
   final failed = <String>{};
   final other = <String>{};
-  for (final item in state.items.values) {
+  for (final item in _watched(state)) {
     final id = item.id.nativeId;
     if (problemOf(item) != null) {
       failed.add(id);
@@ -118,6 +118,11 @@ SeenItems seenOf(SessionState state) {
   }
   return SeenItems(done: done, failed: failed, other: other);
 }
+
+// Packages waiting for a start raise nothing, as people park links in
+// JDownloader's link grabber; once started they arrive as new downloads.
+Iterable<DownloadItem> _watched(SessionState state) =>
+    state.items.values.where((item) => item.state != .collected);
 
 List<Notice> _changes(
   ServerProfile server,

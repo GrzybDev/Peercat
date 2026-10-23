@@ -16,11 +16,15 @@ class StateGlyph extends StatelessWidget {
   /// [size] the glyph's side.
   /// [queuePosition] the place in the queue shown on queued items, from 1.
   /// [style] replaces the state's look, as for a file no longer offered.
+  /// [label] what the glyph tells a screen reader where it alone shows the
+  /// state or says more than the text beside it; without one the glyph
+  /// stays out of the semantics tree.
   const new(
     this.state, {
     this.size = 36,
     this.queuePosition,
     this.style,
+    this.label,
     super.key,
   });
 
@@ -35,6 +39,9 @@ class StateGlyph extends StatelessWidget {
 
   /// Replaces the state's look.
   final StateStyle? style;
+
+  /// What the glyph tells a screen reader.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +58,7 @@ class StateGlyph extends StatelessWidget {
       ),
     );
     final position = queuePosition;
-    return SizedBox.square(
+    final shown = SizedBox.square(
       dimension: size,
       child: Stack(
         clipBehavior: .none,
@@ -78,6 +85,10 @@ class StateGlyph extends StatelessWidget {
         ],
       ),
     );
+    final silent = ExcludeSemantics(child: shown);
+    return label == null
+        ? silent
+        : Semantics(label: label, image: true, child: silent);
   }
 }
 

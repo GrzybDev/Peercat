@@ -103,13 +103,6 @@ abstract interface class CaptchaSource {
   Future<void> keepCaptchaAlive(ItemId id);
 }
 
-/// A client whose server collects added links for review before they
-/// download.
-abstract interface class LinkGrabberSource {
-  /// Fetches the links waiting for review.
-  Future<LinkGrabberSnapshot> linkGrabber();
-}
-
 /// A client whose server checks links before they are added: whether their
 /// file hosts still have the files, and how they make packages.
 abstract interface class LinkCheckSource {

@@ -76,6 +76,14 @@ final class const StateStyle({
       bar: colors.faint,
       outline: colors.line2,
     ),
+    .collected => StateStyle(
+      icon: Symbols.move_to_inbox_rounded,
+      shape: .dashedSquare,
+      background: colors.accentSoft,
+      foreground: colors.accentText,
+      bar: colors.accent,
+      outline: colors.accent,
+    ),
     .verifying => StateStyle._processing(Symbols.sync_rounded, colors),
     .waitingForHost => StateStyle(
       icon: Symbols.hourglass_top_rounded,

@@ -79,8 +79,8 @@ DownloadItem _item(Snapshot snapshot, String name) =>
 List<HosterLink> _links(DownloadItem item) =>
     (item.extras as PackageExtras).links;
 
-/// Connects, polls twice, reads the details of two packages and the link
-/// grabber.
+/// Connects, polls twice and reads the details of two packages and of one
+/// waiting in the link grabber.
 ///
 /// [client] the client under test.
 /// [run] collects what each step returned and sent.
@@ -96,7 +96,10 @@ Future<void> pollScenario(JDownloaderClient client, ScenarioRun run) async {
     'running details',
     () => client.details(_item(first, 'Slow large').id),
   );
-  await run.step('link grabber', client.linkGrabber);
+  await run.step(
+    'collected details',
+    () => client.details(_item(first, 'Not started').id),
+  );
 }
 
 /// Carries out every command on the packages of [pollScenario].
@@ -148,27 +151,28 @@ Future<void> commandsScenario(JDownloaderClient client, ScenarioRun run) async {
   await execute('start all', const ControlDownloads(.start));
   await execute('verify', VerifyItems([slow.id]));
 
-  final grabber = (await run.step('link grabber', client.linkGrabber))!;
-  final collected = grabber.packages;
+  final collected = [
+    for (final item in snapshot.items)
+      if (item.state == .collected) item,
+  ];
+  final container = collected.firstWhere((item) => item.name != 'Not started');
   await execute(
     'grabber folder',
-    SetLocation(
-      [collected.first.id],
-      '/output/From container',
-      moveData: false,
-    ),
+    SetLocation([container.id], '/output/From container', moveData: false),
   );
   await execute(
     'grabber rename',
-    RenameItem(collected.first.id, 'Container samples'),
+    RenameItem(container.id, 'Container samples'),
   );
   await execute(
     'grabber uncheck',
-    SetLinksEnabled([collected.last.links.first.id], enabled: false),
+    SetLinksEnabled([_links(container).first.id], enabled: false),
   );
+  await execute('grabber priority', SetPackagesPriority([container.id], .high));
+  await run.step('poll after the grabber changes', client.poll);
   await execute(
-    'grabber confirm',
-    MoveToDownloadList([for (final package in collected) package.id]),
+    'grabber start',
+    StartItems([for (final item in collected) item.id]),
   );
 
   await run.step(

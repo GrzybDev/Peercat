@@ -237,6 +237,31 @@ Future<void> _prepare(JdTransport api) async {
         (await query('/linkgrabberv2/queryPackages', {})).length == 2,
   );
 
+  // Left waiting for a start: a link to download, one switched off whose
+  // busy host leaves it unchecked, and one whose file is gone.
+  await add('Not started', [
+    '/files/peercat-notes.zip?part=2',
+    '/busy/sample-small.bin',
+    '/gone/missing-part.bin',
+  ], autostart: false);
+  await until(
+    'the package waiting for a start',
+    () async =>
+        await call('/linkgrabberv2/isCollecting') == false &&
+        (await query('/linkgrabberv2/queryPackages', {})).length == 3,
+  );
+  final waiting = await query('/linkgrabberv2/queryLinks', {
+    'packageUUIDs': [await package('/linkgrabberv2', 'Not started')],
+  });
+  await call('/linkgrabberv2/setEnabled', [
+    false,
+    [
+      for (final link in waiting)
+        if (link['name'] == 'sample-small.bin') link['uuid'],
+    ],
+    <int>[],
+  ]);
+
   final notes = await package('/downloadsV2', 'Notes archive');
   final archives = await call('/extraction/getArchiveInfo', [
     <int>[],

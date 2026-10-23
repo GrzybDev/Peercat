@@ -403,8 +403,7 @@ final class TransmissionClient
       _blocklistWait,
     ),
     ControlDownloads(:final control) => _controlAll(control),
-    LinksCommand() => throw const Unsupported(.links),
-    MoveToDownloadList() => throw const Unsupported(.linkGrabber),
+    LinksCommand() || SetPackagesPriority() => throw const Unsupported(.links),
     SolveCaptcha() || SkipCaptcha() => throw const Unsupported(.captchas),
     AnswerDialog() => throw const Unsupported(.dialogs),
     SetJDownloaderOptions() ||

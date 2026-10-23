@@ -36,6 +36,14 @@ final _servers = [
   ),
 ];
 
+final _computer = ServerProfile(
+  id: 'computer',
+  name: 'Computer',
+  connection: JDownloaderLocalConnection(
+    address: Uri.parse('http://192.168.1.30:3128'),
+  ),
+);
+
 /// Two servers with invented torrents, answering every poll alike.
 Map<String, FakeClient> _clients() => {
   'nas': FakeClient()
@@ -267,6 +275,158 @@ void main() {
     await tester.tap(find.text('Clear filters'));
     await tester.pumpAndSettle();
     expect(find.byType(ItemRow), findsNWidgets(4));
+  });
+
+  testWidgets('while JDownloader checks the links of a package waiting for a '
+      'start, its row tells their count and the check, and the unavailable '
+      'ones only once the check ends', (tester) async {
+    tester.view
+      ..physicalSize = const Size(412, 892) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final computer = FakeClient(serverId: 'computer', kind: .jdownloader)
+      ..results.addAll([
+        Snapshot(
+          items: [
+            collectedPackage(
+              'c',
+              links: [.online, .offline, .unknown, .unknown],
+              checking: true,
+            ),
+          ],
+          stats: const ServerStats(),
+        ),
+        Snapshot(items: [collectedPackage('c')], stats: const ServerStats()),
+      ]);
+    await pumpPeercat(
+      tester,
+      profiles: [_computer],
+      settings: const AppSettings(startScreen: .transfers),
+      factory: FakeClientFactory({'computer': computer}),
+    );
+    // The check's spinner never lets the frames settle.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    Finder line(String text) => find.textContaining(text, findRichText: true);
+
+    expect(line('Not started  ·  4 links  ·  '), findsOneWidget);
+    expect(line('checking links'), findsOneWidget);
+    expect(line('unavailable'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(
+      line('Not started  ·  4 links  ·  1 unavailable  ·  3.2'),
+      findsOneWidget,
+    );
+    expect(line('checking links'), findsNothing);
+  });
+
+  testWidgets('a package waiting in the link grabber reads as not started '
+      'after the queued items, with its unavailable links before what a '
+      'short row cuts, and its filter shows only while one waits', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    tester.view
+      ..physicalSize = const Size(412, 892) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final computer = FakeClient(serverId: 'computer', kind: .jdownloader);
+    final clients = {
+      'nas': FakeClient()
+        ..results.add(
+          Snapshot(
+            items: [
+              torrent('q', name: 'Queued', state: .queued),
+              torrent('s', name: 'Stopped', state: .stopped),
+              torrent('d', name: 'Downloading'),
+            ],
+            stats: const ServerStats(),
+          ),
+        ),
+      'computer': computer
+        ..results.add(
+          Snapshot(
+            items: [collectedPackage('c', name: 'Photography course')],
+            stats: const ServerStats(),
+          ),
+        ),
+    };
+    final container = await pumpPeercat(
+      tester,
+      profiles: [_servers.first, _computer],
+      factory: FakeClientFactory(clients),
+    );
+    container.read(routerProvider).go('/transfers');
+    await tester.pumpAndSettle();
+    List<String> rows() => [
+      for (final row in tester.widgetList<ItemRow>(find.byType(ItemRow)))
+        row.id.nativeId,
+    ];
+    Finder chip(String label) =>
+        find.widgetWithText(FilterChip, label, skipOffstage: false);
+
+    expect(rows(), ['d', 'q', 'c', 's']);
+    expect(
+      find.textContaining(
+        'Not started  ·  4 links  ·  1 unavailable  ·  3.2',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    String rowLabel() => tester
+        .getSemantics(
+          find.ancestor(
+            of: find.text('Photography course'),
+            matching: find.byType(InkWell),
+          ),
+        )
+        .label;
+    expect(
+      RegExp('Not started').allMatches(rowLabel()),
+      hasLength(1),
+      reason: 'the row says its state once',
+    );
+    Future<void> showAs(Density density) async {
+      final router = container.read(routerProvider)..go('/');
+      await tester.pumpAndSettle();
+      container
+          .read(settingsProvider.notifier)
+          .update((s) => s.copyWith(density: density));
+      router.go('/transfers');
+      await tester.pumpAndSettle();
+    }
+
+    await showAs(.compact);
+    expect(
+      rowLabel(),
+      startsWith('Not started\nPhotography course'),
+      reason: 'the glyph names the state, which a compact row shows alone',
+    );
+    await showAs(.standard);
+    semantics.dispose();
+
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+    await tester.tap(chip('Not started  1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show 1 result'));
+    await tester.pumpAndSettle();
+    expect(rows(), ['c']);
+
+    computer.results.add(const Snapshot(items: [], stats: ServerStats()));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(find.text('The filters hide 3 items.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+    expect(chip('Not started  0'), findsOneWidget, reason: 'it is still on');
+
+    await tester.tap(chip('Not started  0'));
+    await tester.pumpAndSettle();
+    expect(chip('Not started  0'), findsNothing);
+    expect(chip('Queued  1'), findsOneWidget);
   });
 
   testWidgets("Shift on a desktop server's own list selects the range of its "

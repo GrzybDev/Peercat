@@ -32,6 +32,9 @@ enum StateFilter {
   /// Waiting in a queue.
   queued,
 
+  /// Waiting for someone to start it, as in JDownloader's link grabber.
+  collected,
+
   /// Verifying or extracting.
   verifying,
 
@@ -40,6 +43,10 @@ enum StateFilter {
 
   /// In error.
   errors;
+
+  /// Whether the filter is offered only while some item falls into it or it
+  /// is on, as most servers never have such items.
+  bool get onlyWhenUsed => this == collected;
 
   /// Whether [item] falls into the group.
   ///
@@ -51,6 +58,7 @@ enum StateFilter {
     finished => item.state == .finished || _complete(item),
     stopped => item.state == .stopped,
     queued => item.state == .queued,
+    collected => item.state == .collected,
     verifying => item.state == .verifying || item.state == .extracting,
     waiting => item.state == .waitingForHost || item.state == .waitingForUser,
     errors => item.state == .error,
@@ -366,7 +374,8 @@ final ProviderFamily<Listing, String?> listingProvider = Provider.family((
 });
 
 /// The order of states when the list is sorted by what needs attention:
-/// a person first, then problems, then what moves, then what rests.
+/// a person first, then problems, then what moves, then what waits for a
+/// start, then what rests.
 const List<ItemState> attentionOrder = [
   ItemState.waitingForUser,
   ItemState.error,
@@ -376,6 +385,7 @@ const List<ItemState> attentionOrder = [
   ItemState.extracting,
   ItemState.seeding,
   ItemState.queued,
+  ItemState.collected,
   ItemState.stopped,
   ItemState.finished,
 ];

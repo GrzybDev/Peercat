@@ -299,7 +299,11 @@ final class DemoClient
     switch (command) {
       case StartItems(:final ids, :final force):
         for (final item in _items(ids)) {
-          item.start(force: force);
+          if (item case _Package(collected: true)) {
+            _moveToDownloads(item);
+          } else {
+            item.start(force: force);
+          }
         }
       case StopItems(:final ids):
         for (final item in _items(ids)) {
@@ -430,8 +434,16 @@ final class DemoClient
         for (final link in _links(links)) {
           link.priority = priority;
         }
-      case MoveToDownloadList():
-        break;
+      case SetPackagesPriority(:final ids, :final priority):
+        _onlyPackages(Capability.links);
+        for (final id in ids) {
+          if (_packages[id.nativeId] case final package?) {
+            package.priority = priority;
+            for (final link in package.links) {
+              link.priority = priority;
+            }
+          }
+        }
       case RenameTorrentPath() ||
           AddTrackers() ||
           RemoveTrackers() ||
@@ -500,11 +512,7 @@ final class DemoClient
                   url: link.url,
                   size: link.size,
                   availability: link.availability,
-                  state: link.availability == .offline
-                      ? .error
-                      : request.startPaused
-                      ? .stopped
-                      : .downloading,
+                  state: link.availability == .offline ? .error : .downloading,
                   rate: 3 * _megabyte,
                 ),
           ];
@@ -517,6 +525,7 @@ final class DemoClient
             folder: request.destination ?? package.folder,
             added: now,
             links: links,
+            collected: request.startPaused,
           );
         }
         return const AddResult();
@@ -535,10 +544,11 @@ final class DemoClient
                 host: link.host,
                 url: '$link',
                 size: 400 * _megabyte,
-                state: request.startPaused ? .stopped : .downloading,
+                state: .downloading,
                 rate: 3 * _megabyte,
               ),
           ],
+          collected: request.startPaused,
         );
         return const AddResult();
       case AddContainer():
@@ -736,6 +746,27 @@ final class DemoClient
       for (final link in package.links)
         if (ids.any((id) => id.nativeId == link.uuid)) link,
   ];
+
+  // As JDownloader does, the links that may download move to a new package
+  // at the end of the download list, and unavailable ones stay behind.
+  void _moveToDownloads(_Package collected) {
+    final moving = [
+      for (final link in collected.links)
+        if (link.availability != .offline) link,
+    ];
+    if (moving.isEmpty) return;
+    collected.links.removeWhere(moving.contains);
+    if (collected.links.isEmpty) _packages.remove(collected.uuid);
+    final uuid = '${_nextId++}';
+    _packages[uuid] = _Package(
+      uuid: uuid,
+      name: collected.name,
+      folder: collected.folder,
+      added: collected.added,
+      comment: collected.comment,
+      links: [for (final link in moving) link..state = .queued],
+    )..priority = collected.priority;
+  }
 
   void _move(List<ItemId> ids, QueueMove move) {
     final order = _torrents.values.toList()
@@ -1063,6 +1094,24 @@ final class DemoClient
                 size: 4 * _megabyte,
                 done: 1,
                 state: .finished,
+              ),
+          ],
+        );
+        _packages['5006'] = _Package(
+          uuid: '5006',
+          name: 'Photography course - modules 1-4',
+          folder: r'D:\Downloads\Photography course',
+          added: ago(const Duration(minutes: 25)),
+          collected: true,
+          links: [
+            for (var module = 1; module <= 4; module++)
+              _Link(
+                uuid: '650$module',
+                name: 'photography-module-$module.zip',
+                host: module == 4 ? 'files.example.org' : 'cloud.example.net',
+                size: (module == 4 ? 200 : 1000) * _megabyte,
+                state: .queued,
+                availability: module == 4 ? .offline : .online,
               ),
           ],
         );
@@ -1462,6 +1511,7 @@ final class _Link {
     DateTime now, {
     bool withUrl = false,
     bool checking = false,
+    bool collected = false,
   }) {
     final speed = state == .downloading
         ? (rate *
@@ -1473,15 +1523,21 @@ final class _Link {
     return HosterLink(
       id: ItemId(serverId, uuid),
       name: name,
-      state: enabled ? state : .stopped,
-      rawState: switch (state) {
-        .downloading => 'PluginProgress: DOWNLOAD',
-        .waitingForHost => 'PluginProgress: WAIT',
-        .waitingForUser => 'PluginProgress: CAPTCHA',
-        .finished => 'FinalLinkState: FINISHED',
-        .error => 'FinalLinkState: OFFLINE',
-        _ => '',
-      },
+      state: !enabled
+          ? .stopped
+          : collected
+          ? .collected
+          : state,
+      rawState: collected
+          ? ''
+          : switch (state) {
+              .downloading => 'PluginProgress: DOWNLOAD',
+              .waitingForHost => 'PluginProgress: WAIT',
+              .waitingForUser => 'PluginProgress: CAPTCHA',
+              .finished => 'FinalLinkState: FINISHED',
+              .error => 'FinalLinkState: OFFLINE',
+              _ => '',
+            },
       host: host,
       url: withUrl ? url : null,
       sizeBytes: size,
@@ -1512,6 +1568,7 @@ final class _Package implements _Transfer {
     this.extractionProgress = 0,
     this.extractionPaused = false,
     this.archiveName,
+    this.collected = false,
   });
 
   final String uuid;
@@ -1528,8 +1585,13 @@ final class _Package implements _Transfer {
   bool extractionPaused;
   final String? archiveName;
 
+  /// Whether the package waits in the link grabber for a start.
+  final bool collected;
+
+  HosterPriority priority = .normal;
+
   void advance(DateTime now, double seconds, {required bool paused}) {
-    if (paused) return;
+    if (paused || collected) return;
     for (final link in links) {
       switch (link.state) {
         case .downloading when link.enabled:
@@ -1544,6 +1606,7 @@ final class _Package implements _Transfer {
             .seeding ||
             .stopped ||
             .queued ||
+            .collected ||
             .verifying ||
             .waitingForHost ||
             .waitingForUser ||
@@ -1598,8 +1661,32 @@ final class _Package implements _Transfer {
 
   DownloadItem item(String serverId, DateTime now, {bool withUrls = false}) {
     final hosterLinks = [
-      for (final link in links) link.link(serverId, now, withUrl: withUrls),
+      for (final link in links)
+        link.link(serverId, now, withUrl: withUrls, collected: collected),
     ];
+    if (collected) {
+      int count(LinkAvailability availability) =>
+          links.where((link) => link.availability == availability).length;
+      return DownloadItem(
+        id: ItemId(serverId, uuid),
+        name: name,
+        state: .collected,
+        rawState:
+            'LinkGrabber: ONLINE ${count(.online)}, '
+            'OFFLINE ${count(.offline)}, UNKNOWN ${count(.unknown)}',
+        sizeBytes: links
+            .where((link) => link.enabled)
+            .fold(0, (sum, link) => sum! + link.size),
+        addedAt: added,
+        savePath: folder,
+        extras: PackageExtras(
+          hosts: {for (final link in links) link.host}.toList(),
+          links: hosterLinks,
+          priority: priority,
+          comment: comment,
+        ),
+      );
+    }
     final size = links.fold(0, (sum, link) => sum + link.size);
     final done = links.fold<double>(0, (sum, link) => sum + link.doneBytes);
     final rate = hosterLinks.fold(0, (sum, link) => sum + link.downloadRate);
@@ -1646,6 +1733,7 @@ final class _Package implements _Transfer {
       extras: PackageExtras(
         hosts: {for (final link in links) link.host}.toList(),
         links: hosterLinks,
+        priority: priority,
         comment: comment,
       ),
     );

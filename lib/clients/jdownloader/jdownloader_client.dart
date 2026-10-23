@@ -20,15 +20,16 @@ import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/domain/server_settings.dart';
 
+part 'jdownloader_collector.dart';
+
 /// A JDownloader 2, reached through My.JDownloader or its local API.
 ///
-/// Items are the packages of the download list; the link grabber, where
-/// added links wait for review, is read with [linkGrabber].
+/// Items are the packages of the download list, followed by those that wait
+/// in the link grabber until they are started.
 final class JDownloaderClient
     implements
         DownloadClient,
         CaptchaSource,
-        LinkGrabberSource,
         LinkCheckSource,
         ChangeSource,
         SettingsSource,
@@ -130,6 +131,9 @@ final class JDownloaderClient
   static const _freeSpaceAge = Duration(minutes: 1);
   static const _crawlCheck = Duration(milliseconds: 500);
   static const _crawlChecks = 20;
+  // An add that asks to start waits in the link grabber for JDownloader's
+  // own confirmation, about 15 s after its last link.
+  static const _startingAdd = Duration(minutes: 2);
   // A checked add waits as long as the review follows a check.
   static const _linkCheckChecks = 60;
 
@@ -141,6 +145,7 @@ final class JDownloaderClient
   static const Map<String, Object?> _bundle = {
     'aggregatedNumbers': true,
     'jdState': true,
+    'linkGrabberState': true,
     'captchasWaiting': true,
     'downloadProgress': null,
   };
@@ -189,6 +194,7 @@ final class JDownloaderClient
   final _dialogs = <int, ServerDialog>{};
   final _dialogAnswers = <String, Map<String, DialogField>>{};
   final _listeners = <CancelToken>{};
+  late final _collector = _Collector(this);
   String? _downloadFolder;
   ({DateTime at, int? bytes})? _freeSpace;
   var _closed = false;
@@ -202,6 +208,7 @@ final class JDownloaderClient
     ]);
     _downloadFolder = folder is String ? folder : null;
     _structure = -1;
+    _collector.markStale();
     return ServerInfo(
       kind: .jdownloader,
       version: '${core is int && core > 0 ? core : revision}',
@@ -285,6 +292,13 @@ final class JDownloaderClient
         ? limit
         : null;
     final totals = events['aggregatedNumbers'];
+    final collected = await _collector.poll(
+      totals,
+      events['linkGrabberState'],
+      scope,
+      now,
+      restructured: restructured,
+    );
     return Snapshot(
       items: [
         for (final package in _packages)
@@ -293,6 +307,7 @@ final class JDownloaderClient
             _links[_uuidOf(package)] ?? const [],
             serverId: serverId,
           ),
+        ...collected,
       ],
       stats: ServerStats(
         downloadRate: switch (totals) {
@@ -343,8 +358,9 @@ final class JDownloaderClient
 
   @override
   Future<ItemDetails> details(ItemId id, {DetailsScope scope = .all}) async {
-    final package = _downloadIdOf(id);
     final now = _clock();
+    if (_inLinkGrabber(id)) return await _collector.details(_intOf(id), now);
+    final package = _downloadIdOf(id);
     final [packages, links, archives] = await Future.wait([
       _call('$_downloads/queryPackages', [
         {
@@ -377,21 +393,26 @@ final class JDownloaderClient
   Future<void> execute(ClientCommand command) async {
     switch (command) {
       case StartItems(:final ids, :final force):
-        await _inBothLists(ids, (api, packages) {
-          return _call('$api/setEnabled', [true, <int>[], packages]);
-        });
+        final (:downloads, :grabber) = _split(ids);
+        if (downloads.isNotEmpty) {
+          // JDownloader has no start for single packages: enabled links
+          // wait for the global start, and resuming lets failed links try
+          // again.
+          await _call('$_downloads/setEnabled', [true, <int>[], downloads]);
+          await _call('$_downloads/resumeLinks', [<int>[], downloads]);
+          if (force) {
+            await _call('$_downloads/forceDownload', [<int>[], downloads]);
+          }
+        }
+        // Started, collected links move without being enabled, so that those
+        // switched off stay off.
+        if (grabber.isNotEmpty) await _collector.start(grabber);
+      // Nothing downloads in the link grabber, and switching its links off
+      // would undo the choice of which of them to start.
+      case StopItems(:final ids):
         final downloads = _split(ids).downloads;
         if (downloads.isEmpty) return;
-        // JDownloader has no start for single packages: enabled links wait
-        // for the global start, and resuming lets failed links try again.
-        await _call('$_downloads/resumeLinks', [<int>[], downloads]);
-        if (force) {
-          await _call('$_downloads/forceDownload', [<int>[], downloads]);
-        }
-      case StopItems(:final ids):
-        await _inBothLists(ids, (api, packages) {
-          return _call('$api/setEnabled', [false, <int>[], packages]);
-        });
+        await _call('$_downloads/setEnabled', [false, <int>[], downloads]);
       case RemoveItems(:final ids, :final deleteData):
         await _inBothLists(ids, (api, packages) {
           return deleteData && api == _downloads
@@ -446,23 +467,30 @@ final class JDownloaderClient
           <int>[],
         ]);
       case SetLinksEnabled(:final links, :final enabled):
-        await _inBothLists(links, (api, ids) {
+        await _inBothLists(links, links: true, (api, ids) {
           return _call('$api/setEnabled', [enabled, ids, <int>[]]);
         });
       case SetLinksPriority(:final links, :final priority):
-        await _inBothLists(links, (api, ids) {
+        await _inBothLists(links, links: true, (api, ids) {
           return _call('$api/setPriority', [
             priorityName(priority),
             ids,
             <int>[],
           ]);
         });
-      case MoveToDownloadList(:final ids):
-        final (:downloads, :grabber) = _split(ids);
-        if (downloads.isNotEmpty) {
-          throw ArgumentError.value(ids, 'ids', 'Not in the link grabber');
-        }
-        await _call('$_grabber/moveToDownloadlist', [<int>[], grabber]);
+      // For packages JDownloader sets only their own priority, so their
+      // links are named too.
+      case SetPackagesPriority(:final ids, :final priority):
+        await _inBothLists(ids, (api, packages) async {
+          final links = await _queryLinks('$api/queryLinks', {
+            'packageUUIDs': packages,
+          });
+          return await _call('$api/setPriority', [
+            priorityName(priority),
+            [for (final link in links) _uuidOf(link)],
+            packages,
+          ]);
+        });
       case SolveCaptcha(:final id, :final text, :final points):
         await _call('/captcha/solve', [
           _intOf(id),
@@ -625,7 +653,7 @@ final class JDownloaderClient
 
   Future<void> _addLinks(AddLinks request) async {
     final AddLinks(:links, :packageName, :destination) = request;
-    await _call('$_grabber/addLinks', [
+    final job = await _call('$_grabber/addLinks', [
       {
         'links': links.join('\n'),
         'packageName': ?packageName,
@@ -638,6 +666,11 @@ final class JDownloaderClient
         'assignJobID': true,
       },
     ]);
+    // Asked to start, the links are not shown as waiting for a start while
+    // JDownloader confirms them.
+    if (job case {'id': final int id} when !request.startPaused) {
+      _collector.hide(id, until: _clock().add(_startingAdd));
+    }
   }
 
   Future<Set<int>> _grabberPackages() async => {
@@ -669,40 +702,16 @@ final class JDownloaderClient
     return false;
   }
 
-  @override
-  Future<LinkGrabberSnapshot> linkGrabber() async {
-    final now = _clock();
-    final [packages, links, collecting] = await Future.wait([
-      _call('$_grabber/queryPackages', [
-        {'bytesTotal': true, 'hosts': true, 'saveTo': true},
-      ]),
-      _queryLinks('$_grabber/queryLinks', {
-        'availability': true,
-        'bytesTotal': true,
-        'enabled': true,
-        'host': true,
-        'priority': true,
-        'status': true,
-        'url': true,
-      }),
-      _call('$_grabber/isCollecting'),
-    ]);
-    return LinkGrabberSnapshot(
-      packages: _grabberPackagesOf(
-        _maps(packages),
-        links! as List<Map<String, Object?>>,
-        now,
-      ),
-      collecting: collecting == true,
-    );
-  }
-
+  // The links of a check stay out of the list until the review ends.
   @override
   Future<String> checkLinks(List<Uri> links) async {
     final job = await _call('$_grabber/addLinks', [
       {'links': links.join('\n'), 'autostart': false, 'assignJobID': true},
     ]);
-    if (job case {'id': final int id}) return '$id';
+    if (job case {'id': final int id}) {
+      _collector.hide(id);
+      return '$id';
+    }
     throw const ProtocolError('No job for the check');
   }
 
@@ -710,6 +719,8 @@ final class JDownloaderClient
   Future<LinkGrabberSnapshot> checked(String check) async {
     final now = _clock();
     final job = int.parse(check);
+    // A client made for a new connection learns of the check here.
+    _collector.hide(job);
     final [jobs, found] = await Future.wait([
       _call('$_grabber/queryLinkCrawlerJobs', [
         {
@@ -756,15 +767,19 @@ final class JDownloaderClient
   @override
   Future<void> dropCheck(String check) async {
     final job = int.parse(check);
-    // A check still going would hand links over after the removal; those on
-    // their way when it stops still arrive.
-    await _call('$_grabber/abort', [job]);
-    await _collected({'id': job});
-    final links = [
-      for (final link in await _linksOfCheck(check)) _uuidOf(link),
-    ];
-    if (links.isEmpty) return;
-    await _call('$_grabber/removeLinks', [links, <int>[]]);
+    try {
+      // A check still going would hand links over after the removal; those
+      // on their way when it stops still arrive.
+      await _call('$_grabber/abort', [job]);
+      await _collected({'id': job});
+      final links = [
+        for (final link in await _linksOfCheck(check)) _uuidOf(link),
+      ];
+      if (links.isEmpty) return;
+      await _call('$_grabber/removeLinks', [links, <int>[]]);
+    } finally {
+      _collector.release(job);
+    }
   }
 
   // Links the check had not reached when the review ended are taken along
@@ -773,6 +788,18 @@ final class JDownloaderClient
   // gives way to the plain add, whose choices reach what is found later.
   Future<void> _addChecked(AddLinks request, CheckedLinks checked) async {
     final id = int.parse(checked.check);
+    try {
+      await _addCheckedLinks(request, checked, id);
+    } finally {
+      _collector.release(id);
+    }
+  }
+
+  Future<void> _addCheckedLinks(
+    AddLinks request,
+    CheckedLinks checked,
+    int id,
+  ) async {
     if (!await _collected({'id': id}, _linkCheckChecks)) {
       await _call('$_grabber/abort', [id]);
       await _collected({'id': id});
@@ -1175,20 +1202,26 @@ final class JDownloaderClient
 
   Future<void> _inBothLists(
     List<ItemId> ids,
-    Future<Object?> Function(String api, List<int> ids) call,
-  ) async {
+    Future<Object?> Function(String api, List<int> ids) call, {
+    bool links = false,
+  }) async {
     final (:downloads, :grabber) = _split(ids);
     await Future.wait([
       if (downloads.isNotEmpty) call(_downloads, downloads),
       if (grabber.isNotEmpty) call(_grabber, grabber),
     ]);
+    if (grabber.isEmpty) return;
+    if (links) {
+      _collector.touchLinks(grabber);
+    } else {
+      _collector.touch(grabber);
+    }
   }
 
+  // Links waiting in the link grabber have nothing to reset or force yet.
   List<int> _downloadLinksOf(List<ItemId> ids) {
     final (:downloads, :grabber) = _split(ids);
-    if (grabber.isNotEmpty) {
-      throw ArgumentError.value(ids, 'ids', 'Not in the download list');
-    }
+    if (grabber.isNotEmpty) throw const Unsupported(.links);
     return downloads;
   }
 

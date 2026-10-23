@@ -742,10 +742,20 @@ bool isUnderway(DownloadItem item) =>
     };
 
 /// Whether an item in a state runs, so that pausing it does something: it
-/// is neither stopped nor finished.
+/// is neither stopped, finished nor waiting for a start.
 ///
 /// [state] the item's state.
-bool isRunning(ItemState state) => state != .stopped && state != .finished;
+bool isRunning(ItemState state) => switch (state) {
+  .stopped || .finished || .collected => false,
+  .downloading ||
+  .seeding ||
+  .queued ||
+  .verifying ||
+  .waitingForHost ||
+  .waitingForUser ||
+  .extracting ||
+  .error => true,
+};
 
 /// Whether an item moves data or is busy on the server.
 ///
@@ -755,6 +765,7 @@ bool isActive(DownloadItem item) => switch (item.state) {
   .seeding => item.downloadRate > 0 || item.uploadRate > 0,
   .stopped ||
   .queued ||
+  .collected ||
   .waitingForHost ||
   .waitingForUser ||
   .finished ||

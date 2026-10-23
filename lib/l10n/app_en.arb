@@ -687,6 +687,8 @@
   "stateStopped": "Stopped",
   "stateQueued": "Queued",
   "stateQueuedToSeed": "Queued to seed",
+  "stateCollected": "Not started",
+  "stateCollectedAllGone": "Not started, all links unavailable",
   "stateVerifying": "Verifying data",
   "stateWaitingForHost": "Waiting for the host",
   "stateCaptcha": "Captcha",
@@ -1115,6 +1117,7 @@
   "filterFinished": "Finished",
   "filterStopped": "Stopped",
   "filterQueued": "Queued",
+  "filterCollected": "Not started",
   "filterVerifying": "Verifying",
   "filterWaiting": "Waiting",
   "filterErrors": "Errors",
@@ -1436,6 +1439,14 @@
   "partIncomplete": "incomplete",
   "partMissing": "missing",
   "factAdded": "Added",
+  "addedMoment": "added {moment}",
+  "@addedMoment": {
+    "placeholders": {
+      "moment": {
+        "type": "String"
+      }
+    }
+  },
   "factAvailability": "Availability",
   "factComment": "Comment",
   "factCreated": "Created",
@@ -1733,6 +1744,14 @@
       }
     }
   },
+  "addedNotStarted": "{count, plural, =1{Added without starting: 1 link} other{Added without starting: {count} links}}",
+  "@addedNotStarted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "addAndNext": "Add, next: {next}",
   "@addAndNext": {
     "placeholders": {
@@ -1797,6 +1816,17 @@
       }
     }
   },
+  "linksCheckedInline": "checked {done} of {total}",
+  "@linksCheckedInline": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "linksOnline": "{count, plural, =1{1 available} other{{count} available}}",
   "@linksOnline": {
     "placeholders": {
@@ -1821,6 +1851,15 @@
       }
     }
   },
+  "linksAllGone": "{count, plural, =1{unavailable} other{all unavailable}}",
+  "@linksAllGone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linksChecking": "checking links",
   "removeOffline": "Remove unavailable",
   "renamePackage": "Rename package",
   "linkOnline": "Available",

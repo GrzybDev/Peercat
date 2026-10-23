@@ -114,6 +114,44 @@ base class FakeClient implements DownloadClient {
   Future<void> close() async => calls.add('close');
 }
 
+/// An invented package waiting in JDownloader's link grabber for a start.
+///
+/// [id] its id on the server.
+/// [serverId] the id of its server's profile.
+/// [name] the name shown, the id when null.
+/// [links] whether the file of each of its links is there.
+/// [checking] whether the server still checks its links.
+DownloadItem collectedPackage(
+  String id, {
+  String serverId = 'computer',
+  String? name,
+  List<LinkAvailability> links = const [.online, .online, .online, .offline],
+  bool checking = false,
+}) => DownloadItem(
+  id: ItemId(serverId, id),
+  name: name ?? id,
+  state: .collected,
+  rawState: 'LinkGrabber: ONLINE 3, OFFLINE 1, UNKNOWN 0',
+  sizeBytes: 3200000000,
+  savePath: r'D:\Downloads\Course',
+  extras: PackageExtras(
+    hosts: const ['cloud.example.net'],
+    links: [
+      for (final (index, availability) in links.indexed)
+        HosterLink(
+          id: ItemId(serverId, '$id-$index'),
+          name: 'module-$index.zip',
+          state: .collected,
+          rawState: '',
+          host: 'cloud.example.net',
+          url: 'https://cloud.example.net/f/$id/$index',
+          availability: availability,
+        ),
+    ],
+    checking: checking,
+  ),
+);
+
 /// Hands out fake clients by server id.
 final class FakeClientFactory implements ClientFactory {
   /// Creates the factory.

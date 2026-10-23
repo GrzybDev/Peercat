@@ -101,6 +101,26 @@ void main() {
     );
   });
 
+  test('says nothing of packages waiting for a start, neither as they arrive '
+      'nor since the last visit, and tells of them once started', () {
+    final before = _state([torrent('a', name: 'Alpha')]);
+    final collected = _state([
+      torrent('a', name: 'Alpha'),
+      collectedPackage('c', serverId: 'nas', name: 'Course'),
+    ]);
+    final started = _state([
+      torrent('a', name: 'Alpha'),
+      torrent('d', name: 'Course', state: .queued),
+    ]);
+
+    expect(noticesBetween(_nas, before, collected), isEmpty);
+    expect(noticesSince(_nas, seenOf(before), collected), isEmpty);
+    expect(seenOf(collected), seenOf(before));
+    expect(_describe(noticesBetween(_nas, collected, started)), [
+      'added Course',
+    ]);
+  });
+
   test('tells what changed since Peercat last saw a server', () {
     final seen = seenOf(
       _state([

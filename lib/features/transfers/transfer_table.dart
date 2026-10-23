@@ -555,7 +555,15 @@ class _Row extends ConsumerWidget {
       .name => Row(
         spacing: 8,
         children: [
-          StateGlyph(look.glyphState, size: 18, style: look.styleOf(colors)),
+          StateGlyph(
+            look.glyphState,
+            size: 18,
+            style: look.styleOf(colors),
+            // The state column names the state, when it is shown.
+            label: columns.contains(TableColumn.state)
+                ? look.glyphLabel
+                : look.glyphLabel ?? look.label,
+          ),
           Expanded(
             child: Text(
               item.name,
@@ -586,6 +594,8 @@ class _Row extends ConsumerWidget {
         item.sizeBytes == null ? '' : formats.bytes(item.sizeBytes!),
         text,
       ),
+      // Nothing has downloaded before a start.
+      .progress when item.state == .collected => const SizedBox.shrink(),
       .progress => Row(
         spacing: 8,
         children: [
@@ -610,7 +620,17 @@ class _Row extends ConsumerWidget {
         ],
       ),
       .state => Text(
-        look.details.isEmpty ? look.label : '${look.label} · ${look.details}',
+        [
+          look.label,
+          look.lead,
+          ?look.alert,
+          if (look.checking)
+            strings.linksChecking
+          // A package waiting for a start has its size in its own column
+          // and nothing else to tell.
+          else if (item.state != .collected)
+            look.details,
+        ].where((part) => part.isNotEmpty).join(' · '),
         maxLines: 1,
         overflow: .ellipsis,
         style: text.copyWith(color: look.labelColor),
@@ -1122,12 +1142,15 @@ class FilterSidebar extends ConsumerWidget {
           onTap: () => {...filter.states}.forEach(notifier.toggleState),
         ),
         for (final state in StateFilter.values)
-          _Entry(
-            label: stateFilterName(strings, state),
-            count: count(state.matches),
-            selected: filter.states.contains(state),
-            onTap: () => notifier.toggleState(state),
-          ),
+          if (!state.onlyWhenUsed ||
+              count(state.matches) > 0 ||
+              filter.states.contains(state))
+            _Entry(
+              label: stateFilterName(strings, state),
+              count: count(state.matches),
+              selected: filter.states.contains(state),
+              onTap: () => notifier.toggleState(state),
+            ),
         if (sessions.length > 1) ...[
           Overline(strings.filterServer),
           for (final (profile, session) in sessions)

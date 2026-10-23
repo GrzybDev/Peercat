@@ -43,6 +43,10 @@ enum ItemState {
   /// Waiting in the client's queue.
   queued,
 
+  /// Collected for review and not in the download queue yet; nothing
+  /// downloads until it is started.
+  collected,
+
   /// Checking the data already on disk.
   verifying,
 

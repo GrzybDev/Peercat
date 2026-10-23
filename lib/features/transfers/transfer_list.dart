@@ -313,6 +313,7 @@ String stateFilterName(AppLocalizations strings, StateFilter state) =>
       .finished => strings.filterFinished,
       .stopped => strings.filterStopped,
       .queued => strings.filterQueued,
+      .collected => strings.filterCollected,
       .verifying => strings.filterVerifying,
       .waiting => strings.filterWaiting,
       .errors => strings.filterErrors,

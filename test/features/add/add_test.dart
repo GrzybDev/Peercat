@@ -662,6 +662,7 @@ not-a-link ftp:/broken mailto:someone@example.org
       expect(find.text('Add 1 link to download'), findsNothing);
       await tester.tap(find.text('Add 1 link'));
       await tester.pumpAndSettle();
+      expect(find.text('Added without starting: 1 link'), findsOneWidget);
 
       final added = computer.added.single as AddLinks;
       expect(added.startPaused, isTrue);

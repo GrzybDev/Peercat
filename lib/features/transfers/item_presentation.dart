@@ -25,6 +25,21 @@ final class const ItemPresentation({
   /// The state of the glyph and the bar.
   required final ItemState glyphState,
 
+  /// What the glyph tells a screen reader in place of [label], when its
+  /// look says more than the state's name.
+  final String? glyphLabel,
+
+  /// The facts before [alert], such as a package's link count.
+  final String lead = '',
+
+  /// A fact shown in the colour of problems after [lead], before the facts
+  /// that shortening the line may cut, if any.
+  final String? alert,
+
+  /// Whether the server is still checking whether the item's files are
+  /// there, told after [alert] in place of [details].
+  final bool checking = false,
+
   /// The glyph's icon in place of the state's own, if any.
   final IconData? icon,
 
@@ -146,6 +161,31 @@ final class const ItemPresentation({
           ].join(' · '),
           value: toSeed ? ratio : percent,
           bar: toSeed ? null : progress,
+        );
+      case .collected:
+        final gone = links
+            .where((link) => link.availability == .offline)
+            .length;
+        final none = links.isNotEmpty && gone == links.length;
+        final checking = extras is PackageExtras && extras.checking;
+        return ItemPresentation(
+          label: strings.stateCollected,
+          labelColor: colors.accentText,
+          glyphState: .collected,
+          glyphLabel: none ? strings.stateCollectedAllGone : null,
+          icon: none ? Symbols.link_off_rounded : null,
+          lead: strings.linkCount(links.length),
+          // The count of unavailable links is incomplete until the check
+          // ends.
+          alert: checking
+              ? null
+              : none
+              ? strings.linksAllGone(links.length)
+              : gone > 0
+              ? strings.linksGone(gone)
+              : null,
+          checking: checking,
+          details: checking || size == null ? '' : formats.bytes(size),
         );
       case .verifying:
         return ItemPresentation(

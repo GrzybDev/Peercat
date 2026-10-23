@@ -92,13 +92,14 @@ class ItemRow extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     final formats = Formats.of(context);
     final now = ref.read(clockProvider)();
+    final relative = ref.watch(settingsProvider.select((s) => s.relativeDates));
     final look = ItemPresentation.of(
       item,
       strings: strings,
       formats: formats,
       colors: colors,
       now: now,
-      relativeDates: ref.watch(settingsProvider.select((s) => s.relativeDates)),
+      relativeDates: relative,
     );
     final style = look.styleOf(colors);
     final removing = removalAt != null;
@@ -141,11 +142,48 @@ class ItemRow extends ConsumerWidget {
                       ),
                     ),
                   )
-                else if (look.details.isNotEmpty)
-                  TextSpan(
-                    text: '  ·  ${look.details}',
-                    style: small.copyWith(color: colors.muted),
-                  ),
+                else ...[
+                  if (look.lead.isNotEmpty)
+                    TextSpan(
+                      text: '  ·  ${look.lead}',
+                      style: small.copyWith(color: colors.muted),
+                    ),
+                  if (look.alert case final alert?)
+                    TextSpan(
+                      text: '  ·  $alert',
+                      style: small.copyWith(
+                        color: colors.badText,
+                        fontWeight: .w600,
+                      ),
+                    ),
+                  if (look.checking) ...[
+                    TextSpan(
+                      text: '  ·  ',
+                      style: small.copyWith(color: colors.muted),
+                    ),
+                    WidgetSpan(
+                      alignment: .middle,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 4),
+                        child: SizedBox.square(
+                          dimension: 10,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.5,
+                            color: colors.accentText,
+                          ),
+                        ),
+                      ),
+                    ),
+                    TextSpan(
+                      text: strings.linksChecking,
+                      style: small.copyWith(color: colors.muted),
+                    ),
+                  ] else if (look.details.isNotEmpty)
+                    TextSpan(
+                      text: '  ·  ${look.details}',
+                      style: small.copyWith(color: colors.muted),
+                    ),
+                ],
               ],
             ),
             maxLines: 1,
@@ -196,6 +234,11 @@ class ItemRow extends ConsumerWidget {
               size: density == .compact ? 28 : 36,
               queuePosition: queue,
               style: style,
+              // The text beside the glyph names the state, except in a
+              // compact row.
+              label: density == .compact
+                  ? look.glyphLabel ?? look.label
+                  : look.glyphLabel,
             ),
           ),
           const SizedBox(width: 12),
@@ -228,7 +271,7 @@ class ItemRow extends ConsumerWidget {
                   ),
                 if (density == .detailed)
                   Text(
-                    _thirdLine(item, strings, formats),
+                    _thirdLine(item, strings, formats, now, relative),
                     maxLines: 1,
                     overflow: .ellipsis,
                     style: small.copyWith(color: colors.muted),
@@ -260,11 +303,14 @@ class ItemRow extends ConsumerWidget {
       (removalAt!.difference(now).inMilliseconds / 1000).ceil().clamp(0, 99);
 
   // The third line of the detailed density: fields that do not repeat the
-  // second one.
+  // second one; for a package waiting for a start, how far its check is or
+  // when it was added.
   static String _thirdLine(
     DownloadItem item,
     AppLocalizations strings,
     Formats formats,
+    DateTime now,
+    bool relative,
   ) => [
     if (item.uploadRate > 0) '↑${formats.speed(item.uploadRate)}',
     switch (item.extras) {
@@ -272,6 +318,13 @@ class ItemRow extends ConsumerWidget {
         '$peersSendingToUs / $peersGettingFromUs',
       PackageExtras(:final hosts) => hosts.join(', '),
     },
+    if (item.extras case PackageExtras(:final links, checking: true))
+      strings.linksCheckedInline(
+        links.where((link) => link.availability != .unknown).length,
+        links.length,
+      )
+    else if (item.addedAt case final added? when item.state == .collected)
+      strings.addedMoment(formats.moment(added, now, relative: relative)),
     ...item.labels,
   ].join(' · ');
 }
