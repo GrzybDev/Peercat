@@ -1,5 +1,6 @@
 import 'dart:ffi';
 
+import 'package:ffi/ffi.dart';
 import 'package:peercat/platform/desktop/associations.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:win32/win32.dart' show WindowsException;
@@ -15,10 +16,17 @@ class WindowsAssociations implements Associations {
   ///
   /// [executable] the path of Peercat's executable.
   /// [_launch] opens a link through the shell.
-  new(String executable, {this._launch = launchUrl}) : _executable = executable;
+  /// [_associated] tells what Windows opens a link scheme or a file extension
+  /// with, as [associated] does.
+  new(
+    String executable, {
+    this._launch = launchUrl,
+    this._associated = associated,
+  }) : _executable = executable;
 
   final String _executable;
   final Future<bool> Function(Uri) _launch;
+  final String? Function(String target, {bool name}) _associated;
 
   static const _appName = 'Peercat';
   static const _capabilitiesPath = r'Software\Peercat\Capabilities';
@@ -102,10 +110,13 @@ class WindowsAssociations implements Associations {
 
   @override
   Future<DefaultApp> defaultFor(String target) async {
-    final chosen = chosenProgId(target);
+    final progId = _associated(target);
+    final own = isOwn(progId);
     return (
-      peercat: isOwn(chosen),
-      other: chosen == null ? null : nameOf(chosen) ?? chosen,
+      peercat: own,
+      other: progId == null || own
+          ? null
+          : _associated(target, name: true) ?? progId,
     );
   }
 
@@ -128,19 +139,6 @@ class WindowsAssociations implements Associations {
   Future<void> openSystemSettings() =>
       _launch(Uri.parse('ms-settings:defaultapps?registeredAppUser=$_appName'));
 
-  /// The program the user chose for a link scheme or a file extension, as
-  /// its ProgId, or null when none is chosen.
-  ///
-  /// [target] a scheme such as `magnet` or an extension such as `.torrent`.
-  String? chosenProgId(String target) => _read(
-    target.startsWith('.')
-        ? r'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts'
-              '\\$target\\UserChoice'
-        : r'Software\Microsoft\Windows\Shell\Associations\UrlAssociations'
-              '\\$target\\UserChoice',
-    'ProgId',
-  );
-
   /// Whether a ProgId is one of Peercat's.
   ///
   /// [progId] the ProgId, if any.
@@ -148,30 +146,6 @@ class WindowsAssociations implements Associations {
       progId == _magnetProgId ||
       progId == _torrentProgId ||
       progId == _containerProgId;
-
-  /// The name a program gave its ProgId, or null when it gave none that can
-  /// be shown.
-  ///
-  /// [progId] the ProgId.
-  String? nameOf(String progId) {
-    for (final (path, name) in [
-      ('$progId\\Application', 'ApplicationName'),
-      (progId, ''),
-    ]) {
-      if (!_exists(CLASSES_ROOT, path)) continue;
-      final key = CLASSES_ROOT.open(path);
-      try {
-        final value = key.getString(name);
-        // "@file,-id" names live in resources that only the shell resolves.
-        if (value != null && value.isNotEmpty && !value.startsWith('@')) {
-          return value;
-        }
-      } finally {
-        key.close();
-      }
-    }
-    return null;
-  }
 
   static String _classPath(String name) => 'Software\\Classes\\$name';
 
@@ -241,3 +215,50 @@ class WindowsAssociations implements Associations {
     >('SHChangeNotify')(assocChanged, 0, nullptr, nullptr);
   }
 }
+
+/// Returns what Windows opens a link scheme or a file extension with: its
+/// ProgId, or the program's name; null when nothing opens it.
+///
+/// [target] a scheme such as `magnet` or an extension such as `.torrent`.
+/// [name] whether to return the program's name instead of its ProgId.
+String? associated(String target, {bool name = false}) => using((arena) {
+  // Unlike the choice a user saved, the association also covers the program
+  // Windows picks by itself, such as the only one registered for the target.
+  // Without it Windows answers for an unclaimed target with its "Unknown"
+  // fallback, the Open with dialog.
+  const ignoreUnknown = 0x400;
+  const friendlyAppName = 4;
+  const progId = 20;
+  final length = arena<Uint32>()..value = 512;
+  final buffer = arena<Uint16>(length.value).cast<Utf16>();
+  final result = _assocQueryString(
+    ignoreUnknown,
+    name ? friendlyAppName : progId,
+    target.toNativeUtf16(allocator: arena),
+    nullptr,
+    buffer,
+    length,
+  );
+  return result == 0 ? buffer.toDartString() : null;
+});
+
+typedef _AssocQueryNative = Int32 Function(
+  Uint32,
+  Int32,
+  Pointer<Utf16>,
+  Pointer<Utf16>,
+  Pointer<Utf16>,
+  Pointer<Uint32>,
+);
+typedef _AssocQuery = int Function(
+  int,
+  int,
+  Pointer<Utf16>,
+  Pointer<Utf16>,
+  Pointer<Utf16>,
+  Pointer<Uint32>,
+);
+
+// The win32 package binds no AssocQueryString.
+final _AssocQuery _assocQueryString = DynamicLibrary.open('shlwapi.dll')
+    .lookupFunction<_AssocQueryNative, _AssocQuery>('AssocQueryStringW');
