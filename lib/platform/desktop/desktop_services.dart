@@ -38,20 +38,26 @@ class DesktopServices {
   /// the tray; the tray icon is shown by the tray controller.
   ///
   /// [minimized] whether Peercat starts hidden in the tray.
-  /// [system] the channel to the runner, which reports the system settings.
-  factory start({required bool minimized, required SystemChannel system}) =>
-      DesktopServices._(
-        window: WindowService(
-          WindowManager.instance.getCurrent()!,
-          firstFrameRasterized:
-              WidgetsBinding.instance.waitUntilFirstFrameRasterized,
-          shown: !minimized,
-          ownFrame: system.ownFrame,
-        )..start(),
-        taskbar: TaskbarService(),
-        associations: _associations(),
-        system: system..followSettings(),
-      );
+  /// [system] the channel to the runner, which reports the system settings
+  /// and each new taskbar button.
+  factory start({required bool minimized, required SystemChannel system}) {
+    final window = WindowManager.instance.getCurrent()!;
+    final taskbar = TaskbarService(window);
+    return DesktopServices._(
+      window: WindowService(
+        window,
+        firstFrameRasterized:
+            WidgetsBinding.instance.waitUntilFirstFrameRasterized,
+        shown: !minimized,
+        ownFrame: system.ownFrame,
+      )..start(),
+      taskbar: taskbar,
+      associations: _associations(),
+      system: system
+        ..onTaskbarButtonCreated = taskbar.restore
+        ..followSettings(),
+    );
+  }
 
   /// The main window.
   final WindowService window;

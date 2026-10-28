@@ -91,6 +91,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     }
   }
 
+  if (message == taskbar_button_created_ && system_channel_) {
+    system_channel_->InvokeMethod("taskbarButtonCreated", nullptr);
+    return 0;
+  }
+
   switch (message) {
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();

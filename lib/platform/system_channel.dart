@@ -6,8 +6,8 @@ import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/domain/intake_item.dart';
 
 /// Talks to Peercat's own code in the platform runner: the links and files
-/// that later launches or the system hand over, and the system settings that
-/// the engine does not report.
+/// that later launches or the system hand over, the system settings that the
+/// engine does not report and the creation of the taskbar button.
 class SystemChannel {
   static const _channel = MethodChannel('dev.grzyb.peercat/system');
 
@@ -24,6 +24,10 @@ class SystemChannel {
   /// Whether the window can draw its own frame; on Linux it needs a
   /// compositor for the transparent margin around the window.
   bool ownFrame = true;
+
+  /// Called each time Windows creates Peercat's taskbar button: when the
+  /// window first shows, comes back from the tray or Explorer restarts.
+  VoidCallback? onTaskbarButtonCreated;
 
   /// Asks the runner for the system settings once and follows their changes.
   void followSettings() => unawaited(readSettings());
@@ -64,6 +68,8 @@ class SystemChannel {
         _apply(
           Map<String, Object?>.from(call.arguments as Map<Object?, Object?>),
         );
+      case 'taskbarButtonCreated':
+        onTaskbarButtonCreated?.call();
       default:
         throw MissingPluginException();
     }

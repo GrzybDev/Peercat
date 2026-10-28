@@ -11,8 +11,8 @@
 
 #include "win32_window.h"
 
-// The main window: it hosts the Flutter view and hands Dart later launches and
-// the system settings the engine does not report.
+// The main window: it hosts the Flutter view and hands Dart later launches, the
+// system settings the engine does not report and each new taskbar button.
 class FlutterWindow : public Win32Window {
  public:
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
@@ -47,6 +47,11 @@ class FlutterWindow : public Win32Window {
 
   // Whether Dart listens for later launches.
   bool dart_ready_ = false;
+
+  // Sent each time the shell creates the window's taskbar button, which comes
+  // without the progress and overlay icon the previous one had.
+  const UINT taskbar_button_created_ =
+      RegisterWindowMessage(L"TaskbarButtonCreated");
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
