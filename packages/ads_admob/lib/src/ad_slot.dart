@@ -190,6 +190,8 @@ class _AdSlotState extends ConsumerState<AdSlot> {
         request: const AdRequest(),
         nativeAdOptions: NativeAdOptions(
           adChoicesPlacement: AdChoicesPlacement.topRightCorner,
+          // A video plays only while the card is in view, never aloud.
+          videoOptions: VideoOptions(startMuted: true),
         ),
         customOptions: {
           'badge': AdLocalizations.of(context).adBadge,

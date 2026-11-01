@@ -10,6 +10,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
+import com.google.android.libraries.ads.mobile.sdk.nativead.MediaView
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAd
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdView
 import io.flutter.FlutterInjector
@@ -75,9 +76,13 @@ class AdCardFactory(private val context: Context) : NativeAdFactory {
         }
         val icon = view.findViewById<ImageView>(R.id.ad_icon).apply {
             setImageDrawable(nativeAd.icon?.drawable)
-            background = rounded(11, color("sunk"))
+            background = rounded(7, color("sunk"))
             clipToOutline = true
             visibility = if (nativeAd.icon == null) View.GONE else View.VISIBLE
+        }
+        val media = view.findViewById<MediaView>(R.id.ad_media).apply {
+            background = rounded(12, color("sunk"))
+            clipToOutline = true
         }
         val action = view.findViewById<Button>(R.id.ad_call_to_action).apply {
             text = nativeAd.callToAction
@@ -90,7 +95,7 @@ class AdCardFactory(private val context: Context) : NativeAdFactory {
         view.advertiserView = advertiser
         view.iconView = icon
         view.callToActionView = action
-        view.registerNativeAd(nativeAd, null)
+        view.registerNativeAd(nativeAd, media)
         return view
     }
 }
