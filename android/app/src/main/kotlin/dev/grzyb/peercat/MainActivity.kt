@@ -40,6 +40,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        FlavorEngine.configure(flutterEngine, this)
         attached = flutterEngine
         dartReady = readyEngine === flutterEngine
         val messenger = flutterEngine.dartExecutor.binaryMessenger
@@ -101,6 +102,7 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         if (attached === flutterEngine) attached = null
+        FlavorEngine.cleanUp(flutterEngine)
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

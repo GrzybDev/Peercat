@@ -1,0 +1,9 @@
+{
+  "@@locale": "en",
+  "adBadge": "Ad",
+  "@adBadge": {"description": "The label on every ad card; AdMob requires it."},
+  "adsSection": "Ads",
+  "@adsSection": {"description": "The settings section about ads."},
+  "adsPrivacy": "Ad privacy",
+  "adsPrivacyHint": "Consent to personalised ads"
+}

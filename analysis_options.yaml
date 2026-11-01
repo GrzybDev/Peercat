@@ -8,3 +8,5 @@ analyzer:
     - android/**
     - windows/**
     - linux/**
+    # Only the Google Play build resolves it; that job analyzes it on its own.
+    - packages/ads_admob/**

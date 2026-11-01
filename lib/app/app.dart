@@ -18,6 +18,7 @@ import 'package:peercat/features/add/intake_listener.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 import 'package:peercat/platform/app_visibility.dart';
 import 'package:peercat/platform/desktop/desktop_services.dart';
+import 'package:peercat_ads/peercat_ads.dart';
 
 /// The app's navigation, opened on the start screen chosen in the settings.
 final routerProvider = Provider<GoRouter>((ref) {
@@ -57,6 +58,7 @@ class PeercatApp extends ConsumerWidget {
       localizationsDelegates: const [
         AppLocalizations.delegate,
         ...GlobalMaterialLocalizations.delegates,
+        ...adLocalizationsDelegates,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       locale: language == null ? null : Locale(language),

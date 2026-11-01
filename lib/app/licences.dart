@@ -13,16 +13,17 @@ Uri get sourceOfThisVersion =>
 
 /// Adds what Flutter's own list of licences lacks: the components that
 /// THIRD-PARTY-NOTICES.md lists for this platform's build and, in the Google
-/// Play build, the ad libraries. The texts load only when the list opens.
+/// Play build, for that build. The texts load only when the list opens.
 void registerLicences() => LicenseRegistry.addLicense(() async* {
   final platform = defaultTargetPlatform.name;
   final notices = readNotices(
     await rootBundle.loadString('THIRD-PARTY-NOTICES.md'),
   );
   for (final notice in notices) {
-    if (notice.builds.any((build) => build.toLowerCase() == platform)) {
+    if (notice.builds.any(
+      (build) => build.toLowerCase() == platform || build == adNoticesBuild,
+    )) {
       yield LicenseEntryWithLineBreaks([notice.name], notice.text);
     }
   }
-  yield* Stream.fromIterable(adLicenses());
 });

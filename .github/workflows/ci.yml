@@ -122,6 +122,74 @@ jobs:
         working-directory: android
         run: ./gradlew -q :app:testFossReleaseUnitTest
 
+  play:
+    name: Google Play build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install the NDK Flutter asks for
+        run: |
+          ndk="$(sed -n 's/.*val ndkVersion: String = "\(.*\)".*/\1/p' \
+            "$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt")"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null
+
+      # `dart run` builds every dependency's native assets for the host, nativeapi's Linux part
+      # included.
+      - name: Install the Linux toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
+            libx11-dev libxi-dev liblzma-dev
+
+      - name: Switch the checkout to the Google Play variant
+        run: dart run tool/variant.dart play
+
+      - name: Analyze and test the ads package
+        working-directory: packages/ads_admob
+        run: |
+          flutter pub get
+          git diff --exit-code lib/l10n
+          flutter analyze
+          flutter test
+
+      # Google's test app and test ads: this bundle only proves that the Play build compiles.
+      - run: flutter build appbundle --release --flavor play --dart-define=USE_NEXT_GEN_SDK=true
+
+      - name: Check the bundle
+        run: |
+          aab=build/app/outputs/bundle/playRelease/app-play-release.aab
+          if ! unzip -p "$aab" 'base/dex/*.dex' | grep -aq 'Lcom/google/android/libraries/ads/mobile/sdk/'; then
+            echo "::error::The bundle lacks the Next-Gen ads SDK"
+            exit 1
+          fi
+          if ! unzip -p "$aab" base/manifest/AndroidManifest.xml | grep -aq 'android.permission.RECEIVE_BOOT_COMPLETED'; then
+            echo "::error::The bundle lacks RECEIVE_BOOT_COMPLETED, which WorkManager needs after a reboot"
+            exit 1
+          fi
+
+      # Without the define the report would list the libraries of the other ads SDK.
+      - name: Check the licences
+        working-directory: android
+        run: |
+          ./gradlew -q :app:dependencies --configuration playReleaseRuntimeClasspath \
+            -Pdart-defines="$(printf 'USE_NEXT_GEN_SDK=true' | base64)" > ../build/gradle-dependencies.txt
+          cd .. && dart run tool/licences.dart --play build/gradle-dependencies.txt
+
   windows:
     name: Windows release build
     runs-on: windows-2025

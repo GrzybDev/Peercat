@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/ads.dart';
 import 'package:peercat/app/layout.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
@@ -56,6 +57,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
     );
     final breakdown = scoped.length > 1 ? _Breakdown(sessions: scoped) : null;
     final cards = [const _SlowModeCard(), _ServerStatsLink(serverId: _scope)];
+    final ads = ref.watch(adsAllowedProvider);
     return Scaffold(
       appBar: AppBar(
         title: Text(strings.navStats),
@@ -99,7 +101,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                         children: [
                           if (breakdown != null) _Panel(child: breakdown),
                           const _SlowModeCard(),
-                          const AdSlot(placement: .stats),
+                          if (ads) const AdSlot(placement: .stats),
                         ],
                       ),
                     ),
@@ -119,7 +121,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                   const SizedBox(height: Spacing.cardGap),
                   card,
                 ],
-                const AdSlot(placement: .stats),
+                if (ads) const AdSlot(placement: .stats),
               ],
             ),
     );
@@ -551,6 +553,8 @@ class _ServerStatsPageState extends ConsumerState<ServerStatsPage> {
                 serverId: _serverId,
                 onServer: (id) => setState(() => _serverId = id),
               ),
+              if (ref.watch(adsAllowedProvider))
+                const AdSlot(placement: .serverStats),
             ],
           ),
         ),

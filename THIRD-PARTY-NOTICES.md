@@ -7,6 +7,9 @@ packages and of its engine into every build, so of those this file lists only wh
 fonts or code of other projects that a package carries. The app shows the components below together with Flutter's
 list under Settings › About › Licences of the components.
 
+Components whose builds say Google Play ship only in the Android build from Google Play. That build also contains
+Google's ads libraries, which are not free software and which the permission in `LICENSE-EXCEPTION.md` lets it link.
+
 Peercat's own source code is licensed under the GNU General Public License, version 3 or (at your option) any later
 version. That licence does not cover the components below, each of which is under its own licence only. Peercat's
 name, logo and icons are covered by `branding/LICENSE.md`.
@@ -72,7 +75,8 @@ what they refer to, which does not mean that their owners endorse Peercat.
 - Builds: Android
 - Use: Android's support libraries, compiled into the app; among them WorkManager 2.11.2 for the background checks,
   CameraX 1.4.2 for the QR code scanner and DataStore, which keeps the settings. The Protocol Buffers code inside
-  DataStore has an entry of its own.
+  DataStore has an entry of its own. The Google Play build adds ConstraintLayout, WebKit and the Privacy Sandbox
+  libraries, which the ads SDK depends on.
 
 ### Protocol Buffers (in AndroidX DataStore)
 
@@ -160,7 +164,8 @@ Software License 1.0, which asks no notice for compiled code.
 - Licence: Apache-2.0 (see "Apache License 2.0")
 - Copyright: Copyright (C) 2007 The Guava Authors
 - Builds: Android
-- Use: the interface for results that come later, which AndroidX depends on, compiled into the app.
+- Use: the interface for results that come later, which AndroidX depends on, compiled into the app. The Google Play
+  build carries all of Guava (32.0.0-android, with failureaccess) instead, which the ads SDK depends on.
 
 ### JSpecify
 
@@ -339,6 +344,62 @@ https://crates.io. Among them is Zstandard, which has an entry of its own.
 - Builds: Linux
 - Use: the memory allocator of the AppImage runtime, statically linked into it.
 
+### Google Mobile Ads SDK and User Messaging Platform
+
+- Website: https://developers.google.com/admob/android/next-gen
+- Version: ads-mobile-sdk 1.5.0 and user-messaging-platform 4.0.0, with the Google Play services libraries they bring
+- Licence: Android Software Development Kit License (https://developer.android.com/studio/terms), not free software
+- Copyright: Copyright Google LLC
+- Builds: Google Play
+- Use: the ads, the consent form and the privacy choices of the Google Play build, compiled into the app.
+
+### Cronet
+
+- Website: https://developer.android.com/develop/connectivity/cronet
+  (https://chromium.googlesource.com/chromium/src/+/main/components/cronet/)
+- Maven group: `org.chromium.net`
+- Licence: BSD-3-Clause (see "BSD 3-Clause License")
+- Copyright: Copyright 2015 The Chromium Authors
+- Builds: Google Play
+- Use: the Java interface of Chromium's network stack through which the ads SDK connects, with its fallback on
+  Android's own HTTP code, compiled into the app; the build carries none of Chromium's native code.
+
+### OkHttp
+
+- Website: https://square.github.io/okhttp (https://github.com/square/okhttp)
+- Maven group: `com.squareup.okhttp3`
+- Licence: Apache-2.0 (see "Apache License 2.0")
+- Copyright: Copyright Square, Inc.
+- Builds: Google Play
+- Use: an HTTP client that the ads SDK depends on, compiled into the app.
+
+### Protocol Buffers Java Lite
+
+- Website: https://protobuf.dev (https://github.com/protocolbuffers/protobuf)
+- Maven library: `com.google.protobuf:protobuf-javalite`
+- Licence: BSD-3-Clause (see "BSD 3-Clause License")
+- Copyright: Copyright 2008 Google Inc. All rights reserved.
+- Builds: Google Play
+- Use: the Java runtime of Protocol Buffers that the ads SDK depends on, compiled into the app.
+
+### J2ObjC annotations
+
+- Website: https://github.com/google/j2objc
+- Maven group: `com.google.j2objc`
+- Licence: Apache-2.0 (see "Apache License 2.0")
+- Copyright: Copyright Google Inc.
+- Builds: Google Play
+- Use: annotations that Guava depends on, compiled into the app.
+
+### Checker Framework qualifiers
+
+- Website: https://checkerframework.org (https://github.com/typetools/checker-framework)
+- Maven group: `org.checkerframework`
+- Licence: MIT (see "MIT License")
+- Copyright: Copyright 2004-present by the Checker Framework developers
+- Builds: Google Play
+- Use: annotations that Guava depends on, compiled into the app.
+
 ## Licence texts
 
 ### SIL Open Font License 1.1
@@ -448,7 +509,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 Applies to Material Symbols, the JNI declarations in jni, AndroidX, the Kotlin standard library with the code
 from GWT and Guava in it, kotlinx.coroutines and kotlinx.serialization, JetBrains annotations, Gson, Error Prone
 annotations, Tink, JSR 305 annotations, Guava ListenableFuture, JSpecify, Okio, ReLinker, ZXing and AutoValue
-annotations. None of the Maven libraries and Dart packages that bring them contains a NOTICE file. The
+annotations, and in the Google Play build to OkHttp and the J2ObjC annotations. None of the Maven libraries and Dart packages that bring them contains a NOTICE file. The
 copyright lines are those of these projects' licence files and source headers, without the years where the
 headers' years vary, and the component each belongs to is given in brackets; JSR 305 annotations name no
 copyright holder. The text is that of the `LICENSE.txt` that each AndroidX library carries:
@@ -471,6 +532,8 @@ Copyright Square, Inc. (Okio)
 Copyright KeepSafe Software, Inc. (ReLinker)
 Copyright ZXing authors (ZXing)
 Copyright Google LLC (AutoValue annotations)
+Copyright Square, Inc. (OkHttp)
+Copyright Google Inc. (J2ObjC annotations)
 
                                  Apache License
                            Version 2.0, January 2004
@@ -652,9 +715,9 @@ Copyright Google LLC (AutoValue annotations)
 
 ### MIT License
 
-Applies to Velopack, the AppImage runtime, JSON for Modern C++ and mimalloc. The copyright lines are those of
-these projects' licence files, and for JSON for Modern C++ also of its source headers; the component each
-belongs to is given in brackets. The text is that of mimalloc's `LICENSE`:
+Applies to Velopack, the AppImage runtime, JSON for Modern C++, mimalloc and, in the Google Play build, the Checker
+Framework qualifiers. The copyright lines are those of these projects' licence files, and for JSON for Modern C++
+also of its source headers; the component each belongs to is given in brackets. The text is that of mimalloc's `LICENSE`:
 
 ```text
 Copyright © 2021 Caelan Sayler (Velopack)
@@ -666,6 +729,7 @@ Copyright (c) 2009 Florian Loitsch <https://florian.loitsch.com/> (JSON for Mode
 Copyright (c) 2016-2021 Evan Nemerson <evan@nemerson.com> (JSON for Modern C++)
 Copyright (c) 2018 The Abseil Authors (JSON for Modern C++)
 Copyright (c) 2018-2021 Microsoft Corporation, Daan Leijen (mimalloc)
+Copyright 2004-present by the Checker Framework developers (Checker Framework qualifiers)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -688,13 +752,15 @@ SOFTWARE.
 
 ### BSD 3-Clause License
 
-Applies to Protocol Buffers in AndroidX DataStore, and to the notices that accompany the ThreeTen code in
-desugar_jdk_libs and the ThreeTen Backport code in the Kotlin standard library. The copyright lines are those of
-Protocol Buffers' `LICENSE` and of those notices, with the component each belongs to in brackets; the text is
-that of the `LICENSE.txt` of `androidx.datastore:datastore-preferences-external-protobuf`:
+Applies to Protocol Buffers in AndroidX DataStore, to Cronet and Protocol Buffers Java Lite in the Google Play build,
+and to the notices that accompany the ThreeTen code in desugar_jdk_libs and the ThreeTen Backport code in the Kotlin
+standard library. The copyright lines are those of Protocol Buffers' and Chromium's `LICENSE` and of those notices,
+with the component each belongs to in brackets; the text is that of the `LICENSE.txt` of
+`androidx.datastore:datastore-preferences-external-protobuf`:
 
 ```text
-Copyright 2008 Google Inc.  All rights reserved. (Protocol Buffers)
+Copyright 2008 Google Inc.  All rights reserved. (Protocol Buffers, also Java Lite)
+Copyright 2015 The Chromium Authors (Cronet)
 Copyright (c) 2007-2012, Stephen Colebourne & Michael Nascimento Santos (ThreeTen, in desugar_jdk_libs)
 Copyright (c) 2007-present, Stephen Colebourne & Michael Nascimento Santos (ThreeTen Backport, in the Kotlin standard library)
 

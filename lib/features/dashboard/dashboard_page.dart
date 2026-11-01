@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:animations/animations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:peercat/app/ads.dart';
 import 'package:peercat/app/layout.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
@@ -95,6 +97,13 @@ class _PhoneDashboardState extends ConsumerState<_PhoneDashboard> {
             !(single && !asking && section == .servers))
           section,
     ];
+    final ads = ref.watch(adsAllowedProvider);
+    // The ad sits under what happens now and what needs attention, never
+    // above them.
+    final adAfter = math.max(
+      sections.indexOf(.speed),
+      sections.indexOf(.attention),
+    );
     return Scaffold(
       appBar: AppBar(
         titleSpacing: Spacing.phoneMargin,
@@ -165,7 +174,8 @@ class _PhoneDashboardState extends ConsumerState<_PhoneDashboard> {
           ),
           children: [
             const _UnreachableBanners(),
-            for (final section in sections)
+            if (ads && adAfter < 0) const AdSlot(placement: .dashboard),
+            for (final (index, section) in sections.indexed) ...[
               switch (section) {
                 .speed =>
                   single ? const _SingleServerHeader() : const _SpeedSection(),
@@ -175,7 +185,8 @@ class _PhoneDashboardState extends ConsumerState<_PhoneDashboard> {
                 .finished => const _FinishedSection(),
                 .quickAdd => const _QuickAdd(),
               },
-            const AdSlot(placement: .dashboard),
+              if (ads && index == adAfter) const AdSlot(placement: .dashboard),
+            ],
           ],
         ),
       ),
@@ -886,7 +897,6 @@ class _DesktopDashboard extends ConsumerWidget {
                                 ),
                             ],
                           ),
-                        const AdSlot(placement: .dashboard),
                       ],
                     ),
                   ),
@@ -896,6 +906,8 @@ class _DesktopDashboard extends ConsumerWidget {
                       spacing: Spacing.cardGap,
                       children: [
                         card(const _DesktopAttention()),
+                        if (ref.watch(adsAllowedProvider))
+                          const AdSlot(placement: .dashboard),
                         if (shown(.finished))
                           card(const _FinishedSection(dense: true)),
                       ],

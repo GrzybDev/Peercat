@@ -44,7 +44,13 @@ android {
     flavorDimensions += "variant"
     productFlavors {
         create("foss") { dimension = "variant" }
-        create("play") { dimension = "variant" }
+        create("play") {
+            dimension = "variant"
+            // AdMob's id of the app; Google's test app unless the build names
+            // the real one.
+            manifestPlaceholders["admobAppId"] = providers.gradleProperty("peercat.admobAppId")
+                .getOrElse("ca-app-pub-3940256099942544~3347511713")
+        }
     }
 
     signingConfigs {

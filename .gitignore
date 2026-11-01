@@ -51,3 +51,7 @@ app.*.map.json
 
 # Generated localisations
 /lib/l10n/app_localizations*.dart
+
+# Path packages build and resolve through the app.
+packages/*/pubspec.lock
+packages/*/build/

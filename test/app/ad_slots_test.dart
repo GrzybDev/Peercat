@@ -45,7 +45,11 @@ void main() {
       for (final (route, place) in [
         ('/', find.byType(AdSlot)),
         ('/stats', find.byType(AdSlot)),
-        ('/settings/about', find.byType(AdPrivacyTile)),
+        if (name == 'phone') ...[
+          ('/stats/servers', find.byType(AdSlot)),
+          ('/settings', find.byType(AdSettings)),
+        ] else
+          ('/settings/about', find.byType(AdSettings)),
       ]) {
         router.go(route);
         await tester.pumpAndSettle();

@@ -125,6 +125,7 @@ class SettingsPage extends ConsumerWidget {
                   ),
             ],
           ),
+          const AdSettings(layout: _adSection),
         ],
       ),
     );
@@ -148,6 +149,14 @@ class SettingsPage extends ConsumerWidget {
     };
   }
 }
+
+Widget _adSection(String title, List<Widget> rows) => Column(
+  crossAxisAlignment: .stretch,
+  children: [
+    Overline(title),
+    GroupCard(children: rows),
+  ],
+);
 
 class _SectionLink extends StatelessWidget {
   const new({
@@ -539,7 +548,9 @@ class AboutSettings extends ConsumerWidget {
           ],
         ),
         const UpdatesSection(),
-        const AdPrivacyTile(),
+        // The phone shows it at the end of the settings' start instead.
+        if (AppLayout.of(context).isDesktop)
+          const AdSettings(layout: _adSection),
       ],
     );
   }

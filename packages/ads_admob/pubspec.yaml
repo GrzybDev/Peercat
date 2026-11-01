@@ -1,0 +1,32 @@
+name: peercat_ads
+description: "Peercat's places for ads, filled from Google AdMob: the Google Play build"
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: ^3.13.5
+
+# The ad plugin and the WebView packages it brings are pinned exactly, so a
+# Play build never resolves versions the footprint checks did not see.
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^3.4.3
+  google_mobile_ads: 9.2.0
+  intl: ^0.20.2
+  material_symbols_icons: ^4.2960.0
+  material_ui: ^1.8.0
+  webview_flutter: 4.14.1
+  webview_flutter_android: 4.14.1
+  webview_flutter_platform_interface: 2.15.1
+  webview_flutter_wkwebview: 3.27.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: ^11.0.0
+
+flutter:
+  generate: true
