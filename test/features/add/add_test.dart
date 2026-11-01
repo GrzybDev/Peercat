@@ -643,10 +643,10 @@ not-a-link ftp:/broken mailto:someone@example.org
 
       await tester.tap(find.byTooltip('Rename package').first);
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).last, 'Copperwing (2025)');
+      await tester.enterText(find.byType(TextField).last, 'Copperwing footage');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect(find.text('Copperwing (2025)'), findsOneWidget);
+      expect(find.text('Copperwing footage'), findsOneWidget);
 
       await tester.tap(find.text('Remove unavailable'));
       await tester.pumpAndSettle();
@@ -673,7 +673,7 @@ not-a-link ftp:/broken mailto:someone@example.org
         const ItemId('computer', 'link-2'),
       });
       expect(checked.packageNames, {
-        const ItemId('computer', 'package-0'): 'Copperwing (2025)',
+        const ItemId('computer', 'package-0'): 'Copperwing footage',
       });
       expect(computer.dropped, isEmpty, reason: 'the add took the check');
     });

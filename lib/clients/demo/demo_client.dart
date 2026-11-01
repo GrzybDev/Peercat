@@ -935,17 +935,14 @@ final class DemoClient
           ),
           _Torrent(
             hash: 'b7d9f1b3d5f7b9d1f3b5d7f9b1d3f5b7d9f1b3d5',
-            name: 'Ember Tail (2010) 4K',
+            name: 'Ember Tail - open film',
             files: const [
-              (
-                'Ember Tail (2010) 4K/Ember.Tail.2010.4K.HDR.mkv',
-                10600 * _megabyte,
-              ),
-              ('Ember Tail (2010) 4K/Subtitles/ember_tail_pl.srt', 86000),
-              ('Ember Tail (2010) 4K/Subtitles/ember_tail_en.srt', 82000),
-              ('Ember Tail (2010) 4K/Subtitles/ember_tail_de.srt', 84000),
-              ('Ember Tail (2010) 4K/Subtitles/ember_tail_fr.srt', 80000),
-              ('Ember Tail (2010) 4K/Extras/making-of.mkv', 590 * _megabyte),
+              ('Ember Tail/ember_tail_2160p_hdr.mkv', 10600 * _megabyte),
+              ('Ember Tail/Subtitles/ember_tail_pl.srt', 86000),
+              ('Ember Tail/Subtitles/ember_tail_en.srt', 82000),
+              ('Ember Tail/Subtitles/ember_tail_de.srt', 84000),
+              ('Ember Tail/Subtitles/ember_tail_fr.srt', 80000),
+              ('Ember Tail/Extras/making-of.mkv', 590 * _megabyte),
             ],
             done: 0.12,
             added: ago(const Duration(hours: 3)),
@@ -957,8 +954,10 @@ final class DemoClient
           ),
           _Torrent(
             hash: 'c8e0a2c4e6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6',
-            name: 'Starlit Laundry (2015) 4K',
-            files: const [('Starlit Laundry (2015) 4K.mkv', 6800 * _megabyte)],
+            name: 'Starlit Laundry - open film',
+            files: const [
+              ('Starlit Laundry/starlit_laundry_2160p.mkv', 6800 * _megabyte),
+            ],
             done: 1,
             added: ago(const Duration(hours: 20)),
             finished: _today(now, 6, 30),
@@ -972,14 +971,14 @@ final class DemoClient
       case .computer:
         _packages['5001'] = _Package(
           uuid: '5001',
-          name: 'Copperwing (2025) 4K',
-          folder: r'D:\Downloads\Copperwing (2025) 4K',
+          name: 'Copperwing drone footage 4K',
+          folder: r'D:\Downloads\Copperwing drone footage 4K',
           added: ago(const Duration(hours: 2)),
-          comment: '4K release, subtitles included',
+          comment: 'Raw clips, colour profiles included',
           links: [
             _Link(
               uuid: '6001',
-              name: 'Copperwing.2025.4K.part1.rar',
+              name: 'copperwing-footage-4k.part1.rar',
               host: 'cloud.example.net',
               size: 2000 * _megabyte,
               done: 1,
@@ -987,7 +986,7 @@ final class DemoClient
             ),
             _Link(
               uuid: '6002',
-              name: 'Copperwing.2025.4K.part2.rar',
+              name: 'copperwing-footage-4k.part2.rar',
               host: 'cloud.example.net',
               size: 2000 * _megabyte,
               done: 0.36,
@@ -996,13 +995,13 @@ final class DemoClient
             ),
             _Link(
               uuid: '6003',
-              name: 'Copperwing.2025.4K.part3.rar',
+              name: 'copperwing-footage-4k.part3.rar',
               host: 'cloud.example.net',
               size: 2200 * _megabyte,
               state: .queued,
             ),
           ],
-          archiveName: 'Copperwing.2025.4K.part1.rar',
+          archiveName: 'copperwing-footage-4k.part1.rar',
         );
         _packages['5002'] = _Package(
           uuid: '5002',
