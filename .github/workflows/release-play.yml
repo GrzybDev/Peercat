@@ -1,0 +1,152 @@
+---
+# Builds the Google Play bundle of a tagged version, signed with the upload
+# key and serving AdMob's real ads, and leaves it as a workflow artifact for
+# the Play Console; it never becomes a GitHub release file. Run it by hand
+# from the version's tag once the store listing is ready.
+name: Release (Google Play)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-play-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: 3.47.7
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  bundle:
+    name: Google Play bundle
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
+      ADMOB_DASHBOARD_UNIT: ${{ secrets.ADMOB_DASHBOARD_UNIT }}
+      ADMOB_STATS_UNIT: ${{ secrets.ADMOB_STATS_UNIT }}
+      ADMOB_SERVER_STATS_UNIT: ${{ secrets.ADMOB_SERVER_STATS_UNIT }}
+      ADMOB_BANNER_UNIT: ${{ secrets.ADMOB_BANNER_UNIT }}
+      ADMOB_REWARDED_UNIT: ${{ secrets.ADMOB_REWARDED_UNIT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Match the tag with pubspec.yaml
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) ;;
+            *) echo "::error::Run this workflow from a version tag"; exit 1 ;;
+          esac
+          declared="$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)"
+          if [ "${GITHUB_REF_NAME#v}" != "$declared" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match pubspec.yaml ($declared)"
+            exit 1
+          fi
+
+      - name: Check that the AdMob ids and the upload key are set
+        env:
+          PLAY_UPLOAD_KEYSTORE_BASE64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+          PLAY_UPLOAD_KEY_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in ADMOB_APP_ID ADMOB_DASHBOARD_UNIT ADMOB_STATS_UNIT ADMOB_SERVER_STATS_UNIT \
+              ADMOB_BANNER_UNIT ADMOB_REWARDED_UNIT PLAY_UPLOAD_KEYSTORE_BASE64 \
+              PLAY_UPLOAD_STORE_PASSWORD PLAY_UPLOAD_KEY_ALIAS PLAY_UPLOAD_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret $name is not set"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install the NDK Flutter asks for
+        run: |
+          ndk="$(sed -n 's/.*val ndkVersion: String = "\(.*\)".*/\1/p' \
+            "$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt")"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null
+
+      # `dart run` builds every dependency's native assets for the host, nativeapi's Linux part
+      # included.
+      - name: Install the Linux toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
+            libx11-dev libxi-dev liblzma-dev
+
+      - name: Switch the checkout to the Google Play variant
+        run: dart run tool/variant.dart play
+
+      - name: Restore the upload key
+        env:
+          KEYSTORE: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/upload.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > "$RUNNER_TEMP/key.properties"
+          echo "PEERCAT_KEY_PROPERTIES=$RUNNER_TEMP/key.properties" >> "$GITHUB_ENV"
+
+      - name: Build the bundle
+        run: >-
+          flutter build appbundle --release --flavor play --split-debug-info=build/symbols
+          --android-project-arg="peercat.admobAppId=$ADMOB_APP_ID"
+          --dart-define=USE_NEXT_GEN_SDK=true
+          --dart-define="PEERCAT_AD_DASHBOARD=$ADMOB_DASHBOARD_UNIT"
+          --dart-define="PEERCAT_AD_STATS=$ADMOB_STATS_UNIT"
+          --dart-define="PEERCAT_AD_SERVER_STATS=$ADMOB_SERVER_STATS_UNIT"
+          --dart-define="PEERCAT_AD_BANNER=$ADMOB_BANNER_UNIT"
+          --dart-define="PEERCAT_AD_REWARDED=$ADMOB_REWARDED_UNIT"
+
+      - name: Check the bundle
+        run: |
+          aab=build/app/outputs/bundle/playRelease/app-play-release.aab
+          if unzip -p "$aab" | grep -aq 'ca-app-pub-3940256099942544'; then
+            echo "::error::The bundle still names Google's test app or test ads"
+            exit 1
+          fi
+          if ! unzip -p "$aab" 'base/dex/*.dex' | grep -aq 'Lcom/google/android/libraries/ads/mobile/sdk/'; then
+            echo "::error::The bundle lacks the Next-Gen ads SDK"
+            exit 1
+          fi
+          if ! unzip -p "$aab" base/manifest/AndroidManifest.xml | grep -aq 'android.permission.RECEIVE_BOOT_COMPLETED'; then
+            echo "::error::The bundle lacks RECEIVE_BOOT_COMPLETED, which WorkManager needs after a reboot"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: play-bundle
+          path: build/app/outputs/bundle/playRelease/app-play-release.aab
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: symbols-play
+          path: build/symbols
+          if-no-files-found: error
