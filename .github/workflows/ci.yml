@@ -120,7 +120,8 @@ jobs:
 
       - name: Run the Kotlin tests
         working-directory: android
-        run: ./gradlew -q :app:testFossReleaseUnitTest
+        # AGP 9 creates unit tests for the debug build type only.
+        run: ./gradlew -q :app:testFossDebugUnitTest
 
   play:
     name: Google Play build
