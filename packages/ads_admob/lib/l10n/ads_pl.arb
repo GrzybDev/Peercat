@@ -1,7 +1,14 @@
 {
   "@@locale": "pl",
   "adBadge": "Reklama",
+  "adsHideFor24hLink": "Obejrzyj krótką reklamę i ukryj reklamy na 24 h",
+  "adsHiddenUntil": "{day, select, tomorrow{Reklamy ukryte do jutra, {time}.} other{Reklamy ukryte do {time}.}}",
+  "adsRewardUnavailable": "Teraz nie ma dostępnej reklamy. Spróbuj później.",
   "adsSection": "Reklamy",
+  "adsHideFor24h": "Ukryj reklamy na 24 h",
+  "adsHideFor24hHint": "Jedna krótka reklama z nagrodą ukrywa pozostałe na 24 godziny.",
+  "adsHiddenTitle": "{day, select, tomorrow{Reklamy ukryte do jutra, {time}} other{Reklamy ukryte do {time}}}",
+  "adsHiddenHint": "Po tym czasie reklamy wracają same.",
   "adsPrivacy": "Prywatność reklam",
   "adsPrivacyHint": "Zgoda na reklamy spersonalizowane"
 }

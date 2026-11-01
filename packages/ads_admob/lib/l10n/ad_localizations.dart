@@ -104,11 +104,53 @@ abstract class AdLocalizations {
   /// **'Ad'**
   String get adBadge;
 
+  /// The link under the dashboard's ad that starts a rewarded ad.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch a short ad to hide ads for 24 h'**
+  String get adsHideFor24hLink;
+
+  /// The message after a rewarded ad; day is tomorrow when the time falls on the next day.
+  ///
+  /// In en, this message translates to:
+  /// **'{day, select, tomorrow{Ads hidden until tomorrow, {time}.} other{Ads hidden until {time}.}}'**
+  String adsHiddenUntil(String day, String time);
+
+  /// No description provided for @adsRewardUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No ad is available right now. Try again later.'**
+  String get adsRewardUnavailable;
+
   /// The settings section about ads.
   ///
   /// In en, this message translates to:
   /// **'Ads'**
   String get adsSection;
+
+  /// No description provided for @adsHideFor24h.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide ads for 24 h'**
+  String get adsHideFor24h;
+
+  /// No description provided for @adsHideFor24hHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One short rewarded ad hides the others for 24 hours.'**
+  String get adsHideFor24hHint;
+
+  /// No description provided for @adsHiddenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{day, select, tomorrow{Ads hidden until tomorrow, {time}} other{Ads hidden until {time}}}'**
+  String adsHiddenTitle(String day, String time);
+
+  /// No description provided for @adsHiddenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ads return on their own after that.'**
+  String get adsHiddenHint;
 
   /// No description provided for @adsPrivacy.
   ///

@@ -2,8 +2,21 @@
   "@@locale": "en",
   "adBadge": "Ad",
   "@adBadge": {"description": "The label on every ad card; AdMob requires it."},
+  "adsHideFor24hLink": "Watch a short ad to hide ads for 24 h",
+  "@adsHideFor24hLink": {"description": "The link under the dashboard's ad that starts a rewarded ad."},
+  "adsHiddenUntil": "{day, select, tomorrow{Ads hidden until tomorrow, {time}.} other{Ads hidden until {time}.}}",
+  "@adsHiddenUntil": {
+    "description": "The message after a rewarded ad; day is tomorrow when the time falls on the next day.",
+    "placeholders": {"day": {"type": "String"}, "time": {"type": "String", "example": "15:42"}}
+  },
+  "adsRewardUnavailable": "No ad is available right now. Try again later.",
   "adsSection": "Ads",
   "@adsSection": {"description": "The settings section about ads."},
+  "adsHideFor24h": "Hide ads for 24 h",
+  "adsHideFor24hHint": "One short rewarded ad hides the others for 24 hours.",
+  "adsHiddenTitle": "{day, select, tomorrow{Ads hidden until tomorrow, {time}} other{Ads hidden until {time}}}",
+  "@adsHiddenTitle": {"placeholders": {"day": {"type": "String"}, "time": {"type": "String", "example": "15:42"}}},
+  "adsHiddenHint": "Ads return on their own after that.",
   "adsPrivacy": "Ad privacy",
   "adsPrivacyHint": "Consent to personalised ads"
 }

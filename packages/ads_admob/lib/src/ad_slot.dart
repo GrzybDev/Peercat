@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat_ads/l10n/ad_localizations.dart';
 import 'package:peercat_ads/src/ad_controller.dart';
+import 'package:peercat_ads/src/ad_settings.dart';
 import 'package:peercat_ads/src/ad_units.dart';
 
 /// A screen with a place for an ad.
@@ -22,7 +24,8 @@ enum AdPlacement {
 
 /// The place for an ad on a screen: a native card drawn in the app's colours,
 /// or an inline banner when no native ad comes. It exists only while the
-/// screen is shown and loads once the place is in view and settled.
+/// screen is shown, loads once the place is in view and settled, and stays
+/// empty while ads are hidden.
 class AdSlot extends ConsumerStatefulWidget {
   /// Creates the place.
   ///
@@ -129,9 +132,11 @@ class _AdSlotState extends ConsumerState<AdSlot> {
     if (!_active) return;
     final clock = ref.read(adClockProvider)();
     final last = _lastLoad[widget.placement];
+    final hidden = ref.read(adControllerProvider).hiddenUntil;
     final waits = [
       _settle - _sinceFirstSlot!.elapsed,
       if (!now && last != null) last.add(_reload).difference(clock),
+      if (hidden != null) hidden.difference(clock),
     ];
     final wait = waits.reduce((a, b) => a > b ? a : b);
     _timer = Timer(wait.isNegative ? Duration.zero : wait, () {
@@ -167,7 +172,7 @@ class _AdSlotState extends ConsumerState<AdSlot> {
     await ref.read(adControllerProvider.notifier).start();
     final state = ref.read(adControllerProvider);
     final clock = ref.read(adClockProvider)();
-    if (!mounted || !_active || !state.ready) {
+    if (!mounted || !_active || !state.ready || state.hiddenAt(clock)) {
       _loading = false;
       return;
     }
@@ -260,6 +265,13 @@ class _AdSlotState extends ConsumerState<AdSlot> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(adControllerProvider.select((state) => state.hiddenUntil), (
+      _,
+      _,
+    ) {
+      setState(_drop);
+      _schedule();
+    });
     final ad = _ad;
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
     return AnimatedSize(
@@ -295,6 +307,14 @@ class _AdSlotState extends ConsumerState<AdSlot> {
                       ),
                     ),
                   ],
+                  if (widget.placement == .dashboard)
+                    TextButton.icon(
+                      onPressed: () => unawaited(hideForADay(context, ref)),
+                      icon: const Icon(Symbols.play_circle_rounded),
+                      label: Text(
+                        AdLocalizations.of(context).adsHideFor24hLink,
+                      ),
+                    ),
                 ],
               ),
             ),

@@ -27,3 +27,9 @@ const bannerUnit = String.fromEnvironment(
   'PEERCAT_AD_BANNER',
   defaultValue: 'ca-app-pub-3940256099942544/9214589741',
 );
+
+/// The rewarded unit that hides ads for a day.
+const rewardedUnit = String.fromEnvironment(
+  'PEERCAT_AD_REWARDED',
+  defaultValue: 'ca-app-pub-3940256099942544/5224354917',
+);
