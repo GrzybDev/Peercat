@@ -87,7 +87,7 @@ Builds:
         --target-platform android-x64
     ndk: r28c
 
-AllowedAPKSigningKeys: TO-BE-FILLED-WITH-THE-FOSS-KEY-SHA256
+AllowedAPKSigningKeys: 'a22d4b5d8fe246356ac18eec9d7adec3c8a6596dd71b7a3d9d39c4f60375d6a4'
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
