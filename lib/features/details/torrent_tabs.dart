@@ -60,7 +60,6 @@ class TorrentOverview extends ConsumerWidget {
         : null;
     final now = ref.read(clockProvider)();
     final actions = DetailsActions(ref, context);
-    final running = isRunning(item.state);
     final size = item.sizeBytes ?? 0;
     final done = item.doneBytes ?? 0;
     final look = ItemPresentation.of(
@@ -72,6 +71,26 @@ class TorrentOverview extends ConsumerWidget {
       relativeDates: ref.watch(settingsProvider.select((s) => s.relativeDates)),
     );
     final options = details?.options;
+    final caption = text.bodySmall!.copyWith(color: colors.muted);
+    final divider = VerticalDivider(width: 1, thickness: 1, color: colors.line);
+    Widget speed(int rate, Color color) => LiveNumber(
+      value: rate.toDouble(),
+      format: (v) => formats.speed(v.round()),
+      style: text.titleMedium!.copyWith(color: color),
+    );
+    Widget stat(String label, Widget value) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: .start,
+          spacing: 2,
+          children: [
+            Text(label, style: caption),
+            value,
+          ],
+        ),
+      ),
+    );
     final sections = [
       (
         strings.sectionTransfer,
@@ -318,74 +337,30 @@ class TorrentOverview extends ConsumerWidget {
                 child: Row(
                   crossAxisAlignment: .stretch,
                   children: [
-                    for (final (index, (label, value, color)) in [
-                      (
-                        strings.factDownloadSpeed,
-                        item.downloadRate,
-                        colors.down,
-                      ),
-                      (strings.factUploadSpeed, item.uploadRate, colors.up),
-                    ].indexed) ...[
-                      if (index > 0)
-                        VerticalDivider(
-                          width: 1,
-                          thickness: 1,
-                          color: colors.line,
-                        ),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: .start,
-                            spacing: 2,
-                            children: [
-                              Text(
-                                label,
-                                style: text.bodySmall!.copyWith(
-                                  color: colors.muted,
-                                ),
-                              ),
-                              LiveNumber(
-                                value: value.toDouble(),
-                                format: (v) => formats.speed(v.round()),
-                                style: text.titleMedium!.copyWith(color: color),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                    VerticalDivider(width: 1, thickness: 1, color: colors.line),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: .start,
-                          spacing: 2,
+                    stat(
+                      strings.factDownloadSpeed,
+                      speed(item.downloadRate, colors.down),
+                    ),
+                    divider,
+                    stat(
+                      strings.factUploadSpeed,
+                      speed(item.uploadRate, colors.up),
+                    ),
+                    divider,
+                    stat(
+                      strings.factSeeders,
+                      Text.rich(
+                        TextSpan(
+                          text: '${extras.peersSendingToUs}',
                           children: [
-                            Text(
-                              strings.factSeeders,
-                              style: text.bodySmall!.copyWith(
-                                color: colors.muted,
-                              ),
-                            ),
-                            Text.rich(
+                            if (details?.swarmSeeders case final swarm?)
                               TextSpan(
-                                text: '${extras.peersSendingToUs}',
-                                children: [
-                                  if (details?.swarmSeeders case final swarm?)
-                                    TextSpan(
-                                      text: ' ${strings.ofTotal('$swarm')}',
-                                      style: text.bodySmall!.copyWith(
-                                        color: colors.muted,
-                                      ),
-                                    ),
-                                ],
+                                text: ' ${strings.ofTotal('$swarm')}',
+                                style: caption,
                               ),
-                              style: text.titleMedium,
-                            ),
                           ],
                         ),
+                        style: text.titleMedium,
                       ),
                     ),
                   ],
@@ -397,17 +372,7 @@ class TorrentOverview extends ConsumerWidget {
           Row(
             mainAxisAlignment: .spaceAround,
             children: [
-              CircleAction(
-                icon: running
-                    ? Symbols.pause_rounded
-                    : Symbols.play_arrow_rounded,
-                label: running ? strings.actionPause : strings.actionResume,
-                onTap: () => unawaited(
-                  running
-                      ? ItemActions(ref, context).pause([item.id])
-                      : ItemActions(ref, context).start([item.id]),
-                ),
-              ),
+              actions.pauseOrResume(item),
               CircleAction(
                 icon: Symbols.campaign_rounded,
                 label: strings.announce,
@@ -422,16 +387,7 @@ class TorrentOverview extends ConsumerWidget {
                   ItemActions(ref, context).run([item.id], VerifyItems.new),
                 ),
               ),
-              CircleAction(
-                icon: Symbols.drive_file_move_rounded,
-                label: strings.move,
-                onTap: () => unawaited(actions.move(item)),
-              ),
-              CircleAction(
-                icon: Symbols.more_horiz_rounded,
-                label: strings.actionMore,
-                onTap: () => actions.more(item, details),
-              ),
+              ...actions.closingCircles(item, details),
             ],
           ),
         ],
@@ -1434,6 +1390,38 @@ class TorrentOptionsEditor extends ConsumerWidget {
         ],
       ),
     );
+    List<Widget> modes(
+      String title,
+      SeedLimitMode? selected,
+      String unlimitedHint,
+      SetTorrentOptions Function(List<ItemId> ids, SeedLimitMode mode) command,
+    ) => [
+      Overline(title, note: selected == null ? strings.mixed : null),
+      ChoiceTiles<SeedLimitMode>(
+        selected: selected,
+        onSelected: (mode) => send((ids) => command(ids, mode)),
+        choices: [
+          Choice(
+            value: .global,
+            icon: Symbols.dns_rounded,
+            title: strings.modeGlobal,
+            subtitle: strings.modeGlobalHint,
+          ),
+          Choice(
+            value: .custom,
+            icon: Symbols.tune_rounded,
+            title: strings.modeCustom,
+            subtitle: strings.modeCustomHint,
+          ),
+          Choice(
+            value: .unlimited,
+            icon: Symbols.all_inclusive_rounded,
+            title: strings.modeUnlimited,
+            subtitle: unlimitedHint,
+          ),
+        ],
+      ),
+    ];
     final ratioMode = _same((o) => o.ratioMode);
     final idleMode = _same((o) => o.idleMode);
     final honors = _same((o) => o.honorsSessionLimits);
@@ -1478,34 +1466,11 @@ class TorrentOptionsEditor extends ConsumerWidget {
             ),
           ],
         ),
-        Overline(
+        ...modes(
           strings.ratioLimit,
-          note: ratioMode == null ? strings.mixed : null,
-        ),
-        ChoiceTiles<SeedLimitMode>(
-          selected: ratioMode,
-          onSelected: (mode) =>
-              send((ids) => SetTorrentOptions(ids, ratioMode: mode)),
-          choices: [
-            Choice(
-              value: .global,
-              icon: Symbols.dns_rounded,
-              title: strings.modeGlobal,
-              subtitle: strings.modeGlobalHint,
-            ),
-            Choice(
-              value: .custom,
-              icon: Symbols.tune_rounded,
-              title: strings.modeCustom,
-              subtitle: strings.modeCustomHint,
-            ),
-            Choice(
-              value: .unlimited,
-              icon: Symbols.all_inclusive_rounded,
-              title: strings.modeUnlimited,
-              subtitle: strings.modeUnlimitedRatioHint,
-            ),
-          ],
+          ratioMode,
+          strings.modeUnlimitedRatioHint,
+          (ids, mode) => SetTorrentOptions(ids, ratioMode: mode),
         ),
         if (ratioMode == .custom)
           Padding(
@@ -1525,34 +1490,11 @@ class TorrentOptionsEditor extends ConsumerWidget {
               ],
             ),
           ),
-        Overline(
+        ...modes(
           strings.idleLimit,
-          note: idleMode == null ? strings.mixed : null,
-        ),
-        ChoiceTiles<SeedLimitMode>(
-          selected: idleMode,
-          onSelected: (mode) =>
-              send((ids) => SetTorrentOptions(ids, idleMode: mode)),
-          choices: [
-            Choice(
-              value: .global,
-              icon: Symbols.dns_rounded,
-              title: strings.modeGlobal,
-              subtitle: strings.modeGlobalHint,
-            ),
-            Choice(
-              value: .custom,
-              icon: Symbols.tune_rounded,
-              title: strings.modeCustom,
-              subtitle: strings.modeCustomHint,
-            ),
-            Choice(
-              value: .unlimited,
-              icon: Symbols.all_inclusive_rounded,
-              title: strings.modeUnlimited,
-              subtitle: strings.modeUnlimitedIdleHint,
-            ),
-          ],
+          idleMode,
+          strings.modeUnlimitedIdleHint,
+          (ids, mode) => SetTorrentOptions(ids, idleMode: mode),
         ),
         const SizedBox(height: 10),
         GroupCard(

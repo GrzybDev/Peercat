@@ -269,10 +269,7 @@ class _DetailsPageState extends ConsumerState<DetailsPage> {
       DetailsTab.peers: peers.length,
     },
     PackageDetails(:final archives) => {
-      DetailsTab.links: switch (item.extras) {
-        PackageExtras(:final links) => links.length,
-        TorrentExtras() => 0,
-      },
+      DetailsTab.links: (item.extras as PackageExtras).links.length,
       DetailsTab.extraction: archives.length,
     },
     null => const {},

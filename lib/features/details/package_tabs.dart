@@ -24,11 +24,6 @@ import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/features/transfers/item_row.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
-List<HosterLink> _linksOf(DownloadItem item) => switch (item.extras) {
-  PackageExtras(:final links) => links,
-  TorrentExtras() => const [],
-};
-
 /// The numbers, actions and facts of a package of links.
 class PackageOverview extends ConsumerWidget {
   /// Creates the tab.
@@ -48,10 +43,9 @@ class PackageOverview extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final formats = Formats.of(context);
-    final links = _linksOf(item);
     final extras = item.extras as PackageExtras;
+    final links = extras.links;
     final actions = DetailsActions(ref, context);
-    final running = isRunning(item.state);
     final size = item.sizeBytes ?? 0;
     final done = item.doneBytes ?? 0;
     return ListView(
@@ -78,17 +72,7 @@ class PackageOverview extends ConsumerWidget {
         Row(
           mainAxisAlignment: .spaceAround,
           children: [
-            CircleAction(
-              icon: running
-                  ? Symbols.pause_rounded
-                  : Symbols.play_arrow_rounded,
-              label: running ? strings.actionPause : strings.actionResume,
-              onTap: () => unawaited(
-                running
-                    ? ItemActions(ref, context).pause([item.id])
-                    : ItemActions(ref, context).start([item.id]),
-              ),
-            ),
+            actions.pauseOrResume(item),
             CircleAction(
               icon: Symbols.toggle_off_rounded,
               label: strings.disable,
@@ -110,16 +94,7 @@ class PackageOverview extends ConsumerWidget {
                 ], (_) => ResetLinks([for (final l in links) l.id])),
               ),
             ),
-            CircleAction(
-              icon: Symbols.drive_file_move_rounded,
-              label: strings.move,
-              onTap: () => unawaited(actions.move(item)),
-            ),
-            CircleAction(
-              icon: Symbols.more_horiz_rounded,
-              label: strings.actionMore,
-              onTap: () => actions.more(item, details),
-            ),
+            ...actions.closingCircles(item, details),
           ],
         ),
         const SizedBox(height: 14),
@@ -233,19 +208,16 @@ class _PackageLinksState extends ConsumerState<PackageLinks> {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final text = Theme.of(context).textTheme;
-    final details = widget.details;
-    final links = switch (details) {
-      PackageDetails(:final item) => _linksOf(item),
-      _ => _linksOf(widget.item),
+    final extras = switch (widget.details) {
+      PackageDetails(:final item) => item.extras,
+      _ => widget.item.extras,
     };
+    final links = (extras as PackageExtras).links;
     final waiting = links.where((l) => l.waitUntil != null).toList();
     bool waits(HosterLink link) =>
         link.state != .finished && link.state != .downloading;
     final collected = widget.item.state == .collected;
-    final checking = switch (widget.item.extras) {
-      PackageExtras(:final checking) => checking,
-      TorrentExtras() => false,
-    };
+    final checking = (widget.item.extras as PackageExtras).checking;
     bool has(HosterLink link, LinkAvailability availability) =>
         link.availability == availability;
     // Before a start the links differ only in whether their files are there.

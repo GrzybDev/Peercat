@@ -10,6 +10,7 @@ import 'package:peercat/app/widgets/dialogs.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
+import 'package:peercat/features/details/details_widgets.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/transfers/item_actions.dart';
 import 'package:peercat/l10n/app_localizations.dart';
@@ -44,6 +45,41 @@ final class DetailsActions {
   final BuildContext context;
 
   ItemActions get _items => ItemActions(ref, context);
+
+  /// The round action that pauses an item or resumes it.
+  ///
+  /// [item] the item.
+  Widget pauseOrResume(DownloadItem item) {
+    final strings = AppLocalizations.of(context);
+    final running = isRunning(item.state);
+    return CircleAction(
+      icon: running ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
+      label: running ? strings.actionPause : strings.actionResume,
+      onTap: () => unawaited(
+        running ? _items.pause([item.id]) : _items.start([item.id]),
+      ),
+    );
+  }
+
+  /// The round actions at the end of every overview's row.
+  ///
+  /// [item] the item.
+  /// [details] its details, once fetched.
+  List<Widget> closingCircles(DownloadItem item, ItemDetails? details) {
+    final strings = AppLocalizations.of(context);
+    return [
+      CircleAction(
+        icon: Symbols.drive_file_move_rounded,
+        label: strings.move,
+        onTap: () => unawaited(move(item)),
+      ),
+      CircleAction(
+        icon: Symbols.more_horiz_rounded,
+        label: strings.actionMore,
+        onTap: () => more(item, details),
+      ),
+    ];
+  }
 
   /// Copies a torrent's magnet link.
   ///

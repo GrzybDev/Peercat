@@ -184,16 +184,7 @@ class CollectedOverview extends ConsumerWidget {
                   ),
                 ),
               ),
-              CircleAction(
-                icon: Symbols.drive_file_move_rounded,
-                label: strings.move,
-                onTap: () => unawaited(actions.move(item)),
-              ),
-              CircleAction(
-                icon: Symbols.more_horiz_rounded,
-                label: strings.actionMore,
-                onTap: () => actions.more(item, details),
-              ),
+              ...actions.closingCircles(item, details),
             ],
           ),
           const SizedBox(height: 14),

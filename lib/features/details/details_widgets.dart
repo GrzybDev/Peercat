@@ -65,40 +65,26 @@ class FactGrid extends StatelessWidget {
         rows.last.add(fact);
       }
     }
-    return Material(
-      color: colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.group),
-        side: BorderSide(color: colors.line),
-      ),
-      clipBehavior: .antiAlias,
-      child: Column(
-        children: [
-          for (final (index, row) in rows.indexed) ...[
-            if (index > 0) Divider(height: 1, thickness: 1, color: colors.line),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: .stretch,
-                children: [
-                  for (final (column, fact) in row.indexed) ...[
-                    if (column > 0)
-                      VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        color: colors.line,
-                      ),
-                    Expanded(child: _FactCell(fact)),
-                  ],
-                  if (row.length == 1 && !row.single.wide) ...[
+    return GroupCard(
+      children: [
+        for (final row in rows)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: .stretch,
+              children: [
+                for (final (column, fact) in row.indexed) ...[
+                  if (column > 0)
                     VerticalDivider(width: 1, thickness: 1, color: colors.line),
-                    const Expanded(child: SizedBox.shrink()),
-                  ],
+                  Expanded(child: _FactCell(fact)),
                 ],
-              ),
+                if (row.length == 1 && !row.single.wide) ...[
+                  VerticalDivider(width: 1, thickness: 1, color: colors.line),
+                  const Expanded(child: SizedBox.shrink()),
+                ],
+              ],
             ),
-          ],
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
