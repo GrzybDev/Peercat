@@ -8,6 +8,7 @@ import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/dialogs.dart';
 import 'package:peercat/app/widgets/monogram.dart';
+import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/app/widgets/turtle_icon.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/domain/capability.dart';
@@ -132,7 +133,7 @@ class _LimitsSheetState extends ConsumerState<_LimitsSheet> {
                 onChanged: (on) =>
                     each((_) => SetAlternativeSpeed(enabled: on), slow),
               ),
-            if (slowOn) _Note(strings.slowModeOverrides),
+            if (slowOn) TintedNote(strings.slowModeOverrides, accent: true),
             _LimitChoice(
               icon: Symbols.arrow_circle_down_rounded,
               iconColor: PeercatColors.of(context).down,
@@ -203,40 +204,6 @@ class _SlowModeCard extends StatelessWidget {
             : Text(strings.slowModeHint),
         value: on,
         onChanged: onChanged,
-      ),
-    );
-  }
-}
-
-class _Note extends StatelessWidget {
-  const new(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = PeercatColors.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.accentSoft,
-        borderRadius: BorderRadius.circular(Radii.tile),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          spacing: 10,
-          crossAxisAlignment: .start,
-          children: [
-            Icon(Symbols.info_rounded, size: 20, color: colors.accentText),
-            Expanded(
-              child: Text(
-                text,
-                style: Theme.of(context).textTheme.bodySmall!
-                    .copyWith(color: colors.accentText),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -576,14 +576,7 @@ class _Row extends ConsumerWidget {
                 : look.glyphLabel ?? look.label,
             busy: moving,
           ),
-          Expanded(
-            child: Text(
-              item.name,
-              maxLines: 1,
-              overflow: .ellipsis,
-              style: text.copyWith(fontWeight: .w500),
-            ),
-          ),
+          Expanded(child: _left(item.name, text.copyWith(fontWeight: .w500))),
         ],
       ),
       .server => Row(
@@ -591,14 +584,7 @@ class _Row extends ConsumerWidget {
         children: [
           if (profile != null) ...[
             Monogram(profile, size: 15),
-            Expanded(
-              child: Text(
-                profile.name,
-                maxLines: 1,
-                overflow: .ellipsis,
-                style: text,
-              ),
-            ),
+            Expanded(child: _left(profile.name, text)),
           ],
         ],
       ),
@@ -631,13 +617,11 @@ class _Row extends ConsumerWidget {
           ),
         ],
       ),
-      .state when moving => Text(
+      .state when moving => _left(
         strings.stateMoving,
-        maxLines: 1,
-        overflow: .ellipsis,
-        style: text.copyWith(color: colors.muted),
+        text.copyWith(color: colors.muted),
       ),
-      .state => Text(
+      .state => _left(
         [
           look.label,
           look.lead,
@@ -649,9 +633,7 @@ class _Row extends ConsumerWidget {
           else if (item.state != .collected)
             look.details,
         ].where((part) => part.isNotEmpty).join(' · '),
-        maxLines: 1,
-        overflow: .ellipsis,
-        style: text.copyWith(color: look.labelColor),
+        text.copyWith(color: look.labelColor),
       ),
       .seeds => _right(
         torrent == null ? '' : '${torrent.peersSendingToUs}',
@@ -688,24 +670,9 @@ class _Row extends ConsumerWidget {
         torrent == null ? '' : '${torrent.queuePosition + 1}',
         muted,
       ),
-      .labels => Text(
-        item.labels.join(', '),
-        maxLines: 1,
-        overflow: .ellipsis,
-        style: muted,
-      ),
-      .folder => Text(
-        item.savePath ?? '',
-        maxLines: 1,
-        overflow: .ellipsis,
-        style: muted,
-      ),
-      .tracker => Text(
-        hostsOf(item).join(', '),
-        maxLines: 1,
-        overflow: .ellipsis,
-        style: muted,
-      ),
+      .labels => _left(item.labels.join(', '), muted),
+      .folder => _left(item.savePath ?? '', muted),
+      .tracker => _left(hostsOf(item).join(', '), muted),
     };
     return Opacity(
       opacity: removing ? 0.45 : 1,
@@ -733,6 +700,9 @@ class _Row extends ConsumerWidget {
       ),
     );
   }
+
+  static Widget _left(String value, TextStyle style) =>
+      Text(value, maxLines: 1, overflow: .ellipsis, style: style);
 
   static Widget _right(String value, TextStyle style) =>
       Text(value, textAlign: .end, maxLines: 1, overflow: .clip, style: style);

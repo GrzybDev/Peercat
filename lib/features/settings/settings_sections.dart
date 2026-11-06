@@ -129,7 +129,7 @@ class RefreshSettings extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: 16),
-        _Note(strings.refreshNote),
+        TintedNote(strings.refreshNote),
       ],
     );
   }
@@ -390,7 +390,7 @@ class _AssociationsSettingsState extends ConsumerState<AssociationsSettings> {
       spacing: Spacing.cardGap,
       children: [
         const SizedBox(height: 4),
-        _Note(switch (defaultTargetPlatform) {
+        TintedNote(switch (defaultTargetPlatform) {
           _ when associations == null => strings.associationsPhoneNote,
           .linux => strings.associationsLinuxNote,
           _ => strings.associationsWindowsNote,
@@ -712,7 +712,7 @@ class _ComputerSettingsState extends ConsumerState<ComputerSettings> {
                   ? const SizedBox(width: double.infinity)
                   : Padding(
                       padding: const EdgeInsets.only(top: 10),
-                      child: _Note(strings.noTrayNote, accent: true),
+                      child: TintedNote(strings.noTrayNote, accent: true),
                     ),
             ),
           ),
@@ -920,42 +920,6 @@ class CloseChoice extends StatelessWidget {
           subtitle: strings.closeQuitHint,
         ),
       ],
-    );
-  }
-}
-
-class _Note extends StatelessWidget {
-  const new(this.text, {this.accent = false});
-
-  final String text;
-  final bool accent;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = PeercatColors.of(context);
-    final color = accent ? colors.accentText : colors.ink2;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: accent ? colors.accentSoft : colors.sunk,
-        borderRadius: BorderRadius.circular(Radii.tile),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          spacing: 10,
-          crossAxisAlignment: .start,
-          children: [
-            Icon(Symbols.info_rounded, size: 20, color: color),
-            Expanded(
-              child: Text(
-                text,
-                style: Theme.of(context).textTheme.bodySmall!
-                    .copyWith(color: color),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

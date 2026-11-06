@@ -311,45 +311,20 @@ class _RouteRow extends StatelessWidget {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final text = Theme.of(context).textTheme;
+    final (:name, :icon) = routeLook(strings, route.kind);
     final kind = route.relay
         ? strings.routeRelay
         : route.direct
         ? strings.routeDirect
-        : switch (route.kind) {
-            .lan => strings.routeLan,
-            .vpn => strings.routeVpn,
-            .internet => strings.routeInternet,
-          };
+        : name;
     return Padding(
       padding: const EdgeInsets.only(right: 8, bottom: 8),
       child: Row(
         spacing: 10,
         children: [
-          Container(
-            width: 22,
-            height: 22,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: inUse ? colors.accent : colors.sunk,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              '$number',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: inUse ? colors.onAccent : colors.ink2,
-              ),
-            ),
-          ),
+          NumberSquare(number, active: inUse),
           Icon(
-            route.relay
-                ? Symbols.hub_rounded
-                : switch (route.kind) {
-                    .lan => Symbols.lan_rounded,
-                    .vpn => Symbols.vpn_lock_rounded,
-                    .internet => Symbols.public_rounded,
-                  },
+            route.relay ? Symbols.hub_rounded : icon,
             size: 20,
             color: colors.ink2,
           ),

@@ -225,11 +225,7 @@ class _StepTile extends StatelessWidget {
     if (address == null || address.host == myJDownloaderServer.host) {
       return strings.probeRouteRelay;
     }
-    return strings.probeRouteDirect(switch (routeOf(address)) {
-      .lan => strings.routeLan,
-      .vpn => strings.routeVpn,
-      .internet => strings.routeInternet,
-    });
+    return strings.probeRouteDirect(routeLook(strings, routeOf(address)).name);
   }
 }
 
@@ -247,18 +243,14 @@ class _OfferedAddress extends StatelessWidget {
     final colors = PeercatColors.of(context);
     final reached = check.reached != null;
     final outOfReach = !reached && _insideItsMachine(check.host);
-    final (label, icon) = outOfReach
-        ? (strings.routeContainer, Symbols.deployed_code_rounded)
-        : switch (routeOf(Uri(host: check.host))) {
-            .lan => (strings.routeLan, Symbols.lan_rounded),
-            .vpn => (strings.routeVpn, Symbols.vpn_lock_rounded),
-            .internet => (strings.routeInternet, Symbols.public_rounded),
-          };
+    final (:name, :icon) = outOfReach
+        ? (name: strings.routeContainer, icon: Symbols.deployed_code_rounded)
+        : routeLook(strings, routeOf(Uri(host: check.host)));
     final host = check.host.contains(':') ? '[${check.host}]' : check.host;
     return Row(
       spacing: 8,
       children: [
-        StatusPill(label, icon: icon, tone: reached ? .good : .neutral),
+        StatusPill(name, icon: icon, tone: reached ? .good : .neutral),
         // Room for the longest IPv4 address with its port, so that the
         // result wraps first; a long IPv6 address wraps too.
         ConstrainedBox(
@@ -297,6 +289,19 @@ class _OfferedAddress extends StatelessWidget {
         (ip.type == InternetAddressType.IPv4 && a == 172 && b >= 17 && b < 32);
   }
 }
+
+/// The name and icon of a kind of route.
+///
+/// [strings] the texts of the user's language.
+/// [route] the route.
+({String name, IconData icon}) routeLook(
+  AppLocalizations strings,
+  AddressRoute route,
+) => switch (route) {
+  .lan => (name: strings.routeLan, icon: Symbols.lan_rounded),
+  .vpn => (name: strings.routeVpn, icon: Symbols.vpn_lock_rounded),
+  .internet => (name: strings.routeInternet, icon: Symbols.public_rounded),
+};
 
 /// The name of a kind of program.
 ///

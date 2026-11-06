@@ -73,22 +73,7 @@ class PathMappingSettings extends ConsumerWidget {
               ),
           ],
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-          child: Row(
-            crossAxisAlignment: .start,
-            spacing: 8,
-            children: [
-              Icon(Symbols.info_rounded, size: 16, color: colors.ink2),
-              Expanded(
-                child: Text(
-                  strings.pathMappingsNote,
-                  style: text.bodySmall!.copyWith(color: colors.ink2),
-                ),
-              ),
-            ],
-          ),
-        ),
+        SettingsNote(strings.pathMappingsNote, color: colors.ink2),
       ],
     );
   }

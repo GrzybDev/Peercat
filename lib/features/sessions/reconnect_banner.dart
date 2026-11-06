@@ -10,6 +10,7 @@ import 'package:peercat/core/format.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
+import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/sessions/session.dart';
 import 'package:peercat/features/sessions/ticking.dart';
 import 'package:peercat/l10n/app_localizations.dart';
@@ -244,7 +245,7 @@ class _RouteChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
+    final (:name, :icon) = routeLook(AppLocalizations.of(context), route.kind);
     final colors = PeercatColors.of(context);
     final trying = state == RouteState.trying;
     final failed = state == RouteState.failed;
@@ -261,16 +262,12 @@ class _RouteChip extends StatelessWidget {
         spacing: 6,
         children: [
           Icon(
-            switch (route.kind) {
-              .lan => Symbols.lan_rounded,
-              .vpn => Symbols.vpn_lock_rounded,
-              .internet => Symbols.public_rounded,
-            },
+            icon,
             size: 16,
             color: failed ? color.withValues(alpha: 0.6) : color,
           ),
           Text(
-            route.name(strings),
+            name,
             style: Theme.of(context).textTheme.labelMedium!.copyWith(
               color: failed ? color.withValues(alpha: 0.6) : color,
               fontWeight: .w700,

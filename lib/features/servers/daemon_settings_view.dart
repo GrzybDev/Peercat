@@ -1785,39 +1785,6 @@ class PathField extends StatelessWidget {
       path.startsWith('/') || RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path);
 }
 
-/// A note under a group of settings.
-class SettingsNote extends StatelessWidget {
-  /// Creates the note.
-  ///
-  /// [text] the note.
-  const new(this.text, {super.key});
-
-  /// The note.
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = PeercatColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-      child: Row(
-        crossAxisAlignment: .start,
-        spacing: 8,
-        children: [
-          Icon(Symbols.info_rounded, size: 16, color: colors.muted),
-          Expanded(
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.bodySmall!
-                  .copyWith(color: colors.muted),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 String _dayName(AppLocalizations strings, int weekday) => switch (weekday) {
   DateTime.monday => strings.dayMonday,
   DateTime.tuesday => strings.dayTuesday,

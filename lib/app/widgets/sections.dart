@@ -258,6 +258,43 @@ class GroupCard extends StatelessWidget {
   }
 }
 
+/// The number of an address in the order they are tried.
+class NumberSquare extends StatelessWidget {
+  /// Creates the square.
+  ///
+  /// [number] the number.
+  /// [active] whether it is drawn in the accent.
+  const new(this.number, {required this.active, super.key});
+
+  /// The number.
+  final int number;
+
+  /// Whether it is drawn in the accent.
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = PeercatColors.of(context);
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: active ? colors.accent : colors.sunk,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        '$number',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: active ? colors.onAccent : colors.ink2,
+        ),
+      ),
+    );
+  }
+}
+
 /// A title with a muted line under it, as in app bars.
 class BarTitle extends StatelessWidget {
   /// Creates the title.
@@ -285,6 +322,87 @@ class BarTitle extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// A note on a tinted background.
+class TintedNote extends StatelessWidget {
+  /// Creates the note.
+  ///
+  /// [text] the note.
+  /// [accent] whether it is tinted by the accent rather than plain.
+  const new(this.text, {this.accent = false, super.key});
+
+  /// The note.
+  final String text;
+
+  /// Whether it is tinted by the accent rather than plain.
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = PeercatColors.of(context);
+    final color = accent ? colors.accentText : colors.ink2;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: accent ? colors.accentSoft : colors.sunk,
+        borderRadius: BorderRadius.circular(Radii.tile),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          spacing: 10,
+          crossAxisAlignment: .start,
+          children: [
+            Icon(Symbols.info_rounded, size: 20, color: color),
+            Expanded(
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.bodySmall!
+                    .copyWith(color: color),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A note under a group of settings.
+class SettingsNote extends StatelessWidget {
+  /// Creates the note.
+  ///
+  /// [text] the note.
+  /// [color] the colour of the icon and the text, muted by default.
+  const new(this.text, {this.color, super.key});
+
+  /// The note.
+  final String text;
+
+  /// The colour of the icon and the text.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = this.color ?? PeercatColors.of(context).muted;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+      child: Row(
+        crossAxisAlignment: .start,
+        spacing: 8,
+        children: [
+          Icon(Symbols.info_rounded, size: 16, color: color),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodySmall!
+                  .copyWith(color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The tone of a [StatusPill].

@@ -401,7 +401,7 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
                 hintText: local ? '127.0.0.1:3128' : '192.168.1.20:9091',
                 prefixIcon: Padding(
                   padding: const EdgeInsets.all(12),
-                  child: _AddressNumber(index + 1),
+                  child: NumberSquare(index + 1, active: index == 0),
                 ),
                 suffixIcon: index == 0
                     ? null
@@ -920,34 +920,6 @@ class _Label extends StatelessWidget {
           .copyWith(color: PeercatColors.of(context).ink2, fontWeight: .w600),
     ),
   );
-}
-
-class _AddressNumber extends StatelessWidget {
-  const new(this.number);
-
-  final int number;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = PeercatColors.of(context);
-    return Container(
-      width: 22,
-      height: 22,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: number == 1 ? colors.accent : colors.sunk,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        '$number',
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
-          color: number == 1 ? colors.onAccent : colors.ink2,
-        ),
-      ),
-    );
-  }
 }
 
 class _ColorPicker extends StatelessWidget {
