@@ -91,6 +91,7 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
   bool _passwordKept = false;
 
   ConnectionTest? _test;
+  late ServerConnection _tested;
   MyJDownloaderSignIn? _signIn;
   final _devices = <String>{};
   bool _preferDirect = true;
@@ -533,6 +534,7 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
   void _startTest() {
     final connection = _draftConnection();
     if (connection == null) return;
+    _tested = connection;
     final address = switch (connection) {
       TransmissionConnection(:final addresses) => addresses.first,
       JDownloaderLocalConnection(:final address) => address,
@@ -609,9 +611,9 @@ class _ServerWizardState extends ConsumerState<ServerWizard> {
   }
 
   Future<void> _saveConnection() async {
-    final connection = _draftConnection();
+    final connection = _tested;
     final test = _test;
-    if (connection == null || test == null) return;
+    if (test == null) return;
     final pinned = test.pinned;
     final id = _editing?.id ?? _newId();
     final profile = ServerProfile(
