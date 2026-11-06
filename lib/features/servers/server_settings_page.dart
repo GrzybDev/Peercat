@@ -10,6 +10,7 @@ import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
+import 'package:peercat/app/widgets/side_parts.dart';
 import 'package:peercat/app/widgets/turtle_icon.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/data/preferences.dart';
@@ -160,11 +161,36 @@ class ServerSettingsPage extends ConsumerWidget {
         // server is away.
         child: switch (settings) {
           AsyncError(:final error) => _Unavailable(id: id, error: error),
-          AsyncValue(:final ServerSettings value) when desktop => _DesktopParts(
-            id: id,
-            settings: value,
-            part: part,
-          ),
+          AsyncValue(:final ServerSettings value) when desktop =>
+            SideParts<SettingsPart>(
+              initial: part ?? SettingsPart.of(value).first,
+              parts: [
+                for (final entry in SettingsPart.of(value))
+                  (entry, entry.icon(size: 20), entry.title(strings)),
+              ],
+              builder: (part) => [
+                const SizedBox(height: 12),
+                const SharedSettingsNote(),
+                PartBody(id: id, settings: value, part: part),
+              ],
+              below: [
+                const Divider(),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Symbols.edit_rounded, size: 20),
+                  title: Text(strings.serverConnectionAndLook),
+                  trailing: const Icon(Symbols.arrow_outward_rounded, size: 16),
+                  onTap: () => context.go('/servers/$id/edit'),
+                ),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Symbols.monitoring_rounded, size: 20),
+                  title: Text(strings.serverStats),
+                  trailing: const Icon(Symbols.arrow_outward_rounded, size: 16),
+                  onTap: () => context.go('/stats/servers/$id'),
+                ),
+              ],
+            ),
           AsyncValue(:final ServerSettings value) => ListView(
             key: ValueKey(part),
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -303,110 +329,6 @@ class SharedSettingsNote extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-// On a desktop the parts switch in place, without a page transition.
-class _DesktopParts extends StatefulWidget {
-  const new({required this.id, required this.settings, required this.part});
-
-  final String id;
-  final ServerSettings settings;
-  final SettingsPart? part;
-
-  @override
-  State<_DesktopParts> createState() => _DesktopPartsState();
-}
-
-class _DesktopPartsState extends State<_DesktopParts> {
-  late SettingsPart _part =
-      widget.part ?? SettingsPart.of(widget.settings).first;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    final colors = PeercatColors.of(context);
-    final text = Theme.of(context).textTheme;
-    final parts = SettingsPart.of(widget.settings);
-    final part = parts.contains(_part) ? _part : parts.first;
-    return Row(
-      crossAxisAlignment: .stretch,
-      children: [
-        Material(
-          color: colors.surface,
-          child: SizedBox(
-            width: 248,
-            child: ListView(
-              padding: const EdgeInsets.all(10),
-              children: [
-                for (final entry in parts)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: ListTile(
-                      dense: true,
-                      selected: entry == part,
-                      selectedTileColor: colors.accentSoft,
-                      selectedColor: colors.accentText,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(Radii.field),
-                      ),
-                      leading: entry.icon(size: 20),
-                      title: Text(entry.title(strings)),
-                      onTap: () => setState(() => _part = entry),
-                    ),
-                  ),
-                const Divider(),
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Symbols.edit_rounded, size: 20),
-                  title: Text(strings.serverConnectionAndLook),
-                  trailing: const Icon(Symbols.arrow_outward_rounded, size: 16),
-                  onTap: () => context.go('/servers/${widget.id}/edit'),
-                ),
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Symbols.monitoring_rounded, size: 20),
-                  title: Text(strings.serverStats),
-                  trailing: const Icon(Symbols.arrow_outward_rounded, size: 16),
-                  onTap: () => context.go('/stats/servers/${widget.id}'),
-                ),
-              ],
-            ),
-          ),
-        ),
-        VerticalDivider(width: 1, thickness: 1, color: colors.line),
-        Expanded(
-          child: AnimatedSwitcher(
-            duration: motion(context, Motion.toggle * 2),
-            child: ListView(
-              key: ValueKey(part),
-              padding: const EdgeInsets.fromLTRB(28, 22, 28, 28),
-              children: [
-                Align(
-                  alignment: AlignmentDirectional.topStart,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
-                    child: Column(
-                      crossAxisAlignment: .stretch,
-                      children: [
-                        Text(part.title(strings), style: text.headlineSmall),
-                        const SizedBox(height: 12),
-                        const SharedSettingsNote(),
-                        PartBody(
-                          id: widget.id,
-                          settings: widget.settings,
-                          part: part,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

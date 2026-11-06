@@ -11,8 +11,8 @@ import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/cat_logo.dart';
 import 'package:peercat/app/widgets/choice_tiles.dart';
-import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
+import 'package:peercat/app/widgets/side_parts.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/features/dashboard/customize_sheet.dart';
@@ -100,7 +100,32 @@ class SettingsPage extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     final section = this.section;
     if (AppLayout.of(context).isDesktop) {
-      return _DesktopSettings(section: section ?? .appearance);
+      return Scaffold(
+        body: SideParts<SettingsSection>(
+          title: strings.navSettings,
+          initial: section ?? .appearance,
+          parts: [
+            for (final entry in SettingsSection.available)
+              (entry, Icon(entry.icon, size: 20), entry.title(strings)),
+          ],
+          builder: (section) => [section.body],
+          below: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: ListTile(
+                dense: true,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Radii.field),
+                ),
+                leading: const Icon(Symbols.dns_rounded, size: 20),
+                title: Text(strings.navServers),
+                trailing: const Icon(Symbols.arrow_outward_rounded, size: 16),
+                onTap: () => context.go('/servers'),
+              ),
+            ),
+          ],
+        ),
+      );
     }
     return Scaffold(
       appBar: AppBar(
@@ -167,109 +192,6 @@ Widget _adSection(String title, List<Widget> rows) => Column(
     GroupCard(children: rows),
   ],
 );
-
-// On a desktop the parts switch in place, without a page transition.
-class _DesktopSettings extends StatefulWidget {
-  const new({required this.section});
-
-  final SettingsSection section;
-
-  @override
-  State<_DesktopSettings> createState() => _DesktopSettingsState();
-}
-
-class _DesktopSettingsState extends State<_DesktopSettings> {
-  late SettingsSection _section = widget.section;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    final colors = PeercatColors.of(context);
-    final text = Theme.of(context).textTheme;
-    return Scaffold(
-      body: Row(
-        crossAxisAlignment: .stretch,
-        children: [
-          Material(
-            color: colors.surface,
-            child: SizedBox(
-              width: 248,
-              child: ListView(
-                padding: const EdgeInsets.all(10),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
-                    child: Text(strings.navSettings, style: text.titleLarge),
-                  ),
-                  for (final entry in SettingsSection.available)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: ListTile(
-                        dense: true,
-                        selected: entry == _section,
-                        selectedTileColor: colors.accentSoft,
-                        selectedColor: colors.accentText,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(Radii.field),
-                        ),
-                        leading: Icon(entry.icon, size: 20),
-                        title: Text(entry.title(strings)),
-                        onTap: () => setState(() => _section = entry),
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: ListTile(
-                      dense: true,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(Radii.field),
-                      ),
-                      leading: const Icon(Symbols.dns_rounded, size: 20),
-                      title: Text(strings.navServers),
-                      trailing: const Icon(
-                        Symbols.arrow_outward_rounded,
-                        size: 16,
-                      ),
-                      onTap: () => context.go('/servers'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          VerticalDivider(width: 1, thickness: 1, color: colors.line),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: motion(context, Motion.toggle * 2),
-              child: ListView(
-                key: ValueKey(_section),
-                padding: const EdgeInsets.fromLTRB(28, 22, 28, 28),
-                children: [
-                  Align(
-                    alignment: AlignmentDirectional.topStart,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: Column(
-                        crossAxisAlignment: .stretch,
-                        children: [
-                          Text(
-                            _section.title(strings),
-                            style: text.headlineSmall,
-                          ),
-                          _section.body,
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 /// Theme, language, the dashboard, numbers and dates.
 class AppearanceSettings extends ConsumerWidget {
