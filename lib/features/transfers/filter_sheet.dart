@@ -321,8 +321,7 @@ class _SortPanel extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final settings = ref.watch(settingsProvider);
-    void update(AppSettings Function(AppSettings s) change) =>
-        ref.read(settingsProvider.notifier).update(change);
+    final update = ref.read(settingsProvider.notifier).update;
     final keys = {
       SortKey.attention: strings.sortAttention,
       SortKey.name: strings.sortName,

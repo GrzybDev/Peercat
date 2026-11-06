@@ -11,6 +11,7 @@ import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/motion.dart';
+import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/app/widgets/turtle_icon.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/data/app_settings.dart';
@@ -41,8 +42,6 @@ class TransfersPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
-    final colors = PeercatColors.of(context);
-    final text = Theme.of(context).textTheme;
     final formats = Formats.of(context);
     final listing = ref.watch(listingProvider(null));
     final totals = ref.watch(totalsProvider);
@@ -61,16 +60,7 @@ class TransfersPage extends ConsumerWidget {
       scope: null,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: Column(
-          crossAxisAlignment: .start,
-          children: [
-            Text(strings.navTransfers),
-            Text(
-              subtitle,
-              style: text.bodySmall!.copyWith(color: colors.muted),
-            ),
-          ],
-        ),
+        title: BarTitle(strings.navTransfers, subtitle: subtitle),
         actions: [
           if (AppLayout.of(context).isDesktop) const _ViewToggle(),
           IconButton(
@@ -314,8 +304,7 @@ class _TableMode extends ConsumerWidget {
       ),
     );
     final actions = TableActions(ref, context);
-    void update(AppSettings Function(AppSettings s) change) =>
-        ref.read(settingsProvider.notifier).update(change);
+    final update = ref.read(settingsProvider.notifier).update;
     // A button the chosen items rule out is greyed, and its tip says why.
     Widget button(
       IconData icon,

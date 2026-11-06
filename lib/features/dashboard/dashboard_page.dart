@@ -382,29 +382,16 @@ class _Legend extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
-    final style = Theme.of(context).textTheme.bodySmall!
-        .copyWith(color: colors.muted);
-    Widget key(Color color, String label) => Row(
-      mainAxisSize: .min,
-      spacing: 5,
-      children: [
-        Container(
-          width: 12,
-          height: 3,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        Text(label, style: style),
-      ],
-    );
-    return Wrap(
-      spacing: 10,
-      children: [
-        key(colors.down, strings.legendDownload),
-        key(colors.up, strings.legendUpload),
-      ],
+    return DefaultTextStyle(
+      style: Theme.of(context).textTheme.bodySmall!
+          .copyWith(color: colors.muted),
+      child: Wrap(
+        spacing: 10,
+        children: [
+          LegendKey(color: colors.down, label: strings.legendDownload),
+          LegendKey(color: colors.up, label: strings.legendUpload),
+        ],
+      ),
     );
   }
 }

@@ -18,6 +18,53 @@ String spanLabel(AppLocalizations strings, Duration span) => span.inHours > 0
     ? strings.chartSpanHours(span.inHours)
     : strings.chartSpanMinutes(span.inMinutes);
 
+/// A line of a chart's legend with what it stands for.
+class LegendKey extends StatelessWidget {
+  /// Creates the key.
+  ///
+  /// [color] the line's colour.
+  /// [label] what the line stands for.
+  /// [dashed] whether the line is dashed.
+  const new({
+    required this.color,
+    required this.label,
+    this.dashed = false,
+    super.key,
+  });
+
+  /// The line's colour.
+  final Color color;
+
+  /// What the line stands for.
+  final String label;
+
+  /// Whether the line is dashed.
+  final bool dashed;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: .min,
+    spacing: 5,
+    children: [
+      Row(
+        spacing: 2,
+        children: [
+          for (var i = 0; i < (dashed ? 2 : 1); i++)
+            Container(
+              width: dashed ? 5 : 12,
+              height: 3,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+        ],
+      ),
+      Text(label),
+    ],
+  );
+}
+
 /// The speeds of one or more servers over the recent past: download above
 /// the axis, upload below it.
 ///

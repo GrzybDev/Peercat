@@ -217,23 +217,18 @@ class _Title extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
-    final colors = PeercatColors.of(context);
-    final text = Theme.of(context).textTheme;
     final name = ref.watch(
       profilesProvider.select(
         (profiles) => profiles.firstWhereOrNull((p) => p.id == id)?.name,
       ),
     );
     final info = ref.watch(sessionProvider(id).select((s) => s.info));
-    return Column(
-      crossAxisAlignment: .start,
-      children: [
-        Text(title),
-        Text(
-          [?name, if (info != null) programVersion(strings, info)].join(' · '),
-          style: text.bodySmall!.copyWith(color: colors.muted),
-        ),
-      ],
+    return BarTitle(
+      title,
+      subtitle: [
+        ?name,
+        if (info != null) programVersion(strings, info),
+      ].join(' · '),
     );
   }
 }

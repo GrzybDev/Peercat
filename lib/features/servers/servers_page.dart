@@ -33,8 +33,6 @@ class ServersPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
-    final colors = PeercatColors.of(context);
-    final text = Theme.of(context).textTheme;
     final profiles = ref.watch(profilesProvider);
     final totals = ref.watch(totalsProvider);
     final phone = AppLayout.of(context) == .phone;
@@ -57,16 +55,11 @@ class ServersPage extends ConsumerWidget {
             ),
           const SizedBox(width: 4),
         ],
-        title: Column(
-          crossAxisAlignment: .start,
-          children: [
-            Text(strings.navServers),
-            Text(
+        title: BarTitle(
+          strings.navServers,
+          subtitle:
               '${strings.serverCount(totals.servers)} · '
               '${strings.connectedOf(totals.connected, totals.servers)}',
-              style: text.bodySmall!.copyWith(color: colors.muted),
-            ),
-          ],
         ),
       ),
       body: _Centered(

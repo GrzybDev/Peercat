@@ -258,6 +258,35 @@ class GroupCard extends StatelessWidget {
   }
 }
 
+/// A title with a muted line under it, as in app bars.
+class BarTitle extends StatelessWidget {
+  /// Creates the title.
+  ///
+  /// [title] the title.
+  /// [subtitle] the line under it, if any.
+  const new(this.title, {this.subtitle, super.key});
+
+  /// The title.
+  final String title;
+
+  /// The line under it, if any.
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: .start,
+    children: [
+      Text(title),
+      if (subtitle case final subtitle?)
+        Text(
+          subtitle,
+          style: Theme.of(context).textTheme.bodySmall!
+              .copyWith(color: PeercatColors.of(context).muted),
+        ),
+    ],
+  );
+}
+
 /// The tone of a [StatusPill].
 enum PillTone {
   /// Plain, as "connected": the green icon carries the meaning.

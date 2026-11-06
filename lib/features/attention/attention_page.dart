@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/entering.dart';
+import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/features/attention/attention.dart';
 import 'package:peercat/features/attention/attention_tile.dart';
 import 'package:peercat/l10n/app_localizations.dart';
@@ -49,16 +50,11 @@ class _AttentionPageState extends ConsumerState<AttentionPage> {
           onPressed: () => context.canPop() ? context.pop() : context.go('/'),
           icon: const Icon(Symbols.arrow_back_rounded),
         ),
-        title: Column(
-          crossAxisAlignment: .start,
-          children: [
-            Text(strings.sectionAttention),
-            Text(
+        title: BarTitle(
+          strings.sectionAttention,
+          subtitle:
               '${strings.itemCount(entries.length)} · '
               '${strings.serverCount(servers)}',
-              style: text.bodySmall!.copyWith(color: colors.muted),
-            ),
-          ],
         ),
       ),
       body: Column(

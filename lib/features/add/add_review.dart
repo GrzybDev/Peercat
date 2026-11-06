@@ -853,9 +853,7 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
             );
           },
           chosen: torrent.files.length - _draft.unwanted.length,
-          onAll: () {
-            _update(() => _draft.unwanted = const {});
-          },
+          onAll: () => _update(() => _draft.unwanted = const {}),
           title: strings.filesOverline,
         ),
       if ((group, check) case (final LinksGroup group, final check?))
@@ -881,9 +879,7 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
             );
           },
           chosen: _draft.linkCount(null),
-          onAll: () {
-            _update(() => _draft.skipped = const {});
-          },
+          onAll: () => _update(() => _draft.skipped = const {}),
           title: strings.linksOverline,
         ),
     ];

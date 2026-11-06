@@ -175,69 +175,46 @@ class QuickFilters extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     final filter = ref.watch(transferFilterProvider);
     final notifier = ref.read(transferFilterProvider.notifier);
-    final chips = <Widget>[];
-    if (filter.count > 0) {
-      for (final state in filter.states) {
-        chips.add(
+    final chips = [
+      if (filter.count > 0) ...[
+        for (final state in filter.states)
           _RemovableChip(
             label: stateFilterName(strings, state),
             onRemove: () => notifier.toggleState(state),
           ),
-        );
-      }
-      for (final label in filter.labels) {
-        chips.add(
+        for (final label in filter.labels)
           _RemovableChip(
             icon: Symbols.sell_rounded,
             label: label.isEmpty ? strings.noLabel : label,
             onRemove: () => notifier.toggleLabel(label),
           ),
-        );
-      }
-      for (final host in filter.hosts) {
-        chips.add(
+        for (final host in filter.hosts)
           _RemovableChip(
             label: host,
             onRemove: () => notifier.toggleHost(host),
           ),
-        );
-      }
-      for (final kind in filter.kinds) {
-        chips.add(
+        for (final kind in filter.kinds)
           _RemovableChip(
             label: kind == .torrent ? strings.kindTorrent : strings.kindHosting,
             onRemove: () => notifier.toggleKind(kind),
           ),
-        );
-      }
-      if (filter.folders.isNotEmpty) {
-        chips.add(
+        if (filter.folders.isNotEmpty)
           _RemovableChip(
             icon: Symbols.folder_rounded,
             label: '${filter.folders.length}',
-            onRemove: () {
-              filter.folders.forEach(notifier.toggleFolder);
-            },
+            onRemove: () => filter.folders.forEach(notifier.toggleFolder),
           ),
-        );
-      }
-      if (filter.servers.isNotEmpty && scope == null) {
-        final names = [
-          for (final profile in ref.watch(profilesProvider))
-            if (filter.servers.contains(profile.id)) profile.name,
-        ];
-        chips.add(
+        if (filter.servers.isNotEmpty && scope == null)
           _RemovableChip(
-            label: names.join(', '),
-            onRemove: () {
-              filter.servers.forEach(notifier.toggleServer);
-            },
+            label: [
+              for (final profile in ref.watch(profilesProvider))
+                if (filter.servers.contains(profile.id)) profile.name,
+            ].join(', '),
+            onRemove: () => filter.servers.forEach(notifier.toggleServer),
           ),
-        );
-      }
-    } else if (scope == null) {
-      chips.addAll(_serverPills(context, ref, filter));
-    }
+      ] else if (scope == null)
+        ..._serverPills(context, ref, filter),
+    ];
     if (chips.isEmpty) return const SizedBox.shrink();
     return SizedBox(
       height: 48,

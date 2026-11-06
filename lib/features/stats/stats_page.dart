@@ -270,10 +270,10 @@ class _ChartPanel extends ConsumerWidget {
               Wrap(
                 spacing: 12,
                 children: [
-                  _Key(color: colors.down, label: strings.legendDownload),
-                  _Key(color: colors.up, label: strings.legendUpload),
+                  LegendKey(color: colors.down, label: strings.legendDownload),
+                  LegendKey(color: colors.up, label: strings.legendUpload),
                   if (uploadLimit != null)
-                    _Key(
+                    LegendKey(
                       color: colors.up,
                       label: strings.legendLimit,
                       dashed: true,
@@ -297,37 +297,6 @@ class _ChartPanel extends ConsumerWidget {
       ],
     );
   }
-}
-
-class _Key extends StatelessWidget {
-  const new({required this.color, required this.label, this.dashed = false});
-
-  final Color color;
-  final String label;
-  final bool dashed;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: .min,
-    spacing: 5,
-    children: [
-      Row(
-        spacing: 2,
-        children: [
-          for (var i = 0; i < (dashed ? 2 : 1); i++)
-            Container(
-              width: dashed ? 5 : 12,
-              height: 3,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-        ],
-      ),
-      Text(label),
-    ],
-  );
 }
 
 /// The total speeds split into the servers' shares, in their colours.
@@ -521,8 +490,8 @@ class _ServerStatsPageState extends ConsumerState<ServerStatsPage> {
     final info = current?.$2.info;
     return Scaffold(
       appBar: AppBar(
-        title: _Title(
-          title: strings.serverStats,
+        title: BarTitle(
+          strings.serverStats,
           subtitle: info == null
               ? null
               : '${current!.$1.name} · ${info.version}',
@@ -592,31 +561,6 @@ class _ServerStatsBody extends ConsumerWidget {
         ),
         Overline(strings.downloadedPerHour, note: strings.lastDay),
         _HourlyBars(serverId: current.$1.id),
-      ],
-    );
-  }
-}
-
-class _Title extends StatelessWidget {
-  const new({required this.title, this.subtitle});
-
-  final String title;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = PeercatColors.of(context);
-    final subtitle = this.subtitle;
-    return Column(
-      crossAxisAlignment: .start,
-      children: [
-        Text(title),
-        if (subtitle != null)
-          Text(
-            subtitle,
-            style: Theme.of(context).textTheme.bodySmall!
-                .copyWith(color: colors.muted),
-          ),
       ],
     );
   }
