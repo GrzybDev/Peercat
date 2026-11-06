@@ -71,6 +71,17 @@ enum SettingsSection {
     .computer => strings.settingsComputer,
     .about => strings.settingsAbout,
   };
+
+  /// The section's settings.
+  Widget get body => switch (this) {
+    .appearance => const AppearanceSettings(),
+    .notifications => const NotificationSettings(),
+    .refresh => const RefreshSettings(),
+    .adding => const AddingSettings(),
+    .associations => const AssociationsSettings(),
+    .computer => const ComputerSettings(),
+    .about => const AboutSettings(),
+  };
 }
 
 /// The settings; on a phone a list that opens each part, on a desktop the
@@ -91,41 +102,40 @@ class SettingsPage extends ConsumerWidget {
     if (AppLayout.of(context).isDesktop) {
       return _DesktopSettings(section: section ?? .appearance);
     }
-    if (section != null) {
-      return Scaffold(
-        appBar: AppBar(title: Text(section.title(strings))),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          children: [SectionBody(section)],
-        ),
-      );
-    }
     return Scaffold(
-      appBar: AppBar(title: Text(strings.navSettings)),
+      appBar: AppBar(
+        title: Text(section?.title(strings) ?? strings.navSettings),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
-          const AppearanceSettings(),
-          Overline(strings.settingsApp),
-          GroupCard(
-            children: [
-              _SectionLink(
-                icon: Symbols.dns_rounded,
-                title: strings.navServers,
-                subtitle: strings.serversHint,
-                onTap: () => context.go('/servers'),
-              ),
-              for (final section in SettingsSection.available)
-                if (section != .appearance)
-                  _SectionLink(
-                    icon: section.icon,
-                    title: section.title(strings),
-                    subtitle: _hint(strings, ref, section),
-                    onTap: () => context.go('/settings/${section.name}'),
-                  ),
-            ],
-          ),
-          const AdSettings(layout: _adSection),
+          if (section != null)
+            section.body
+          else ...[
+            const AppearanceSettings(),
+            Overline(strings.settingsApp),
+            GroupCard(
+              children: [
+                ListTile(
+                  leading: const Icon(Symbols.dns_rounded),
+                  title: Text(strings.navServers),
+                  subtitle: Text(strings.serversHint),
+                  trailing: const Icon(Symbols.chevron_right_rounded),
+                  onTap: () => context.go('/servers'),
+                ),
+                for (final section in SettingsSection.available)
+                  if (section != .appearance)
+                    ListTile(
+                      leading: Icon(section.icon),
+                      title: Text(section.title(strings)),
+                      subtitle: Text(_hint(strings, ref, section)),
+                      trailing: const Icon(Symbols.chevron_right_rounded),
+                      onTap: () => context.go('/settings/${section.name}'),
+                    ),
+              ],
+            ),
+            const AdSettings(layout: _adSection),
+          ],
         ],
       ),
     );
@@ -158,29 +168,6 @@ Widget _adSection(String title, List<Widget> rows) => Column(
   ],
 );
 
-class _SectionLink extends StatelessWidget {
-  const new({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon),
-    title: Text(title),
-    subtitle: Text(subtitle),
-    trailing: const Icon(Symbols.chevron_right_rounded),
-    onTap: onTap,
-  );
-}
-
 // On a desktop the parts switch in place, without a page transition.
 class _DesktopSettings extends StatefulWidget {
   const new({required this.section});
@@ -196,7 +183,6 @@ class _DesktopSettingsState extends State<_DesktopSettings> {
 
   @override
   Widget build(BuildContext context) {
-    final section = _section;
     final strings = AppLocalizations.of(context);
     final colors = PeercatColors.of(context);
     final text = Theme.of(context).textTheme;
@@ -220,7 +206,7 @@ class _DesktopSettingsState extends State<_DesktopSettings> {
                       padding: const EdgeInsets.only(bottom: 2),
                       child: ListTile(
                         dense: true,
-                        selected: entry == section,
+                        selected: entry == _section,
                         selectedTileColor: colors.accentSoft,
                         selectedColor: colors.accentText,
                         shape: RoundedRectangleBorder(
@@ -256,7 +242,7 @@ class _DesktopSettingsState extends State<_DesktopSettings> {
             child: AnimatedSwitcher(
               duration: motion(context, Motion.toggle * 2),
               child: ListView(
-                key: ValueKey(section),
+                key: ValueKey(_section),
                 padding: const EdgeInsets.fromLTRB(28, 22, 28, 28),
                 children: [
                   Align(
@@ -267,10 +253,10 @@ class _DesktopSettingsState extends State<_DesktopSettings> {
                         crossAxisAlignment: .stretch,
                         children: [
                           Text(
-                            section.title(strings),
+                            _section.title(strings),
                             style: text.headlineSmall,
                           ),
-                          SectionBody(section),
+                          _section.body,
                         ],
                       ),
                     ),
@@ -285,28 +271,6 @@ class _DesktopSettingsState extends State<_DesktopSettings> {
   }
 }
 
-/// The settings of one part.
-class SectionBody extends StatelessWidget {
-  /// Creates the part.
-  ///
-  /// [section] the part.
-  const new(this.section, {super.key});
-
-  /// The part.
-  final SettingsSection section;
-
-  @override
-  Widget build(BuildContext context) => switch (section) {
-    .appearance => const AppearanceSettings(),
-    .notifications => const NotificationSettings(),
-    .refresh => const RefreshSettings(),
-    .adding => const AddingSettings(),
-    .associations => const AssociationsSettings(),
-    .computer => const ComputerSettings(),
-    .about => const AboutSettings(),
-  };
-}
-
 /// Theme, language, the dashboard, numbers and dates.
 class AppearanceSettings extends ConsumerWidget {
   /// Creates the settings.
@@ -316,7 +280,7 @@ class AppearanceSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
-    final notifier = ref.read(settingsProvider.notifier);
+    final update = ref.read(settingsProvider.notifier).update;
     final visible = [
       for (final section in settings.sections)
         if (!settings.hiddenSections.contains(section)) section,
@@ -327,8 +291,7 @@ class AppearanceSettings extends ConsumerWidget {
         Overline(strings.settingsLook),
         ChoiceTiles<ThemeChoice>(
           selected: settings.theme,
-          onSelected: (theme) =>
-              notifier.update((s) => s.copyWith(theme: theme)),
+          onSelected: (theme) => update((s) => s.copyWith(theme: theme)),
           choices: [
             Choice(
               value: .system,
@@ -381,8 +344,7 @@ class AppearanceSettings extends ConsumerWidget {
               title: Text(strings.pureBlack),
               subtitle: Text(strings.pureBlackHint),
               value: settings.pureBlack,
-              onChanged: (value) =>
-                  notifier.update((s) => s.copyWith(pureBlack: value)),
+              onChanged: (value) => update((s) => s.copyWith(pureBlack: value)),
             ),
           ],
         ),
@@ -395,7 +357,7 @@ class AppearanceSettings extends ConsumerWidget {
               subtitle: Text(strings.averageSpeedsHint),
               value: settings.averageSpeeds,
               onChanged: (value) =>
-                  notifier.update((s) => s.copyWith(averageSpeeds: value)),
+                  update((s) => s.copyWith(averageSpeeds: value)),
             ),
           ],
         ),
@@ -403,7 +365,7 @@ class AppearanceSettings extends ConsumerWidget {
         ChoiceTiles<bool>(
           selected: settings.relativeDates,
           onSelected: (relative) =>
-              notifier.update((s) => s.copyWith(relativeDates: relative)),
+              update((s) => s.copyWith(relativeDates: relative)),
           choices: [
             Choice(
               value: true,

@@ -25,27 +25,24 @@ class NotificationSettings extends ConsumerStatefulWidget {
       _NotificationSettingsState();
 }
 
-class _NotificationSettingsState extends ConsumerState<NotificationSettings>
-    with WidgetsBindingObserver {
+class _NotificationSettingsState extends ConsumerState<NotificationSettings> {
+  late final AppLifecycleListener _lifecycle;
   bool _permitted = true;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    // The user may allow notifications in the system settings meanwhile.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(_checkPermission()),
+    );
     unawaited(_checkPermission());
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     super.dispose();
-  }
-
-  // The user may allow notifications in the system settings meanwhile.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == .resumed) unawaited(_checkPermission());
   }
 
   Future<void> _checkPermission() async {
@@ -64,7 +61,7 @@ class _NotificationSettingsState extends ConsumerState<NotificationSettings>
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
-    final notifier = ref.read(settingsProvider.notifier);
+    final update = ref.read(settingsProvider.notifier).update;
     final servers = ref.watch(profilesProvider);
     return Column(
       crossAxisAlignment: .stretch,
@@ -104,7 +101,7 @@ class _NotificationSettingsState extends ConsumerState<NotificationSettings>
               ),
               value: settings.quietHours,
               onChanged: (value) =>
-                  notifier.update((s) => s.copyWith(quietHours: value)),
+                  update((s) => s.copyWith(quietHours: value)),
             ),
             MotionSize(
               duration: const Duration(milliseconds: 200),
@@ -137,7 +134,7 @@ class _NotificationSettingsState extends ConsumerState<NotificationSettings>
               subtitle: Text(strings.summaryAfterReturnHint),
               value: settings.summaryAfterReturn,
               onChanged: (value) =>
-                  notifier.update((s) => s.copyWith(summaryAfterReturn: value)),
+                  update((s) => s.copyWith(summaryAfterReturn: value)),
             ),
             SwitchListTile(
               secondary: const Icon(Symbols.stacks_rounded),
@@ -145,7 +142,7 @@ class _NotificationSettingsState extends ConsumerState<NotificationSettings>
               subtitle: Text(strings.groupSeriesHint),
               value: settings.groupSeries,
               onChanged: (value) =>
-                  notifier.update((s) => s.copyWith(groupSeries: value)),
+                  update((s) => s.copyWith(groupSeries: value)),
             ),
           ],
         ),

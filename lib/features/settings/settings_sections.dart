@@ -40,39 +40,27 @@ class RefreshSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
-    final notifier = ref.read(settingsProvider.notifier);
+    final update = ref.read(settingsProvider.notifier).update;
     return Column(
       crossAxisAlignment: .stretch,
       children: [
         Overline(strings.refreshOnScreen),
         ChoiceTiles<Duration>(
           selected: settings.refresh,
-          onSelected: (refresh) =>
-              notifier.update((s) => s.copyWith(refresh: refresh)),
+          onSelected: (refresh) => update((s) => s.copyWith(refresh: refresh)),
           choices: [
-            Choice(
-              value: const Duration(seconds: 2),
-              icon: Symbols.bolt_rounded,
-              title: strings.durationSeconds(2),
-              subtitle: strings.refreshFreshest,
-            ),
-            Choice(
-              value: const Duration(seconds: 5),
-              icon: Symbols.speed_rounded,
-              title: strings.durationSeconds(5),
-              subtitle: strings.refreshRecommended,
-            ),
-            Choice(
-              value: const Duration(seconds: 10),
-              icon: Symbols.timer_rounded,
-              title: strings.durationSeconds(10),
-              subtitle: strings.refreshThrifty,
-            ),
-            Choice(
-              value: const Duration(seconds: 30),
-              icon: Symbols.hourglass_rounded,
-              title: strings.durationSeconds(30),
-            ),
+            for (final (seconds, icon, hint) in [
+              (2, Symbols.bolt_rounded, strings.refreshFreshest),
+              (5, Symbols.speed_rounded, strings.refreshRecommended),
+              (10, Symbols.timer_rounded, strings.refreshThrifty),
+              (30, Symbols.hourglass_rounded, null),
+            ])
+              Choice(
+                value: Duration(seconds: seconds),
+                icon: icon,
+                title: strings.durationSeconds(seconds),
+                subtitle: hint,
+              ),
           ],
         ),
         if (desktopSystem) ...[
@@ -80,7 +68,7 @@ class RefreshSettings extends ConsumerWidget {
           ChoiceTiles<HiddenRefresh>(
             selected: settings.hiddenRefresh,
             onSelected: (refresh) =>
-                notifier.update((s) => s.copyWith(hiddenRefresh: refresh)),
+                update((s) => s.copyWith(hiddenRefresh: refresh)),
             choices: [
               Choice(
                 value: .seconds20,
@@ -106,7 +94,7 @@ class RefreshSettings extends ConsumerWidget {
           ChoiceTiles<BackgroundPeriod>(
             selected: settings.backgroundChecks,
             onSelected: (period) =>
-                notifier.update((s) => s.copyWith(backgroundChecks: period)),
+                update((s) => s.copyWith(backgroundChecks: period)),
             choices: [
               Choice(
                 value: .off,
@@ -135,7 +123,7 @@ class RefreshSettings extends ConsumerWidget {
                 subtitle: Text(strings.liveModeHint),
                 value: settings.liveMode,
                 onChanged: (value) =>
-                    notifier.update((s) => s.copyWith(liveMode: value)),
+                    update((s) => s.copyWith(liveMode: value)),
               ),
             ],
           ),
@@ -156,7 +144,7 @@ class AddingSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
-    final notifier = ref.read(settingsProvider.notifier);
+    final update = ref.read(settingsProvider.notifier).update;
     return Column(
       crossAxisAlignment: .stretch,
       children: [
@@ -169,7 +157,7 @@ class AddingSettings extends ConsumerWidget {
               subtitle: Text(strings.addRightAwayHint),
               value: settings.addRightAway,
               onChanged: (value) =>
-                  notifier.update((s) => s.copyWith(addRightAway: value)),
+                  update((s) => s.copyWith(addRightAway: value)),
             ),
             SwitchListTile(
               secondary: const Icon(Symbols.play_circle_rounded),
@@ -177,7 +165,7 @@ class AddingSettings extends ConsumerWidget {
               subtitle: Text(strings.startRightAwaySetting),
               value: settings.startRightAway,
               onChanged: (value) =>
-                  notifier.update((s) => s.copyWith(startRightAway: value)),
+                  update((s) => s.copyWith(startRightAway: value)),
             ),
             SwitchListTile(
               secondary: const Icon(Symbols.content_paste_search_rounded),
@@ -189,7 +177,7 @@ class AddingSettings extends ConsumerWidget {
               ),
               value: settings.suggestClipboard,
               onChanged: (value) =>
-                  notifier.update((s) => s.copyWith(suggestClipboard: value)),
+                  update((s) => s.copyWith(suggestClipboard: value)),
             ),
           ],
         ),
@@ -218,7 +206,7 @@ class AddingSettings extends ConsumerWidget {
         ChoiceTiles<DestinationChoice>(
           selected: settings.destination,
           onSelected: (choice) =>
-              notifier.update((s) => s.copyWith(destination: choice)),
+              update((s) => s.copyWith(destination: choice)),
           choices: [
             Choice(
               value: .lastUsed,
@@ -374,26 +362,23 @@ class AssociationsSettings extends ConsumerStatefulWidget {
       _AssociationsSettingsState();
 }
 
-class _AssociationsSettingsState extends ConsumerState<AssociationsSettings>
-    with WidgetsBindingObserver {
+class _AssociationsSettingsState extends ConsumerState<AssociationsSettings> {
+  late final AppLifecycleListener _lifecycle;
+  int _generation = 0;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    // Back from the system's default apps page, the choices are read again.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => setState(() => _generation++),
+    );
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     super.dispose();
-  }
-
-  // Back from the system's default apps page, the choices are read again.
-  int _generation = 0;
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == .resumed) setState(() => _generation++);
   }
 
   @override
@@ -418,7 +403,16 @@ class _AssociationsSettingsState extends ConsumerState<AssociationsSettings>
           ),
         if (associations case final associations?
             when associations.hasSystemPage)
-          _SystemPageLink(associations: associations),
+          GroupCard(
+            children: [
+              ListTile(
+                leading: const Icon(Symbols.settings_applications_rounded),
+                title: Text(strings.kdeFileAssociations),
+                trailing: const Icon(Symbols.open_in_new_rounded),
+                onTap: () => unawaited(associations.openSystemSettings()),
+              ),
+            ],
+          ),
         Overline(strings.afterOpening),
         for (final (icon, title, body) in [
           (
@@ -470,39 +464,33 @@ class _KindCard extends ConsumerWidget {
     final enabled = ref.watch(
       settingsProvider.select((s) => !s.disabledIntake.contains(kind)),
     );
-    final (icon, title, patterns, needs) = switch (kind) {
+    final (icon, title, needs) = switch (kind) {
       .magnet => (
         Symbols.link_rounded,
         strings.kindMagnet,
-        'magnet:?xt=urn:btih:…',
         Capability.addMagnet,
       ),
       .torrent => (
         Symbols.description_rounded,
         strings.kindTorrentFile,
-        '.torrent',
         Capability.addTorrentFile,
       ),
       .container => (
         Symbols.inventory_2_rounded,
         strings.kindContainers,
-        '.dlc .ccf .rsdf .sfdl .sft .crawljob',
         Capability.addContainers,
       ),
       .nzb => (
         Symbols.newspaper_rounded,
         strings.kindNzb,
-        '.nzb',
         Capability.addContainers,
       ),
       .metalink => (
         Symbols.dataset_linked_rounded,
         strings.kindMetalink,
-        '.metalink .meta4',
         Capability.addContainers,
       ),
     };
-    final associations = this.associations;
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 150),
       opacity: enabled ? 1 : 0.6,
@@ -530,7 +518,9 @@ class _KindCard extends ConsumerWidget {
                         children: [
                           Text(title, style: text.titleSmall),
                           Text(
-                            patterns,
+                            kind == .magnet
+                                ? 'magnet:?xt=urn:btih:…'
+                                : kind.targets.join(' '),
                             maxLines: 1,
                             overflow: .ellipsis,
                             style: PeercatTypography.mono.copyWith(
@@ -556,7 +546,7 @@ class _KindCard extends ConsumerWidget {
                   ],
                 ),
                 if (enabled) ServerChoice(needs: needs, kinds: {kind}),
-                if (associations != null && enabled)
+                if (associations case final associations? when enabled)
                   _DefaultApp(
                     associations: associations,
                     targets: kind.targets,
@@ -656,28 +646,6 @@ class _DefaultAppState extends State<_DefaultApp> {
   }
 }
 
-/// A link to the desktop's own page of file associations.
-class _SystemPageLink extends StatelessWidget {
-  const new({required this.associations});
-
-  final Associations associations;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    return GroupCard(
-      children: [
-        ListTile(
-          leading: const Icon(Symbols.settings_applications_rounded),
-          title: Text(strings.kdeFileAssociations),
-          trailing: const Icon(Symbols.open_in_new_rounded),
-          onTap: () => unawaited(associations.openSystemSettings()),
-        ),
-      ],
-    );
-  }
-}
-
 /// Starting with the system, what closing the window does and where this
 /// computer finds the servers' folders.
 class ComputerSettings extends ConsumerStatefulWidget {
@@ -696,7 +664,7 @@ class _ComputerSettingsState extends ConsumerState<ComputerSettings> {
     final autostart = ref.watch(autostartProvider);
     final desktop = ref.watch(desktopServicesProvider);
     final settings = ref.watch(settingsProvider);
-    final notifier = ref.read(settingsProvider.notifier);
+    final update = ref.read(settingsProvider.notifier).update;
     final held = ref.watch(showShortcutHeldProvider);
     return Column(
       crossAxisAlignment: .stretch,
@@ -723,7 +691,7 @@ class _ComputerSettingsState extends ConsumerState<ComputerSettings> {
                 subtitle: Text(strings.startHiddenHint),
                 value: settings.startHidden,
                 onChanged: (value) =>
-                    notifier.update((s) => s.copyWith(startHidden: value)),
+                    update((s) => s.copyWith(startHidden: value)),
               ),
             ],
           ),
@@ -732,7 +700,7 @@ class _ComputerSettingsState extends ConsumerState<ComputerSettings> {
         CloseChoice(
           selected: settings.closeAction,
           onSelected: (action) =>
-              notifier.update((s) => s.copyWith(closeAction: action)),
+              update((s) => s.copyWith(closeAction: action)),
         ),
         if (desktop?.trayHost?.available case final available?)
           ValueListenableBuilder(
@@ -757,7 +725,7 @@ class _ComputerSettingsState extends ConsumerState<ComputerSettings> {
               subtitle: Text(strings.trayAlwaysHint),
               value: settings.trayAlways,
               onChanged: (value) =>
-                  notifier.update((s) => s.copyWith(trayAlways: value)),
+                  update((s) => s.copyWith(trayAlways: value)),
             ),
             SwitchListTile(
               secondary: const Icon(Symbols.speed_rounded),
@@ -765,7 +733,7 @@ class _ComputerSettingsState extends ConsumerState<ComputerSettings> {
               subtitle: Text(strings.tooltipSpeedsHint),
               value: settings.tooltipSpeeds,
               onChanged: (value) =>
-                  notifier.update((s) => s.copyWith(tooltipSpeeds: value)),
+                  update((s) => s.copyWith(tooltipSpeeds: value)),
             ),
           ],
         ),

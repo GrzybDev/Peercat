@@ -108,21 +108,18 @@ Future<void> editMapping(
 }) async {
   final result = await showDialog<_Edit>(
     context: context,
-    builder: (_) => _MappingDialog(
-      server: server,
-      mapping: server != null && index != null
-          ? server.pathMappings[index]
-          : null,
-    ),
+    builder: (_) =>
+        _MappingDialog(server: server, mapping: server?.pathMappings[index!]),
   );
   if (result == null) return;
   final profiles = ref.read(profilesProvider.notifier);
-  final all = ref.read(profilesProvider);
   // Moving a mapping to another server takes it from the first one.
-  if (server != null && index != null) {
-    final old = all.firstWhere((profile) => profile.id == server.id);
+  if (server != null) {
+    final old = ref
+        .read(profilesProvider)
+        .firstWhere((profile) => profile.id == server.id);
     profiles.save(
-      old.copyWith(pathMappings: [...old.pathMappings]..removeAt(index)),
+      old.copyWith(pathMappings: [...old.pathMappings]..removeAt(index!)),
     );
   }
   final mapping = result.mapping;
@@ -130,13 +127,11 @@ Future<void> editMapping(
   final target = ref
       .read(profilesProvider)
       .firstWhere((profile) => profile.id == result.serverId);
-  final mappings = [...target.pathMappings];
-  if (server?.id == result.serverId && index != null) {
-    mappings.insert(index, mapping);
-  } else {
-    mappings.add(mapping);
-  }
-  profiles.save(target.copyWith(pathMappings: mappings));
+  final mappings = target.pathMappings;
+  final place = server?.id == result.serverId ? index! : mappings.length;
+  profiles.save(
+    target.copyWith(pathMappings: [...mappings]..insert(place, mapping)),
+  );
 }
 
 class _Row extends StatelessWidget {
@@ -310,8 +305,8 @@ class _MappingDialog extends ConsumerStatefulWidget {
 }
 
 class _MappingDialogState extends ConsumerState<_MappingDialog> {
-  late String? _serverId =
-      widget.server?.id ?? ref.read(profilesProvider).firstOrNull?.id;
+  late String _serverId =
+      widget.server?.id ?? ref.read(profilesProvider).first.id;
   late final _remote = TextEditingController(text: widget.mapping?.remote);
   late final _local = TextEditingController(text: widget.mapping?.local);
 
@@ -323,21 +318,16 @@ class _MappingDialogState extends ConsumerState<_MappingDialog> {
   }
 
   bool get _complete =>
-      _serverId != null &&
-      _remote.text.trim().isNotEmpty &&
-      _local.text.trim().isNotEmpty;
+      _remote.text.trim().isNotEmpty && _local.text.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final servers = ref.watch(profilesProvider);
-    final folders = _serverId == null
-        ? const <String>{}
-        : {
-            for (final item
-                in ref.watch(sessionProvider(_serverId!)).items.values)
-              ?item.savePath,
-          };
+    final folders = {
+      for (final item in ref.watch(sessionProvider(_serverId)).items.values)
+        ?item.savePath,
+    };
     return AlertDialog(
       title: Text(
         widget.mapping == null ? strings.addMapping : strings.editMapping,
@@ -426,7 +416,7 @@ class _MappingDialogState extends ConsumerState<_MappingDialog> {
         FilledButton(
           onPressed: _complete
               ? () => Navigator.pop<_Edit>(context, (
-                  serverId: _serverId!,
+                  serverId: _serverId,
                   mapping: PathMapping(
                     remote: _remote.text.trim(),
                     local: _local.text.trim(),

@@ -108,13 +108,8 @@ class UpdatesNotifier extends Notifier<UpdateStatus> {
 
   /// Looks for a new version now and downloads it.
   Future<void> check() async {
-    final updater = ref.read(updaterProvider);
-    if (updater == null ||
-        state.phase == .checking ||
-        state.phase == .ready ||
-        state.phase == .installing) {
-      return;
-    }
+    final updater = ref.read(updaterProvider)!;
+    if (state.phase case .checking || .ready || .installing) return;
     state = UpdateStatus(phase: .checking, checkedAt: state.checkedAt);
     final now = ref.read(clockProvider)();
     try {
@@ -131,10 +126,9 @@ class UpdatesNotifier extends Notifier<UpdateStatus> {
 
   /// Quits Peercat to install the downloaded version and start it.
   void restart() {
-    final updater = ref.read(updaterProvider);
-    if (updater == null || state.phase != .ready) return;
+    if (state.phase != .ready) return;
     try {
-      if (!updater.applyOnQuit(restart: true)) return;
+      if (!ref.read(updaterProvider)!.applyOnQuit(restart: true)) return;
     } on UpdateFailure {
       state = UpdateStatus(
         phase: .failed,
