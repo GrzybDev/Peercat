@@ -562,7 +562,7 @@ class SessionNotifier extends Notifier<SessionState> {
   Duration? _cadence() {
     final settings = ref.read(settingsProvider);
     if (_visible) return settings.refresh;
-    if (!_isDesktop) {
+    if (!desktopPlatform) {
       final live = ref.read(liveModeProvider);
       if (live == null || !live.running.value) return null;
       return live.metered.value ? _liveMetered : _live;
@@ -573,11 +573,6 @@ class SessionNotifier extends Notifier<SessionState> {
       .paused => null,
     };
   }
-
-  static bool get _isDesktop => switch (defaultTargetPlatform) {
-    .windows || .linux || .macOS => true,
-    .android || .iOS || .fuchsia => false,
-  };
 
   void _scheduleNext(int generation) {
     if (generation != _generation || _client == null || !state.isConnected) {

@@ -2,6 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// Whether Peercat runs on a desktop operating system.
+bool get desktopPlatform => switch (defaultTargetPlatform) {
+  .windows || .linux || .macOS => true,
+  .android || .iOS || .fuchsia => false,
+};
+
 /// Whether Peercat is in front of the user: its window shown and not
 /// minimised on a desktop, the app resumed on a phone.
 ///

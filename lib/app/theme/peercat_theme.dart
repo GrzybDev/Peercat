@@ -1,9 +1,9 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
+import 'package:peercat/platform/app_visibility.dart';
 
 /// The app's light and dark themes, built from the design tokens.
 ///
@@ -40,11 +40,7 @@ abstract final class PeercatTheme {
       extensions: [c],
     );
     final text = base.textTheme;
-    final desktop = switch (defaultTargetPlatform) {
-      .windows || .linux || .macOS => true,
-      .android || .iOS || .fuchsia => false,
-    };
-    final button = desktop
+    final button = desktopPlatform
         ? (
             height: Sizes.desktopButton,
             radius: Radii.desktopButton,
@@ -139,9 +135,9 @@ abstract final class PeercatTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: buttonStyle.copyWith(
           foregroundColor: _byState(c.ink),
-          backgroundColor: desktop ? _byState(c.surface) : null,
+          backgroundColor: desktopPlatform ? _byState(c.surface) : null,
           side: WidgetStatePropertyAll(
-            BorderSide(color: c.line2, width: desktop ? 1 : 1.5),
+            BorderSide(color: c.line2, width: desktopPlatform ? 1 : 1.5),
           ),
         ),
       ),
@@ -165,9 +161,11 @@ abstract final class PeercatTheme {
       iconButtonTheme: IconButtonThemeData(
         style: ButtonStyle(
           minimumSize: WidgetStatePropertyAll(
-            Size.square(desktop ? Sizes.desktopButton : Sizes.minTarget),
+            Size.square(
+              desktopPlatform ? Sizes.desktopButton : Sizes.minTarget,
+            ),
           ),
-          iconSize: WidgetStatePropertyAll(desktop ? 18 : 22),
+          iconSize: WidgetStatePropertyAll(desktopPlatform ? 18 : 22),
         ),
       ),
       switchTheme: SwitchThemeData(

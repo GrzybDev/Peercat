@@ -279,6 +279,22 @@ final class TableActions {
     final single = _targets.length == 1;
     // What the chosen items' states rule out is greyed with the reason,
     // which hovering shows.
+    Widget button(
+      IconData icon,
+      String label,
+      VoidCallback? action, {
+      SingleActivator? shortcut,
+      String? reason,
+    }) {
+      final entry = MenuItemButton(
+        leadingIcon: Icon(icon, size: 18),
+        shortcut: shortcut,
+        onPressed: action,
+        child: Text(label),
+      );
+      return reason == null ? entry : Tooltip(message: reason, child: entry);
+    }
+
     Widget item(
       IconData icon,
       String label,
@@ -287,58 +303,42 @@ final class TableActions {
       SingleActivator? shortcut,
       bool enabled = true,
       String? reason,
-    }) {
-      final button = MenuItemButton(
-        leadingIcon: Icon(icon, size: 18),
-        shortcut: shortcut,
-        onPressed: enabled && _can(capability) ? action : null,
-        child: Text(label),
-      );
-      return enabled || reason == null
-          ? button
-          : Tooltip(message: reason, child: button);
-    }
+    }) => button(
+      icon,
+      label,
+      enabled && _can(capability) ? action : null,
+      shortcut: shortcut,
+      reason: enabled ? null : reason,
+    );
 
     final noFiles = _onlyWaiting ? strings.noFilesReason : null;
     final local = switch (_chosen) {
       [final one] => one.state != .collected && _items.localTarget(one) != null,
       _ => false,
     };
-    Widget open(
-      String label,
-      IconData icon,
-      SingleActivator key, {
-      required bool reveal,
-    }) {
-      final button = MenuItemButton(
-        leadingIcon: Icon(icon, size: 18),
-        shortcut: key,
-        onPressed: local ? () => openLocal(reveal: reveal) : null,
-        child: Text(label),
-      );
-      return noFiles == null
-          ? button
-          : Tooltip(message: noFiles, child: button);
-    }
-
     final waiting = _waiting;
     return [
-      open(
-        strings.actionOpen,
+      button(
         Symbols.open_in_new_rounded,
-        const SingleActivator(LogicalKeyboardKey.enter),
-        reveal: false,
+        strings.actionOpen,
+        local ? openLocal : null,
+        shortcut: const SingleActivator(LogicalKeyboardKey.enter),
+        reason: noFiles,
       ),
-      open(
-        strings.actionOpenFolder,
+      button(
         Symbols.folder_open_rounded,
-        const SingleActivator(LogicalKeyboardKey.enter, control: true),
-        reveal: true,
+        strings.actionOpenFolder,
+        local ? () => openLocal(reveal: true) : null,
+        shortcut: const SingleActivator(
+          LogicalKeyboardKey.enter,
+          control: true,
+        ),
+        reason: noFiles,
       ),
-      MenuItemButton(
-        leadingIcon: const Icon(Symbols.content_copy_rounded, size: 18),
-        onPressed: _torrents.isEmpty ? null : () => unawaited(_copyMagnets()),
-        child: Text(strings.copyMagnetLinks),
+      button(
+        Symbols.content_copy_rounded,
+        strings.copyMagnetLinks,
+        _torrents.isEmpty ? null : () => unawaited(_copyMagnets()),
       ),
       const Divider(height: 8),
       item(
@@ -498,11 +498,11 @@ final class TableActions {
         reason: noFiles,
       ),
       const Divider(height: 8),
-      MenuItemButton(
-        leadingIcon: const Icon(Symbols.tune_rounded, size: 18),
+      button(
+        Symbols.tune_rounded,
+        strings.properties,
+        single ? properties : null,
         shortcut: const SingleActivator(LogicalKeyboardKey.enter, alt: true),
-        onPressed: single ? properties : null,
-        child: Text(strings.properties),
       ),
     ];
   }

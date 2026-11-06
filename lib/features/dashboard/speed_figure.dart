@@ -13,6 +13,38 @@ enum Direction {
   up,
 }
 
+/// The large speeds of both directions, side by side.
+class SpeedFigures extends StatelessWidget {
+  /// Creates the figures.
+  ///
+  /// [down] the download speed in bytes per second.
+  /// [up] the upload speed in bytes per second.
+  const new({required this.down, required this.up, super.key});
+
+  /// The download speed in bytes per second.
+  final int down;
+
+  /// The upload speed in bytes per second.
+  final int up;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Wrap(
+      spacing: 18,
+      crossAxisAlignment: .end,
+      children: [
+        SpeedFigure(rate: down, direction: .down, style: text.displayLarge!),
+        SpeedFigure(
+          rate: up,
+          direction: .up,
+          style: text.displayMedium!.copyWith(fontSize: 34),
+        ),
+      ],
+    );
+  }
+}
+
 /// A speed with its direction's disc and a unit set smaller, easing to each
 /// new value.
 class SpeedFigure extends StatelessWidget {

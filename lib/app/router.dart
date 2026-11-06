@@ -39,24 +39,14 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
         GoRoute(
           path: '/add',
           // A task of its own: it rises over the screen it was opened from.
-          pageBuilder: (context, state) => CustomTransitionPage(
-            key: state.pageKey,
-            child: switch (state.extra) {
+          pageBuilder: (context, state) {
+            final page = switch (state.extra) {
               final AddIntake intake => AddPage(intake: intake),
               final String text => AddPage(text: text),
               _ => const AddPage(),
-            },
-            transitionDuration: motion(context, Motion.sheetIn),
-            reverseTransitionDuration: motion(context, Motion.sheetOut),
-            transitionsBuilder: (context, animation, secondary, child) =>
-                SharedAxisTransition(
-                  animation: animation,
-                  secondaryAnimation: secondary,
-                  transitionType: .vertical,
-                  fillColor: PeercatColors.of(context).bg,
-                  child: child,
-                ),
-          ),
+            };
+            return _page(context, state, page, _sharedAxis(.vertical));
+          },
         ),
         _drill(
           '/server/:id',
@@ -139,18 +129,16 @@ GoRoute _top(
 }) => GoRoute(
   path: path,
   routes: routes,
-  pageBuilder: (context, state) => CustomTransitionPage(
-    key: state.pageKey,
-    child: page(state),
-    transitionDuration: motion(context, Motion.sheetIn),
-    reverseTransitionDuration: motion(context, Motion.sheetOut),
-    transitionsBuilder: (context, animation, secondary, child) =>
-        FadeThroughTransition(
-          animation: animation,
-          secondaryAnimation: secondary,
-          fillColor: PeercatColors.of(context).bg,
-          child: child,
-        ),
+  pageBuilder: (context, state) => _page(
+    context,
+    state,
+    page(state),
+    (context, animation, secondary, child) => FadeThroughTransition(
+      animation: animation,
+      secondaryAnimation: secondary,
+      fillColor: PeercatColors.of(context).bg,
+      child: child,
+    ),
   ),
 );
 
@@ -158,18 +146,28 @@ GoRoute _top(
 GoRoute _drill(String path, Widget Function(GoRouterState state) page) =>
     GoRoute(
       path: path,
-      pageBuilder: (context, state) => CustomTransitionPage(
-        key: state.pageKey,
-        child: page(state),
-        transitionDuration: motion(context, Motion.sheetIn),
-        reverseTransitionDuration: motion(context, Motion.sheetOut),
-        transitionsBuilder: (context, animation, secondary, child) =>
-            SharedAxisTransition(
-              animation: animation,
-              secondaryAnimation: secondary,
-              transitionType: .horizontal,
-              fillColor: PeercatColors.of(context).bg,
-              child: child,
-            ),
-      ),
+      pageBuilder: (context, state) =>
+          _page(context, state, page(state), _sharedAxis(.horizontal)),
+    );
+
+Page<void> _page(
+  BuildContext context,
+  GoRouterState state,
+  Widget child,
+  RouteTransitionsBuilder transitions,
+) => CustomTransitionPage(
+  key: state.pageKey,
+  child: child,
+  transitionDuration: motion(context, Motion.sheetIn),
+  reverseTransitionDuration: motion(context, Motion.sheetOut),
+  transitionsBuilder: transitions,
+);
+
+RouteTransitionsBuilder _sharedAxis(SharedAxisTransitionType type) =>
+    (context, animation, secondary, child) => SharedAxisTransition(
+      animation: animation,
+      secondaryAnimation: secondary,
+      transitionType: type,
+      fillColor: PeercatColors.of(context).bg,
+      child: child,
     );

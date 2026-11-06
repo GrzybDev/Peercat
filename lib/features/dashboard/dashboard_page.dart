@@ -359,22 +359,7 @@ class _SpeedSection extends ConsumerWidget {
         const SizedBox(height: 4),
         GestureDetector(
           onTap: () => unawaited(showLimitsSheet(context)),
-          child: Wrap(
-            spacing: 18,
-            crossAxisAlignment: .end,
-            children: [
-              SpeedFigure(
-                rate: totals.downloadRate,
-                direction: .down,
-                style: text.displayLarge!,
-              ),
-              SpeedFigure(
-                rate: totals.uploadRate,
-                direction: .up,
-                style: text.displayMedium!.copyWith(fontSize: 34),
-              ),
-            ],
-          ),
+          child: SpeedFigures(down: totals.downloadRate, up: totals.uploadRate),
         ),
         const SizedBox(height: 8),
         SizedBox(
@@ -467,22 +452,7 @@ class _SingleServerHeader extends ConsumerWidget {
             ),
           ),
         ),
-        Wrap(
-          spacing: 18,
-          crossAxisAlignment: .end,
-          children: [
-            SpeedFigure(
-              rate: stats.downloadRate,
-              direction: .down,
-              style: text.displayLarge!,
-            ),
-            SpeedFigure(
-              rate: stats.uploadRate,
-              direction: .up,
-              style: text.displayMedium!.copyWith(fontSize: 34),
-            ),
-          ],
-        ),
+        SpeedFigures(down: stats.downloadRate, up: stats.uploadRate),
         const SizedBox(height: 8),
         SizedBox(
           height: 132,
@@ -1093,21 +1063,9 @@ class _DesktopSpeedCardState extends ConsumerState<_DesktopSpeedCard> {
           crossAxisAlignment: .start,
           children: [
             Expanded(
-              child: Wrap(
-                spacing: 18,
-                crossAxisAlignment: .end,
-                children: [
-                  SpeedFigure(
-                    rate: totals.downloadRate,
-                    direction: .down,
-                    style: text.displayLarge!,
-                  ),
-                  SpeedFigure(
-                    rate: totals.uploadRate,
-                    direction: .up,
-                    style: text.displayMedium!.copyWith(fontSize: 34),
-                  ),
-                ],
+              child: SpeedFigures(
+                down: totals.downloadRate,
+                up: totals.uploadRate,
               ),
             ),
             if (wide)

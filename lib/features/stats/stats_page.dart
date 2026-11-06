@@ -248,22 +248,7 @@ class _ChartPanel extends ConsumerWidget {
           onSelectionChanged: (value) => onSpan(value.single),
         ),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 18,
-          crossAxisAlignment: .end,
-          children: [
-            SpeedFigure(
-              rate: down,
-              direction: .down,
-              style: text.displayLarge!,
-            ),
-            SpeedFigure(
-              rate: up,
-              direction: .up,
-              style: text.displayMedium!.copyWith(fontSize: 34),
-            ),
-          ],
-        ),
+        SpeedFigures(down: down, up: up),
         const SizedBox(height: 8),
         SizedBox(
           height: height,

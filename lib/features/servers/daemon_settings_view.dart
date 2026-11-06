@@ -1176,10 +1176,12 @@ class _NetworkState extends ConsumerState<_Network> {
       String name, {
       required bool? value,
       required ValueChanged<bool> onChanged,
-    }) => SwitchListTile(
-      title: Text(name),
-      value: value ?? false,
-      onChanged: value == null ? null : onChanged,
+    }) => Expanded(
+      child: SwitchListTile(
+        title: Text(name),
+        value: value ?? false,
+        onChanged: value == null ? null : onChanged,
+      ),
     );
     return Column(
       crossAxisAlignment: .stretch,
@@ -1288,37 +1290,29 @@ class _NetworkState extends ConsumerState<_Network> {
           children: [
             Row(
               children: [
-                Expanded(
-                  child: protocol(
-                    'PEX',
-                    value: o.peerExchange,
-                    onChanged: (v) => set(DaemonOptions(peerExchange: v)),
-                  ),
+                protocol(
+                  'PEX',
+                  value: o.peerExchange,
+                  onChanged: (v) => set(DaemonOptions(peerExchange: v)),
                 ),
-                Expanded(
-                  child: protocol(
-                    'DHT',
-                    value: o.dht,
-                    onChanged: (v) => set(DaemonOptions(dht: v)),
-                  ),
+                protocol(
+                  'DHT',
+                  value: o.dht,
+                  onChanged: (v) => set(DaemonOptions(dht: v)),
                 ),
               ],
             ),
             Row(
               children: [
-                Expanded(
-                  child: protocol(
-                    'LPD',
-                    value: o.localPeerDiscovery,
-                    onChanged: (v) => set(DaemonOptions(localPeerDiscovery: v)),
-                  ),
+                protocol(
+                  'LPD',
+                  value: o.localPeerDiscovery,
+                  onChanged: (v) => set(DaemonOptions(localPeerDiscovery: v)),
                 ),
-                Expanded(
-                  child: protocol(
-                    'µTP',
-                    value: o.utp,
-                    onChanged: (v) => set(DaemonOptions(utp: v)),
-                  ),
+                protocol(
+                  'µTP',
+                  value: o.utp,
+                  onChanged: (v) => set(DaemonOptions(utp: v)),
                 ),
               ],
             ),
