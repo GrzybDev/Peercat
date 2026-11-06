@@ -8,6 +8,7 @@ import 'package:peercat/app/layout.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
+import 'package:peercat/app/widgets/dialogs.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/sections.dart';
@@ -482,29 +483,14 @@ class _Menu extends ConsumerWidget {
 
   Future<void> _remove(BuildContext context, WidgetRef ref) async {
     final strings = AppLocalizations.of(context);
-    final colors = PeercatColors.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(strings.removeServerTitle(profile.name)),
-        content: Text(strings.removeServerBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.bad,
-              foregroundColor: colors.onBad,
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(strings.serverRemove),
-          ),
-        ],
-      ),
+    final confirmed = await askConfirmation(
+      context,
+      title: strings.removeServerTitle(profile.name),
+      body: strings.removeServerBody,
+      action: strings.serverRemove,
+      danger: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     ref.read(profilesProvider.notifier).remove(profile.id);
     await ref.read(secretStoreProvider).forget(profile.id);
   }

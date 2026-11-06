@@ -6,7 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
-import 'package:peercat/app/widgets/dialog_controllers.dart';
+import 'package:peercat/app/widgets/dialogs.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/password_field.dart';
 import 'package:peercat/clients/download_client.dart';

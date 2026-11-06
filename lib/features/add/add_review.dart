@@ -11,6 +11,7 @@ import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
 import 'package:peercat/app/widgets/choice_tiles.dart';
+import 'package:peercat/app/widgets/dialogs.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/number_stepper.dart';
@@ -26,7 +27,6 @@ import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/add/add_input.dart';
 import 'package:peercat/features/add/add_targets.dart';
 import 'package:peercat/features/dashboard/first_run.dart';
-import 'package:peercat/features/details/details_actions.dart';
 import 'package:peercat/features/details/details_page.dart';
 import 'package:peercat/features/servers/connection_test_view.dart';
 import 'package:peercat/features/sessions/session.dart';
@@ -995,12 +995,12 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
               name: _draft.packageNames[package.id] ?? package.name,
               links: package.links.where(shown).length,
               onRename: () async {
-                final name = await askName(
+                final name = await askText(
                   context,
                   title: strings.renamePackage,
-                  name: _draft.packageNames[package.id] ?? package.name,
+                  text: _draft.packageNames[package.id] ?? package.name,
                 );
-                if (name == null) return;
+                if (name == null || name.isEmpty) return;
                 _update(
                   () => _draft.packageNames = {
                     for (final MapEntry(:key, :value)
@@ -1943,12 +1943,10 @@ class _NoServer extends ConsumerWidget {
 ///
 /// Returns the chosen server's id, or null when the user cancels.
 Future<String?> chooseTarget(BuildContext context, AddGroup group) =>
-    showModalBottomSheet<String>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => _TargetChooser(group: group),
+    showSheet<String>(
+      context,
+      (context) => _TargetChooser(group: group),
+      safeArea: false,
     );
 
 class _TargetChooser extends ConsumerStatefulWidget {

@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
+import 'package:peercat/app/widgets/dialogs.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/turtle_icon.dart';
 import 'package:peercat/core/format.dart';
@@ -24,12 +25,10 @@ const _megabyte = 1000000;
 /// [context] a context under the app's navigator.
 /// [serverId] the server to start with, or null for all.
 Future<void> showLimitsSheet(BuildContext context, {String? serverId}) =>
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => _LimitsSheet(serverId: serverId),
+    showSheet<void>(
+      context,
+      (context) => _LimitsSheet(serverId: serverId),
+      safeArea: false,
     );
 
 class _LimitsSheet extends ConsumerStatefulWidget {

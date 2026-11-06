@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/widgets/choice_tiles.dart';
+import 'package:peercat/app/widgets/dialogs.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
@@ -12,14 +13,11 @@ import 'package:peercat/l10n/app_localizations.dart';
 /// the dashboard's sections.
 ///
 /// [context] a context under the app's navigator.
-Future<void> showCustomizeSheet(BuildContext context) =>
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => const _CustomizeSheet(),
-    );
+Future<void> showCustomizeSheet(BuildContext context) => showSheet<void>(
+  context,
+  (context) => const _CustomizeSheet(),
+  safeArea: false,
+);
 
 /// The name and a short description of a dashboard section.
 ///

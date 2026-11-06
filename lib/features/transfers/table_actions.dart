@@ -18,6 +18,19 @@ import 'package:peercat/features/transfers/transfer_list.dart';
 import 'package:peercat/features/transfers/transfers_model.dart';
 import 'package:peercat/l10n/app_localizations.dart';
 
+const _queueTop = SingleActivator(
+  LogicalKeyboardKey.digit1,
+  control: true,
+  shift: true,
+);
+const _queueUp = SingleActivator(LogicalKeyboardKey.digit1, control: true);
+const _queueDown = SingleActivator(LogicalKeyboardKey.digit2, control: true);
+const _queueBottom = SingleActivator(
+  LogicalKeyboardKey.digit2,
+  control: true,
+  shift: true,
+);
+
 /// The items the table acts on: the selection, or the focused item alone.
 final tableTargetsProvider = Provider<List<ItemId>>((ref) {
   final selection = ref.watch(selectionProvider);
@@ -240,30 +253,10 @@ final class TableActions {
       const SingleActivator(LogicalKeyboardKey.keyR, control: true),
       _reannounce,
     ),
-    (
-      const SingleActivator(LogicalKeyboardKey.digit1, control: true),
-      () => queue(.up),
-    ),
-    (
-      const SingleActivator(LogicalKeyboardKey.digit2, control: true),
-      () => queue(.down),
-    ),
-    (
-      const SingleActivator(
-        LogicalKeyboardKey.digit1,
-        control: true,
-        shift: true,
-      ),
-      () => queue(.top),
-    ),
-    (
-      const SingleActivator(
-        LogicalKeyboardKey.digit2,
-        control: true,
-        shift: true,
-      ),
-      () => queue(.bottom),
-    ),
+    (_queueUp, () => queue(.up)),
+    (_queueDown, () => queue(.down)),
+    (_queueTop, () => queue(.top)),
+    (_queueBottom, () => queue(.bottom)),
     (
       const SingleActivator(LogicalKeyboardKey.f6),
       () => _single(.setLocation, DetailsActions(ref, context).move),
@@ -440,46 +433,18 @@ final class TableActions {
       SubmenuButton(
         leadingIcon: const Icon(Symbols.format_list_numbered_rounded, size: 18),
         menuChildren: [
-          for (final (move, icon, label, shortcut) in [
-            (
-              QueueMove.top,
-              Symbols.vertical_align_top_rounded,
-              strings.queueTop,
-              const SingleActivator(
-                LogicalKeyboardKey.digit1,
-                control: true,
-                shift: true,
-              ),
-            ),
-            (
-              QueueMove.up,
-              Symbols.arrow_upward_rounded,
-              strings.queueUp,
-              const SingleActivator(LogicalKeyboardKey.digit1, control: true),
-            ),
-            (
-              QueueMove.down,
-              Symbols.arrow_downward_rounded,
-              strings.queueDown,
-              const SingleActivator(LogicalKeyboardKey.digit2, control: true),
-            ),
-            (
-              QueueMove.bottom,
-              Symbols.vertical_align_bottom_rounded,
-              strings.queueBottom,
-              const SingleActivator(
-                LogicalKeyboardKey.digit2,
-                control: true,
-                shift: true,
-              ),
-            ),
-          ])
+          for (final (move, icon, label) in queueMoves(strings))
             item(
               icon,
               label,
               .queueMove,
               () => queue(move),
-              shortcut: shortcut,
+              shortcut: switch (move) {
+                .top => _queueTop,
+                .up => _queueUp,
+                .down => _queueDown,
+                .bottom => _queueBottom,
+              },
             ),
         ],
         child: Text(strings.queue),

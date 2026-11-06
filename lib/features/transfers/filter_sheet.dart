@@ -6,6 +6,7 @@ import 'package:peercat/app/layout.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/typography.dart';
 import 'package:peercat/app/widgets/choice_tiles.dart';
+import 'package:peercat/app/widgets/dialogs.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/app/widgets/sections.dart';
 import 'package:peercat/data/app_settings.dart';
@@ -42,12 +43,9 @@ Future<void> _showPanel(BuildContext context, WidgetBuilder builder) {
       ),
     );
   }
-  return showModalBottomSheet<void>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (context) => DraggableScrollableSheet(
+  return showSheet<void>(
+    context,
+    (context) => DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.85,
       maxChildSize: 0.95,

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/layout.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
+import 'package:peercat/app/widgets/dialogs.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/number_stepper.dart';
 import 'package:peercat/app/widgets/sections.dart';
@@ -180,24 +181,13 @@ class GeneralPart extends ConsumerWidget {
 
   Future<void> _reconnect(BuildContext context, WidgetRef ref) async {
     final strings = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(strings.reconnectTitle),
-        content: Text(strings.reconnectBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(strings.reconnectNow),
-          ),
-        ],
-      ),
+    final confirmed = await askConfirmation(
+      context,
+      title: strings.reconnectTitle,
+      body: strings.reconnectBody,
+      action: strings.reconnectNow,
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
     await changeSettings(context, ref, id, const ReconnectNow());
   }
 }
@@ -465,29 +455,14 @@ class _AccountRow extends ConsumerWidget {
 
   Future<void> _remove(BuildContext context, WidgetRef ref) async {
     final strings = AppLocalizations.of(context);
-    final colors = PeercatColors.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(strings.removeAccountTitle(account.host)),
-        content: Text(strings.removeAccountBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.bad,
-              foregroundColor: colors.onBad,
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(strings.remove),
-          ),
-        ],
-      ),
+    final confirmed = await askConfirmation(
+      context,
+      title: strings.removeAccountTitle(account.host),
+      body: strings.removeAccountBody,
+      action: strings.remove,
+      danger: true,
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
     await changeSettings(context, ref, id, RemoveAccounts([account.id]));
   }
 

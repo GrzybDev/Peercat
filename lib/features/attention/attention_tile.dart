@@ -10,6 +10,7 @@ import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
 import 'package:peercat/app/widgets/choice_tiles.dart';
+import 'package:peercat/app/widgets/dialogs.dart';
 import 'package:peercat/app/widgets/monogram.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
@@ -340,13 +341,7 @@ String attentionKinds(
 /// [context] a context under the app.
 /// [dialog] the dialog.
 Future<void> showServerDialog(BuildContext context, ServerDialog dialog) =>
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => _DialogSheet(dialog: dialog),
-    );
+    showSheet<void>(context, (context) => _DialogSheet(dialog: dialog));
 
 class _DialogSheet extends ConsumerStatefulWidget {
   const new({required this.dialog});

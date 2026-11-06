@@ -9,7 +9,7 @@ import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/theme/typography.dart';
 import 'package:peercat/app/widgets/choice_tiles.dart';
-import 'package:peercat/app/widgets/dialog_controllers.dart';
+import 'package:peercat/app/widgets/dialogs.dart';
 import 'package:peercat/app/widgets/motion.dart';
 import 'package:peercat/app/widgets/number_stepper.dart';
 import 'package:peercat/app/widgets/sections.dart';
@@ -572,40 +572,15 @@ Future<int?> editSpeed(
 }) async {
   final strings = AppLocalizations.of(context);
   final formats = Formats.of(context);
-  final controller = TextEditingController(
+  final chosen = await askText(
+    context,
+    title: title,
     text: value > 0 ? formats.exactMegabytes(value) : '',
-  );
-  final chosen = await showDialog<String>(
-    context: context,
-    builder: (context) => DialogControllers(
-      controllers: [controller],
-      child: AlertDialog(
-        title: Text(title),
-        content: SizedBox(
-          width: 320,
-          child: TextField(
-            controller: controller,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
-            ],
-            decoration: InputDecoration(suffixText: strings.megabytesPerSecond),
-            onSubmitted: (text) => Navigator.pop(context, text),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: Text(strings.save),
-          ),
-        ],
-      ),
-    ),
+    width: 320,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9.,]'))],
+    decoration: InputDecoration(suffixText: strings.megabytesPerSecond),
+    submits: true,
   );
   final megabytes = double.tryParse(chosen?.replaceAll(',', '.') ?? '');
   return megabytes == null || megabytes <= 0
@@ -1773,7 +1748,17 @@ class PathField extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(Radii.field),
         onTap: () async {
-          final edited = await _edit(context);
+          final strings = AppLocalizations.of(context);
+          final edited = await askText(
+            context,
+            title: title,
+            text: path,
+            width: 460,
+            style: PeercatTypography.mono,
+            error: (text) => absolute && !_isAbsolute(text.trim())
+                ? strings.pathNotAbsolute
+                : null,
+          );
           if (edited != null && edited != path) onChanged(edited);
         },
         child: Padding(
@@ -1794,50 +1779,6 @@ class PathField extends StatelessWidget {
                 ),
               ),
               ?trailing,
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<String?> _edit(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    final controller = TextEditingController(text: path);
-    String? error(String text) =>
-        absolute && !_isAbsolute(text.trim()) ? strings.pathNotAbsolute : null;
-    return showDialog<String>(
-      context: context,
-      builder: (context) => DialogControllers(
-        controllers: [controller],
-        child: StatefulBuilder(
-          builder: (context, setState) => AlertDialog(
-            title: Text(title),
-            content: SizedBox(
-              width: 460,
-              child: TextField(
-                controller: controller,
-                autofocus: true,
-                style: PeercatTypography.mono,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  errorText: controller.text.isEmpty
-                      ? null
-                      : error(controller.text),
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(strings.cancel),
-              ),
-              FilledButton(
-                onPressed: error(controller.text) != null
-                    ? null
-                    : () => Navigator.pop(context, controller.text.trim()),
-                child: Text(strings.save),
-              ),
             ],
           ),
         ),

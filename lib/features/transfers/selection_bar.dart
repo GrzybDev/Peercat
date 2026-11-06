@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
+import 'package:peercat/app/widgets/dialogs.dart';
 import 'package:peercat/core/format.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
@@ -235,145 +236,79 @@ class SelectionActions extends ConsumerWidget {
     ];
     final packages = items.length - torrents.length;
     final waiting = items.where((i) => i.state == .collected).length;
-    return showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheet) {
-        Widget tile(
-          IconData icon,
-          String title,
-          String? subtitle,
-          VoidCallback? onTap,
-        ) => ListTile(
-          leading: Icon(icon),
-          title: Text(title),
-          subtitle: subtitle == null ? null : Text(subtitle),
-          enabled: onTap != null,
-          onTap: onTap == null
-              ? null
-              : () {
-                  Navigator.pop(sheet);
-                  onTap();
-                },
-        );
-        final onlyTorrents = packages > 0
-            ? strings.onlyTorrentsReason(packages)
-            : null;
-        return SingleChildScrollView(
-          child: Column(
-            mainAxisSize: .min,
-            crossAxisAlignment: .stretch,
-            children: [
-              ListTile(
-                title: Text(
-                  '${strings.actionMore} · '
-                  '${strings.selectedCount(items.length)}',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-              ),
-              // A start gives a waiting package a new id, which a forced
-              // start cannot follow.
-              tile(
-                Symbols.fast_forward_rounded,
-                strings.actionForceStart,
-                waiting > 0
-                    ? strings.forceStartWaitingReason(waiting)
-                    : strings.actionForceStartHint,
-                waiting == 0 && actions.can(ids, .forceStart)
-                    ? () => unawaited(actions.start(ids, force: true))
-                    : null,
-              ),
-              ListTile(
-                leading: const Icon(Symbols.format_list_numbered_rounded),
-                title: Text(strings.actionQueue),
-                trailing: Row(
-                  mainAxisSize: .min,
-                  children: [
-                    for (final (move, icon, label) in [
-                      (
-                        QueueMove.top,
-                        Symbols.vertical_align_top_rounded,
-                        strings.queueTop,
-                      ),
-                      (
-                        QueueMove.up,
-                        Symbols.arrow_upward_rounded,
-                        strings.queueUp,
-                      ),
-                      (
-                        QueueMove.down,
-                        Symbols.arrow_downward_rounded,
-                        strings.queueDown,
-                      ),
-                      (
-                        QueueMove.bottom,
-                        Symbols.vertical_align_bottom_rounded,
-                        strings.queueBottom,
-                      ),
-                    ])
-                      IconButton.filledTonal(
-                        tooltip: label,
-                        onPressed: () {
-                          Navigator.pop(sheet);
-                          unawaited(actions.moveInQueue(ids, move));
-                        },
-                        icon: Icon(icon),
-                      ),
-                  ],
-                ),
-              ),
-              const Divider(),
-              tile(
-                Symbols.fact_check_rounded,
-                strings.actionVerify,
-                onlyTorrents ?? strings.actionVerifyHint,
-                onlyTorrents == null
-                    ? () => unawaited(actions.run(ids, VerifyItems.new))
-                    : null,
-              ),
-              tile(
-                Symbols.campaign_rounded,
-                strings.actionReannounce,
-                onlyTorrents ?? strings.actionReannounceHint,
-                onlyTorrents == null
-                    ? () => unawaited(actions.run(ids, ReannounceItems.new))
-                    : null,
-              ),
-              if (packages > 0 && torrents.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      Expanded(
-                        child: FilledButton.tonal(
-                          onPressed: () {
-                            Navigator.pop(sheet);
-                            ref.read(selectionProvider.notifier).set(torrents);
-                          },
-                          child: Text(strings.onlyTorrents(torrents.length)),
-                        ),
-                      ),
-                      Expanded(
-                        child: FilledButton.tonal(
-                          onPressed: () {
-                            Navigator.pop(sheet);
-                            ref
-                                .read(selectionProvider.notifier)
-                                .set(ids.where((id) => !torrents.contains(id)));
-                          },
-                          child: Text(strings.onlyPackages(packages)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
+    final onlyTorrents = packages > 0
+        ? strings.onlyTorrentsReason(packages)
+        : null;
+    return showSheet<void>(
+      context,
+      (sheet) => ActionSheet(
+        title: '${strings.actionMore} · ${strings.selectedCount(items.length)}',
+        children: [
+          // A start gives a waiting package a new id, which a forced
+          // start cannot follow.
+          SheetAction(
+            Symbols.fast_forward_rounded,
+            strings.actionForceStart,
+            waiting == 0 && actions.can(ids, .forceStart)
+                ? () => unawaited(actions.start(ids, force: true))
+                : null,
+            subtitle: waiting > 0
+                ? strings.forceStartWaitingReason(waiting)
+                : strings.actionForceStartHint,
           ),
-        );
-      },
+          QueueMoveTile(
+            title: strings.actionQueue,
+            tonal: true,
+            onMove: (move) => unawaited(actions.moveInQueue(ids, move)),
+          ),
+          const Divider(),
+          SheetAction(
+            Symbols.fact_check_rounded,
+            strings.actionVerify,
+            onlyTorrents == null
+                ? () => unawaited(actions.run(ids, VerifyItems.new))
+                : null,
+            subtitle: onlyTorrents ?? strings.actionVerifyHint,
+          ),
+          SheetAction(
+            Symbols.campaign_rounded,
+            strings.actionReannounce,
+            onlyTorrents == null
+                ? () => unawaited(actions.run(ids, ReannounceItems.new))
+                : null,
+            subtitle: onlyTorrents ?? strings.actionReannounceHint,
+          ),
+          if (packages > 0 && torrents.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: FilledButton.tonal(
+                      onPressed: () {
+                        Navigator.pop(sheet);
+                        ref.read(selectionProvider.notifier).set(torrents);
+                      },
+                      child: Text(strings.onlyTorrents(torrents.length)),
+                    ),
+                  ),
+                  Expanded(
+                    child: FilledButton.tonal(
+                      onPressed: () {
+                        Navigator.pop(sheet);
+                        ref
+                            .read(selectionProvider.notifier)
+                            .set(ids.where((id) => !torrents.contains(id)));
+                      },
+                      child: Text(strings.onlyPackages(packages)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/tokens.dart';
 import 'package:peercat/app/widgets/choice_tiles.dart';
-import 'package:peercat/app/widgets/dialog_controllers.dart';
+import 'package:peercat/app/widgets/dialogs.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
@@ -68,175 +68,110 @@ final class DetailsActions {
     final ids = [item.id];
     final can = _items.can;
     final local = waiting ? null : _items.localTarget(item);
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheet) {
-        Widget action(
-          IconData icon,
-          String title,
-          VoidCallback? onTap, {
-          String? subtitle,
-          Color? color,
-        }) => ListTile(
-          leading: Icon(icon, color: color),
-          title: Text(title, style: TextStyle(color: color)),
-          subtitle: subtitle == null ? null : Text(subtitle),
-          enabled: onTap != null,
-          onTap: onTap == null
-              ? null
-              : () {
-                  Navigator.pop(sheet);
-                  onTap();
-                },
-        );
-        return SingleChildScrollView(
-          child: Column(
-            mainAxisSize: .min,
-            crossAxisAlignment: .stretch,
-            children: [
-              ListTile(
-                title: Text(
-                  strings.actionMore,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                subtitle: Text(item.name, maxLines: 1, overflow: .ellipsis),
+    unawaited(
+      showSheet<void>(
+        context,
+        (sheet) => ActionSheet(
+          title: strings.actionMore,
+          subtitle: item.name,
+          children: [
+            if (local != null) ...[
+              SheetAction(
+                Symbols.open_in_new_rounded,
+                strings.actionOpen,
+                () => unawaited(_items.openLocal(item)),
+                subtitle: local,
               ),
-              if (local != null) ...[
-                action(
-                  Symbols.open_in_new_rounded,
-                  strings.actionOpen,
-                  () => unawaited(_items.openLocal(item)),
-                  subtitle: local,
-                ),
-                action(
-                  Symbols.folder_open_rounded,
-                  strings.actionOpenFolder,
-                  () => unawaited(_items.openLocal(item, reveal: true)),
-                ),
-              ],
-              if (!waiting)
-                action(
-                  Symbols.fast_forward_rounded,
-                  strings.actionForceStart,
-                  can(ids, .forceStart)
-                      ? () => unawaited(_items.start(ids, force: true))
-                      : null,
-                  subtitle: strings.actionForceStartHint,
-                ),
-              if (torrent) ...[
-                action(
-                  Symbols.fact_check_rounded,
-                  strings.actionVerify,
-                  () => unawaited(_items.run(ids, VerifyItems.new)),
-                  subtitle: strings.actionVerifyHint,
-                ),
-                action(
-                  Symbols.campaign_rounded,
-                  strings.actionReannounce,
-                  () => unawaited(_items.run(ids, ReannounceItems.new)),
-                  subtitle: strings.actionReannounceHint,
-                ),
-              ],
-              action(
-                Symbols.drive_file_move_rounded,
-                waiting ? strings.actionMoveFolder : strings.actionMove,
-                () => unawaited(move(item)),
-                subtitle: item.savePath,
+              SheetAction(
+                Symbols.folder_open_rounded,
+                strings.actionOpenFolder,
+                () => unawaited(_items.openLocal(item, reveal: true)),
               ),
-              if (item.extras case PackageExtras(:final priority)
-                  when waiting && can(ids, .links))
-                action(
-                  Symbols.low_priority_rounded,
-                  strings.priority,
-                  () => unawaited(packagePriority(item.id, priority)),
-                  subtitle: priorityName(strings, priority),
-                ),
-              if (waiting && can(ids, .queueMove))
-                ListTile(
-                  leading: const Icon(Symbols.format_list_numbered_rounded),
-                  title: Text(strings.queueInLinkList),
-                  trailing: Row(
-                    mainAxisSize: .min,
-                    children: [
-                      for (final (move, icon, label) in [
-                        (
-                          QueueMove.top,
-                          Symbols.vertical_align_top_rounded,
-                          strings.queueTop,
-                        ),
-                        (
-                          QueueMove.up,
-                          Symbols.arrow_upward_rounded,
-                          strings.queueUp,
-                        ),
-                        (
-                          QueueMove.down,
-                          Symbols.arrow_downward_rounded,
-                          strings.queueDown,
-                        ),
-                        (
-                          QueueMove.bottom,
-                          Symbols.vertical_align_bottom_rounded,
-                          strings.queueBottom,
-                        ),
-                      ])
-                        IconButton(
-                          tooltip: label,
-                          onPressed: () {
-                            Navigator.pop(sheet);
-                            unawaited(_items.moveInQueue(ids, move));
-                          },
-                          icon: Icon(icon),
-                        ),
-                    ],
-                  ),
-                ),
-              if (torrent)
-                action(
-                  Symbols.sell_rounded,
-                  strings.actionLabels,
-                  () => unawaited(labels([item])),
-                  subtitle: item.labels.isEmpty ? null : item.labels.join(', '),
-                ),
-              action(
-                Symbols.edit_rounded,
-                strings.actionRename,
-                can(ids, .rename) ? () => unawaited(rename(item)) : null,
-              ),
-              if (details case TorrentDetails(magnetLink: _?))
-                action(
-                  Symbols.content_copy_rounded,
-                  strings.actionCopyMagnet,
-                  () => copyMagnet(details),
-                ),
-              const Divider(),
-              action(
-                Symbols.playlist_remove_rounded,
-                strings.actionRemoveFromList,
-                () {
-                  _items.removeFromList(ids);
-                  Navigator.maybePop(context).ignore();
-                },
-                subtitle: waiting
-                    ? strings.removeCollectedHint
-                    : strings.actionRemoveFromListHint,
-              ),
-              if (!waiting)
-                action(
-                  Symbols.delete_forever_rounded,
-                  strings.actionRemoveWithData,
-                  () => unawaited(_items.remove(ids, withData: true)),
-                  subtitle: strings.actionRemoveWithDataHint,
-                  color: colors.badText,
-                ),
-              const SizedBox(height: 12),
             ],
-          ),
-        );
-      },
+            if (!waiting)
+              SheetAction(
+                Symbols.fast_forward_rounded,
+                strings.actionForceStart,
+                can(ids, .forceStart)
+                    ? () => unawaited(_items.start(ids, force: true))
+                    : null,
+                subtitle: strings.actionForceStartHint,
+              ),
+            if (torrent) ...[
+              SheetAction(
+                Symbols.fact_check_rounded,
+                strings.actionVerify,
+                () => unawaited(_items.run(ids, VerifyItems.new)),
+                subtitle: strings.actionVerifyHint,
+              ),
+              SheetAction(
+                Symbols.campaign_rounded,
+                strings.actionReannounce,
+                () => unawaited(_items.run(ids, ReannounceItems.new)),
+                subtitle: strings.actionReannounceHint,
+              ),
+            ],
+            SheetAction(
+              Symbols.drive_file_move_rounded,
+              waiting ? strings.actionMoveFolder : strings.actionMove,
+              () => unawaited(move(item)),
+              subtitle: item.savePath,
+            ),
+            if (item.extras case PackageExtras(:final priority)
+                when waiting && can(ids, .links))
+              SheetAction(
+                Symbols.low_priority_rounded,
+                strings.priority,
+                () => unawaited(packagePriority(item.id, priority)),
+                subtitle: priorityName(strings, priority),
+              ),
+            if (waiting && can(ids, .queueMove))
+              QueueMoveTile(
+                title: strings.queueInLinkList,
+                onMove: (move) => unawaited(_items.moveInQueue(ids, move)),
+              ),
+            if (torrent)
+              SheetAction(
+                Symbols.sell_rounded,
+                strings.actionLabels,
+                () => unawaited(labels([item])),
+                subtitle: item.labels.isEmpty ? null : item.labels.join(', '),
+              ),
+            SheetAction(
+              Symbols.edit_rounded,
+              strings.actionRename,
+              can(ids, .rename) ? () => unawaited(rename(item)) : null,
+            ),
+            if (details case TorrentDetails(magnetLink: _?))
+              SheetAction(
+                Symbols.content_copy_rounded,
+                strings.actionCopyMagnet,
+                () => copyMagnet(details),
+              ),
+            const Divider(),
+            SheetAction(
+              Symbols.playlist_remove_rounded,
+              strings.actionRemoveFromList,
+              () {
+                _items.removeFromList(ids);
+                Navigator.maybePop(context).ignore();
+              },
+              subtitle: waiting
+                  ? strings.removeCollectedHint
+                  : strings.actionRemoveFromListHint,
+            ),
+            if (!waiting)
+              SheetAction(
+                Symbols.delete_forever_rounded,
+                strings.actionRemoveWithData,
+                () => unawaited(_items.remove(ids, withData: true)),
+                subtitle: strings.actionRemoveWithDataHint,
+                color: colors.badText,
+              ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
     );
   }
 
@@ -264,31 +199,19 @@ final class DetailsActions {
 
   Future<HosterPriority?> _askPriority(HosterPriority current) {
     final strings = AppLocalizations.of(context);
-    return showModalBottomSheet<HosterPriority>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheet) => SingleChildScrollView(
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
-          children: [
+    return showSheet<HosterPriority>(
+      context,
+      (sheet) => ActionSheet(
+        title: strings.priority,
+        children: [
+          for (final priority in HosterPriority.values.reversed)
             ListTile(
-              title: Text(
-                strings.priority,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
+              title: Text(priorityName(strings, priority)),
+              selected: priority == current,
+              onTap: () => Navigator.pop(sheet, priority),
             ),
-            for (final priority in HosterPriority.values.reversed)
-              ListTile(
-                title: Text(priorityName(strings, priority)),
-                selected: priority == current,
-                onTap: () => Navigator.pop(sheet, priority),
-              ),
-            const SizedBox(height: 12),
-          ],
-        ),
+          const SizedBox(height: 12),
+        ],
       ),
     );
   }
@@ -298,57 +221,25 @@ final class DetailsActions {
   /// [item] the item.
   Future<void> move(DownloadItem item) async {
     final strings = AppLocalizations.of(context);
-    final controller = TextEditingController(text: item.savePath ?? '');
     var moveData = true;
-    final folder = await showDialog<String>(
-      context: context,
-      builder: (context) => DialogControllers(
-        controllers: [controller],
-        child: StatefulBuilder(
-          builder: (context, setState) => AlertDialog(
-            // Before a start there is no data to move, only the folder.
-            title: Text(
-              item.state == .collected
-                  ? strings.targetFolder
-                  : strings.moveTitle,
-            ),
-            content: SizedBox(
-              width: 420,
-              child: Column(
-                mainAxisSize: .min,
-                spacing: 8,
-                children: [
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    decoration: InputDecoration(
-                      labelText: strings.folderOnServer,
-                    ),
-                  ),
-                  if (item.extras is TorrentExtras)
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(strings.moveData),
-                      subtitle: Text(strings.moveDataHint),
-                      value: moveData,
-                      onChanged: (value) => setState(() => moveData = value),
-                    ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(strings.cancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, controller.text.trim()),
-                child: Text(strings.move),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final folder = await askText(
+      context,
+      // Before a start there is no data to move, only the folder.
+      title: item.state == .collected
+          ? strings.targetFolder
+          : strings.moveTitle,
+      text: item.savePath ?? '',
+      confirm: strings.move,
+      decoration: InputDecoration(labelText: strings.folderOnServer),
+      below: item.extras is TorrentExtras
+          ? (setState) => SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(strings.moveData),
+              subtitle: Text(strings.moveDataHint),
+              value: moveData,
+              onChanged: (value) => setState(() => moveData = value),
+            )
+          : null,
     );
     if (folder == null || folder.isEmpty || folder == item.savePath) return;
     await _items.run([
@@ -360,12 +251,12 @@ final class DetailsActions {
   ///
   /// [item] the item.
   Future<void> rename(DownloadItem item) async {
-    final name = await askName(
+    final name = await askText(
       context,
       title: AppLocalizations.of(context).actionRename,
-      name: item.name,
+      text: item.name,
     );
-    if (name == null || name == item.name) return;
+    if (name == null || name.isEmpty || name == item.name) return;
     await _items.run([item.id], (_) => RenameItem(item.id, name));
   }
 
@@ -374,36 +265,14 @@ final class DetailsActions {
   /// [item] the torrent.
   Future<void> addTracker(DownloadItem item) async {
     final strings = AppLocalizations.of(context);
-    final controller = TextEditingController();
-    final url = await showDialog<String>(
-      context: context,
-      builder: (context) => DialogControllers(
-        controllers: [controller],
-        child: AlertDialog(
-          title: Text(strings.addTrackerTitle),
-          content: SizedBox(
-            width: 420,
-            child: TextField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: .url,
-              decoration: InputDecoration(
-                labelText: strings.trackerUrl,
-                hintText: 'udp://tracker.example.org:6969/announce',
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(strings.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, controller.text.trim()),
-              child: Text(strings.addTracker),
-            ),
-          ],
-        ),
+    final url = await askText(
+      context,
+      title: strings.addTrackerTitle,
+      confirm: strings.addTracker,
+      keyboardType: .url,
+      decoration: InputDecoration(
+        labelText: strings.trackerUrl,
+        hintText: 'udp://tracker.example.org:6969/announce',
       ),
     );
     if (url == null || Uri.tryParse(url)?.hasScheme != true) return;
@@ -417,12 +286,9 @@ final class DetailsActions {
   /// [items] the torrents.
   Future<void> labels(List<DownloadItem> items) async {
     if (!_items.can([for (final i in items) i.id], Capability.labels)) return;
-    final result = await showModalBottomSheet<_LabelEdit>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => Padding(
+    final result = await showSheet<_LabelEdit>(
+      context,
+      (context) => Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
@@ -445,47 +311,6 @@ final class DetailsActions {
       await _items.run([item.id], (ids) => SetLabels(ids, next));
     }
   }
-}
-
-/// Asks for a name in a dialog.
-///
-/// [context] a context under the app's navigator.
-/// [title] the dialog's title.
-/// [name] the name the field starts with.
-///
-/// Returns the name without surrounding spaces, or null when the dialog is
-/// cancelled or the name left empty.
-Future<String?> askName(
-  BuildContext context, {
-  required String title,
-  required String name,
-}) async {
-  final strings = AppLocalizations.of(context);
-  final controller = TextEditingController(text: name);
-  final chosen = await showDialog<String>(
-    context: context,
-    builder: (context) => DialogControllers(
-      controllers: [controller],
-      child: AlertDialog(
-        title: Text(title),
-        content: SizedBox(
-          width: 420,
-          child: TextField(controller: controller, autofocus: true),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: Text(strings.save),
-          ),
-        ],
-      ),
-    ),
-  );
-  return chosen == null || chosen.isEmpty ? null : chosen;
 }
 
 enum _LabelMode { add, remove, replace }

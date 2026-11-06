@@ -318,6 +318,64 @@ final class ItemActions {
   }
 }
 
+/// The moves in a queue with their icons and names.
+///
+/// [strings] the texts of the user's language.
+List<(QueueMove, IconData, String)> queueMoves(AppLocalizations strings) => [
+  (.top, Symbols.vertical_align_top_rounded, strings.queueTop),
+  (.up, Symbols.arrow_upward_rounded, strings.queueUp),
+  (.down, Symbols.arrow_downward_rounded, strings.queueDown),
+  (.bottom, Symbols.vertical_align_bottom_rounded, strings.queueBottom),
+];
+
+/// A sheet's row of the moves in a queue, which closes the sheet.
+class QueueMoveTile extends StatelessWidget {
+  /// Creates the row.
+  ///
+  /// [title] what moves.
+  /// [onMove] called with a chosen move after the sheet closes.
+  /// [tonal] whether the buttons are filled.
+  const new({
+    required this.title,
+    required this.onMove,
+    this.tonal = false,
+    super.key,
+  });
+
+  /// What moves.
+  final String title;
+
+  /// Called with a chosen move after the sheet closes.
+  final ValueChanged<QueueMove> onMove;
+
+  /// Whether the buttons are filled.
+  final bool tonal;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final button = tonal ? IconButton.filledTonal : IconButton.new;
+    return ListTile(
+      leading: const Icon(Symbols.format_list_numbered_rounded),
+      title: Text(title),
+      trailing: Row(
+        mainAxisSize: .min,
+        children: [
+          for (final (move, icon, label) in queueMoves(strings))
+            button(
+              tooltip: label,
+              onPressed: () {
+                Navigator.pop(context);
+                onMove(move);
+              },
+              icon: Icon(icon),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// How to remove items, with each server's share and what is lost.
 class _RemoveDialog extends ConsumerStatefulWidget {
   const new({required this.items, required this.withData});
