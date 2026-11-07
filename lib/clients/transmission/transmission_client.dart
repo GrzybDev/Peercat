@@ -219,7 +219,7 @@ final class TransmissionClient
           'fields': load
               ? hidden
                     ? _hiddenLoadFields
-                    : {...staticFields, ...dynamicFields}.toList()
+                    : listFields
               : hidden
               ? _hiddenFields
               : dynamicFields,
@@ -629,11 +629,7 @@ final class TransmissionClient
       if (stale.unknown.isNotEmpty)
         (
           'torrent_get',
-          {
-            'ids': stale.unknown,
-            'fields': {...staticFields, ...dynamicFields}.toList(),
-            'format': 'table',
-          },
+          {'ids': stale.unknown, 'fields': listFields, 'format': 'table'},
         ),
     ];
     if (calls.isEmpty) return;

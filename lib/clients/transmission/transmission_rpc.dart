@@ -188,8 +188,7 @@ final class TransmissionRpc {
       throw ProtocolError('No answer to $method');
     }
     if (_active == .jsonRpc) {
-      final error = response['error'];
-      if (error is Map) {
+      if (response case {'error': final Map<String, Object?> error}) {
         final data = error['data'];
         final detail = data is Map ? data['error_string'] : null;
         throw ServerError('${detail ?? error['message']}');
@@ -254,7 +253,10 @@ final class TransmissionRpc {
 
   ClientFailure _failureOf(DioException error) {
     final response = error.response;
-    final text = _plainText(response?.data);
+    final text = '${response?.data ?? ''}'
+        .replaceAll(RegExp('<[^>]*>'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
     return switch (response?.statusCode) {
       409 => const ProtocolError('The session id was refused'),
       // The host whitelist and, in 3.00, the IP whitelist explain
@@ -286,24 +288,17 @@ final class TransmissionRpc {
   };
 
   // In table format the first row names the fields.
-  static Object? _snakeTable(Object? torrents) {
-    if (torrents is! List || torrents.isEmpty || torrents.first is! List) {
-      return _snakeCase(torrents);
-    }
-    return [
-      [for (final name in torrents.first as List) snakeName('$name')],
-      for (final row in torrents.skip(1)) _snakeCase(row),
-    ];
-  }
+  static Object? _snakeTable(Object? torrents) => switch (torrents) {
+    [final List<Object?> header, ...final rows] => [
+      [for (final name in header) snakeName('$name')],
+      ...rows.map(_snakeCase),
+    ],
+    _ => _snakeCase(torrents),
+  };
 
   static int _majorOf(Object? version) =>
       int.tryParse('$version'.split('.').first) ?? 0;
 
   static bool _readOnly(List<RpcCall> calls) =>
       calls.every((call) => _reads.contains(call.$1));
-
-  static String _plainText(Object? body) => '${body ?? ''}'
-      .replaceAll(RegExp('<[^>]*>'), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
 }

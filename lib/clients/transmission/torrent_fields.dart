@@ -104,6 +104,9 @@ const Map<TorrentPriority, int> priorities = {
   TorrentPriority.high: 1,
 };
 
+/// Fields of the list.
+final List<String> listFields = {...staticFields, ...dynamicFields}.toList();
+
 /// Builds a list item from a torrent's fields.
 ///
 /// [serverId] the server profile the torrent belongs to.
@@ -322,7 +325,7 @@ final class TorrentTable {
 /// A torrent's fields of the list, in fixed slots instead of a map of its
 /// own.
 final class TorrentRow extends UnmodifiableMapBase<String, Object?> {
-  final List<Object?> _values = List.filled(_rowFields.length, null);
+  final List<Object?> _values = List.filled(listFields.length, null);
 
   @override
   Object? operator [](Object? key) {
@@ -332,7 +335,7 @@ final class TorrentRow extends UnmodifiableMapBase<String, Object?> {
 
   @override
   Iterable<String> get keys => [
-    for (final (slot, name) in _rowFields.indexed)
+    for (final (slot, name) in listFields.indexed)
       if (_values[slot] != null) name,
   ];
 
