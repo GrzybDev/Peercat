@@ -103,7 +103,6 @@ final class JDownloaderClient
       };
 
   static const _downloads = '/downloadsV2';
-  static const _grabber = '/linkgrabberv2';
   static const _generalSettings = 'org.jdownloader.settings.GeneralSettings';
   static const _reconnectSettings = 'jd.controlling.reconnect.ReconnectConfig';
   static const _windowSettings =
@@ -438,12 +437,11 @@ final class JDownloaderClient
         });
       // JDownloader does not upload, so only the download limit applies.
       case SetGlobalSpeedLimits(:final downloadBytesPerSecond):
-        if (downloadBytesPerSecond != null) {
-          await _setting('DownloadSpeedLimit', downloadBytesPerSecond);
-        }
-        await _setting(
-          'DownloadSpeedLimitEnabled',
-          downloadBytesPerSecond != null,
+        await _setOptions(
+          JDownloaderOptions(
+            speedLimit: downloadBytesPerSecond,
+            speedLimited: downloadBytesPerSecond != null,
+          ),
         );
       case ControlDownloads(control: .start):
         // Starting does not end a pause, which needs its own call.
@@ -1157,44 +1155,29 @@ final class JDownloaderClient
     ]);
   }
 
-  Future<void> _setting(
-    String key,
-    Object value, [
-    String settings = _generalSettings,
-  ]) => _call('/config/set', [settings, null, key, value]);
-
   Future<void> _setOptions(JDownloaderOptions options) async {
-    if (options.simultaneousDownloads case final count?) {
-      await _setting('MaxSimultaneDownloads', count);
-    }
-    if (options.perHostDownloads case final count?) {
-      if (count > 0) await _setting('MaxSimultaneDownloadsPerHost', count);
-      await _setting('MaxDownloadsPerHostEnabled', count > 0);
-    }
-    if (options.speedLimit case final limit?) {
-      await _setting('DownloadSpeedLimit', limit);
-    }
-    if (options.speedLimited case final limited?) {
-      await _setting('DownloadSpeedLimitEnabled', limited);
-    }
-    if (options.useAccounts case final use?) {
-      await _setting('UseAvailableAccounts', use);
-    }
-    if (options.autoReconnect case final reconnect?) {
-      await _setting('AutoReconnectEnabled', reconnect, _reconnectSettings);
-    }
-    if (options.clipboardMonitoring case final watch?) {
-      await _setting('ClipboardMonitored', watch, _windowSettings);
-    }
-    if (options.startAfterMove case final start?) {
-      await _setting('LinkgrabberAutoStartEnabled', start, _grabberSettings);
-    }
-    if (options.autoConfirm case final confirm?) {
-      await _setting(
-        'LinkgrabberAutoConfirmEnabled',
-        confirm,
-        _grabberSettings,
-      );
+    final perHost = options.perHostDownloads;
+    final changes = {
+      _generalSettings: {
+        'MaxSimultaneDownloads': ?options.simultaneousDownloads,
+        if (perHost != null && perHost > 0)
+          'MaxSimultaneDownloadsPerHost': perHost,
+        if (perHost != null) 'MaxDownloadsPerHostEnabled': perHost > 0,
+        'DownloadSpeedLimit': ?options.speedLimit,
+        'DownloadSpeedLimitEnabled': ?options.speedLimited,
+        'UseAvailableAccounts': ?options.useAccounts,
+      },
+      _reconnectSettings: {'AutoReconnectEnabled': ?options.autoReconnect},
+      _windowSettings: {'ClipboardMonitored': ?options.clipboardMonitoring},
+      _grabberSettings: {
+        'LinkgrabberAutoStartEnabled': ?options.startAfterMove,
+        'LinkgrabberAutoConfirmEnabled': ?options.autoConfirm,
+      },
+    };
+    for (final MapEntry(key: settings, value: values) in changes.entries) {
+      for (final MapEntry(:key, :value) in values.entries) {
+        await _call('/config/set', [settings, null, key, value]);
+      }
     }
   }
 
@@ -1246,15 +1229,16 @@ final class JDownloaderClient
         ? id.nativeId.substring(linkGrabberPrefix.length)
         : id.nativeId,
   );
-
-  static int _uuidOf(Map<String, Object?> json) => json['uuid']! as int;
-
-  static int _packageUuidOf(Map<String, Object?> json) =>
-      json['packageUUID']! as int;
-
-  static List<Map<String, Object?>> _maps(Object? value) => [
-    if (value is List)
-      for (final element in value)
-        if (element is Map<String, Object?>) element,
-  ];
 }
+
+const _grabber = '/linkgrabberv2';
+
+int _uuidOf(Map<String, Object?> json) => json['uuid']! as int;
+
+int _packageUuidOf(Map<String, Object?> json) => json['packageUUID']! as int;
+
+List<Map<String, Object?>> _maps(Object? value) => [
+  if (value is List)
+    for (final element in value)
+      if (element is Map<String, Object?>) element,
+];

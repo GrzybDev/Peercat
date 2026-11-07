@@ -73,10 +73,7 @@ final class _Collector {
     final changed = links.toSet();
     touch([
       for (final MapEntry(key: package, value: links) in _links.entries)
-        if (links.any(
-          (link) => changed.contains(JDownloaderClient._uuidOf(link)),
-        ))
-          package,
+        if (links.any((link) => changed.contains(_uuidOf(link)))) package,
     ]);
   }
 
@@ -120,7 +117,8 @@ final class _Collector {
     _hidden.removeWhere((_, until) => until != null && !now.isBefore(until));
     return [
       for (final package in _packages)
-        if (_shown(package, now) case final links when links.isNotEmpty)
+        if (_visible(_links[_uuidOf(package)] ?? const [], now) case final links
+            when links.isNotEmpty)
           collectedPackageOf(
             package,
             links,
@@ -136,19 +134,19 @@ final class _Collector {
   /// [now] when the details were asked for.
   Future<PackageDetails> details(int package, DateTime now) async {
     final [packages, links] = await Future.wait([
-      _client._call('${JDownloaderClient._grabber}/queryPackages', [
+      _client._call('$_grabber/queryPackages', [
         {
           ...collectedPackageFields,
           'packageUUIDs': [package],
         },
       ]),
-      _client._queryLinks('${JDownloaderClient._grabber}/queryLinks', {
+      _client._queryLinks('$_grabber/queryLinks', {
         ...collectedLinkFields,
         'url': true,
         'packageUUIDs': [package],
       }),
     ]);
-    final json = JDownloaderClient._maps(packages).firstOrNull;
+    final json = _maps(packages).firstOrNull;
     if (json == null) throw ServerError('No package $package');
     return PackageDetails(
       item: collectedPackageOf(
@@ -172,23 +170,21 @@ final class _Collector {
     // Read right before the move: a start held while the server was away
     // can go out before any poll has read the link grabber again.
     final links = [
-      for (final link in await _client._queryLinks(
-        '${JDownloaderClient._grabber}/queryLinks',
-        {'availability': true, 'jobUUID': true, 'packageUUIDs': packages},
-      ))
+      for (final link in await _client._queryLinks('$_grabber/queryLinks', {
+        'availability': true,
+        'jobUUID': true,
+        'packageUUIDs': packages,
+      }))
         if (!_hidden.containsKey(link['jobUUID'])) link,
     ];
     final moving = [
       for (final link in links)
-        if (link['availability'] != 'OFFLINE') JDownloaderClient._uuidOf(link),
+        if (link['availability'] != 'OFFLINE') _uuidOf(link),
     ];
     // Even a move of nothing has a stopped JDownloader start its whole
     // download queue.
     if (moving.isEmpty) throw NothingToStart(gone: links.isEmpty);
-    await _client._call('${JDownloaderClient._grabber}/moveToDownloadlist', [
-      moving,
-      <int>[],
-    ]);
+    await _client._call('$_grabber/moveToDownloadlist', [moving, <int>[]]);
     touch(packages);
   }
 
@@ -222,45 +218,40 @@ final class _Collector {
     try {
       final unknown = _unknownOf(counts);
       final [packages, collecting] = await Future.wait([
-        _client._call('${JDownloaderClient._grabber}/queryPackages', [
-          collectedPackageFields,
-        ]),
+        _client._call('$_grabber/queryPackages', [collectedPackageFields]),
         // Unknown links are not necessarily being checked, as checking can
         // be off in JDownloader.
         if (unknown > 0)
-          _client._call('${JDownloaderClient._grabber}/isCollecting')
+          _client._call('$_grabber/isCollecting')
         else
           Future<Object?>.value(false),
       ]);
-      final list = JDownloaderClient._maps(packages);
+      final list = _maps(packages);
       final changed = [
         for (final package in list)
-          if (touched.contains(JDownloaderClient._uuidOf(package)) ||
-              _hasChanged(package))
-            JDownloaderClient._uuidOf(package),
+          if (touched.contains(_uuidOf(package)) ||
+              !_links.containsKey(_uuidOf(package)) ||
+              _seen[_uuidOf(package)] != jsonEncode(package))
+            _uuidOf(package),
       ];
       if (changed.isNotEmpty) {
         final links = groupBy(
-          await _client._queryLinks(
-            '${JDownloaderClient._grabber}/queryLinks',
-            {...collectedLinkFields, 'packageUUIDs': changed},
-          ),
-          JDownloaderClient._packageUuidOf,
+          await _client._queryLinks('$_grabber/queryLinks', {
+            ...collectedLinkFields,
+            'packageUUIDs': changed,
+          }),
+          _packageUuidOf,
         );
         for (final package in changed) {
           _links[package] = links[package] ?? const [];
         }
       }
-      final kept = {
-        for (final package in list) JDownloaderClient._uuidOf(package),
-      };
-      _links.removeWhere((package, _) => !kept.contains(package));
       _seen
         ..clear()
         ..addAll({
-          for (final package in list)
-            JDownloaderClient._uuidOf(package): jsonEncode(package),
+          for (final package in list) _uuidOf(package): jsonEncode(package),
         });
+      _links.removeWhere((package, _) => !_seen.containsKey(package));
       _packages = list;
       _numbers = fingerprint;
       _readState = state;
@@ -278,14 +269,6 @@ final class _Collector {
         final int unknown => unknown,
         _ => 0,
       };
-
-  bool _hasChanged(Map<String, Object?> package) {
-    final uuid = JDownloaderClient._uuidOf(package);
-    return !_links.containsKey(uuid) || _seen[uuid] != jsonEncode(package);
-  }
-
-  List<HosterLink> _shown(Map<String, Object?> package, DateTime now) =>
-      _visible(_links[JDownloaderClient._uuidOf(package)] ?? const [], now);
 
   List<HosterLink> _visible(List<Map<String, Object?>> links, DateTime now) => [
     for (final link in links)
