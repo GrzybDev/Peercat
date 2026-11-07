@@ -58,13 +58,7 @@ void main() {
         expect(info.route, 'http://127.0.0.1:3128');
         expect(
           info.capabilities,
-          containsAll([
-            Capability.linkGrabber,
-            Capability.captchas,
-            Capability.dialogs,
-            Capability.globalStartStop,
-            Capability.removeWithData,
-          ]),
+          containsAll([Capability.globalStartStop, Capability.removeWithData]),
         );
         expect(
           info.capabilities,
@@ -434,9 +428,6 @@ void main() {
     });
 
     test('ends a pause when starting all downloads', () {
-      expect(sent('pause all'), [
-        ['/downloadcontroller/pause', true],
-      ]);
       expect(sent('start all'), [
         ['/downloadcontroller/pause', false],
         ['/downloadcontroller/start'],

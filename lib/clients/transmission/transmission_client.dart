@@ -136,15 +136,10 @@ final class TransmissionClient
     .labels,
     .setLocation,
     .rename,
-    .files,
-    .trackers,
-    .peers,
     .itemSpeedLimits,
-    .seedLimits,
     .globalSpeedLimits,
     .alternativeSpeed,
     .serverSettings,
-    .freeSpace,
     .addMagnet,
     .addTorrentFile,
     .globalStartStop,
@@ -547,11 +542,7 @@ final class TransmissionClient
     return ServerInfo(
       kind: .transmission,
       version: '${session['version']}',
-      capabilities: {
-        ...capabilities,
-        if (version >= _v400) .bandwidthGroups,
-        if (version >= _v410Beta) .sequentialDownload,
-      },
+      capabilities: capabilities,
       route: '$address',
     );
   }
@@ -735,12 +726,6 @@ final class TransmissionClient
   }
 
   Future<void> _setOptions(SetTorrentOptions options) async {
-    if (options.group != null && _version < _v400) {
-      throw const Unsupported();
-    }
-    if (options.sequentialDownload != null && _version < _v410Beta) {
-      throw const Unsupported();
-    }
     final params = {
       'download_limited': ?options.downloadLimited,
       if (options.downloadLimit case final limit?)
@@ -758,9 +743,6 @@ final class TransmissionClient
       if (options.priority case final priority?)
         'bandwidth_priority': priorities[priority],
       'honors_session_limits': ?options.honorsSessionLimits,
-      'queue_position': ?options.queuePosition,
-      'group': ?options.group,
-      'sequential_download': ?options.sequentialDownload,
     };
     if (params.isNotEmpty) await _act('torrent_set', options.ids, params);
   }

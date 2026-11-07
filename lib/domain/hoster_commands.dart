@@ -5,9 +5,6 @@ enum DownloadsControl {
   /// Start downloading.
   start,
 
-  /// Pause running downloads, keeping their connections.
-  pause,
-
   /// Stop all downloads.
   stop,
 }
@@ -124,12 +121,6 @@ enum CaptchaSkip {
   /// Every captcha of the same file host.
   host,
 
-  /// Every captcha of the same package.
-  package,
-
-  /// Every captcha.
-  all,
-
   /// Nothing: the file host shows a new image instead.
   newImage,
 }
@@ -149,35 +140,17 @@ final class SkipCaptcha extends ClientCommand {
   final CaptchaSkip scope;
 }
 
-/// How a server dialog is answered.
-enum DialogAnswer {
-  /// Accept, the dialog's main choice.
-  ok,
-
-  /// Decline.
-  cancel,
-}
-
 /// Answers a server's own dialog.
 final class AnswerDialog extends ClientCommand {
   /// Creates the command.
   ///
   /// [id] the dialog.
-  /// [answer] the choice.
   /// [dontAskAgain] whether the server keeps the choice for next time.
   /// [fields] the values of the dialog's own fields, by the server's names.
-  const new(
-    this.id,
-    this.answer, {
-    this.dontAskAgain = false,
-    this.fields = const {},
-  });
+  const new(this.id, {this.dontAskAgain = false, this.fields = const {}});
 
   /// The dialog.
   final ItemId id;
-
-  /// The choice.
-  final DialogAnswer answer;
 
   /// Whether the server keeps the choice for next time.
   final bool dontAskAgain;

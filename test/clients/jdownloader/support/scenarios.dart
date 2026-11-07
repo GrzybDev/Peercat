@@ -122,7 +122,7 @@ Future<void> commandsScenario(JDownloaderClient client, ScenarioRun run) async {
 
   await execute(
     'answer dialog',
-    AnswerDialog(dialog.id, .ok, fields: const {'action': 'SKIP_FILE'}),
+    AnswerDialog(dialog.id, fields: const {'action': 'SKIP_FILE'}),
   );
   await execute('stop', StopItems([slow.id]));
   await execute('start forced', StartItems([slow.id], force: true));
@@ -147,7 +147,6 @@ Future<void> commandsScenario(JDownloaderClient client, ScenarioRun run) async {
     const SetGlobalSpeedLimits(downloadBytesPerSecond: 512000),
   );
   await execute('unlimit speed', const SetGlobalSpeedLimits());
-  await execute('pause all', const ControlDownloads(.pause));
   await execute('start all', const ControlDownloads(.start));
   await execute('verify', VerifyItems([slow.id]));
 

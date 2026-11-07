@@ -500,7 +500,6 @@ class _DialogSheetState extends ConsumerState<_DialogSheet> {
         [widget.dialog.id],
         (_) => AnswerDialog(
           widget.dialog.id,
-          .ok,
           dontAskAgain: _remember,
           fields: {if (field != null && _value != null) field.name: _value},
         ),

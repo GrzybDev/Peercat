@@ -31,35 +31,14 @@ enum Capability {
   /// Rename items.
   rename,
 
-  /// Choose which files of an item to download and with what priority.
-  files,
-
-  /// List and edit an item's trackers.
-  trackers,
-
-  /// List an item's peers.
-  peers,
-
   /// Limit the speed of single items.
   itemSpeedLimits,
-
-  /// Limit sharing by ratio or idle time.
-  seedLimits,
-
-  /// Share speed limits among items in named groups.
-  bandwidthGroups,
-
-  /// Download the pieces of an item in order, for example to play it early.
-  sequentialDownload,
 
   /// Limit the server's overall speed.
   globalSpeedLimits,
 
   /// Switch the server to its alternative, slower speed limits.
   alternativeSpeed,
-
-  /// Report the free space in the download folder.
-  freeSpace,
 
   /// Change the server's own settings.
   serverSettings,
@@ -76,23 +55,8 @@ enum Capability {
   /// Add link containers such as `.dlc`.
   addContainers,
 
-  /// Review added links before they download.
-  linkGrabber,
-
   /// Reset, force, enable and prioritise single links of a package.
   links,
-
-  /// Ask a person to solve captchas.
-  captchas,
-
-  /// Ask a person to answer the client's own dialogs.
-  dialogs,
-
-  /// Unpack downloaded archives.
-  extraction,
-
-  /// Manage premium accounts at file hosts.
-  accounts,
 
   /// Start, pause and stop all downloads at once.
   globalStartStop,

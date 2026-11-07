@@ -161,7 +161,7 @@ typedef _CommandResults = ({
 /// Runs the command sequence that every version recorded alike.
 Future<_CommandResults> _runCommands(_Replay replay) async {
   final client = replay.client;
-  final info = await client.connect();
+  await client.connect();
   await client.execute(StartItems([_id(_missing)], force: true));
   await client.execute(MoveInQueue([_id(_missing)], .top));
   await client.execute(MoveInQueue([_id(_missing)], .bottom));
@@ -210,9 +210,6 @@ Future<_CommandResults> _runCommands(_Replay replay) async {
       honorsSessionLimits: true,
     ),
   );
-  if (info.capabilities.contains(Capability.bandwidthGroups)) {
-    await client.execute(SetTorrentOptions([_id(_single)], group: ''));
-  }
   final trackers = <List<TorrentTracker>>[];
   await client.execute(
     AddTrackers(_id(_album), const ['http://tracker:6969/extra/announce']),
@@ -276,39 +273,19 @@ void main() {
       });
     }
 
-    test('offers bandwidth groups from 4.0 and sequential download from '
-        '4.1', () async {
-      final capabilities = [
-        for (final daemon in _daemons)
-          (await _Replay(daemon, 'connect').client.connect()).capabilities,
-      ];
+    test('offers what a torrent client does, and no links', () async {
+      final info = await _Replay(_v300, 'connect').client.connect();
 
       expect(
-        [
-          for (final set in capabilities)
-            set.contains(Capability.bandwidthGroups),
-        ],
-        [false, true, true],
-      );
-      expect(
-        [
-          for (final set in capabilities)
-            set.contains(Capability.sequentialDownload),
-        ],
-        [false, false, true],
-      );
-      expect(
-        capabilities.first,
+        info.capabilities,
         containsAll(const <Capability>{
           .startStop,
           .labels,
-          .files,
-          .trackers,
           .addMagnet,
           .addTorrentFile,
         }),
       );
-      expect(capabilities.first, isNot(contains(Capability.addLinks)));
+      expect(info.capabilities, isNot(contains(Capability.addLinks)));
     });
 
     test('tries the next address when one does not answer', () async {
@@ -1054,29 +1031,6 @@ void main() {
         }
       });
     }
-
-    test(
-      'refuse options a version does not have without asking the daemon',
-      () async {
-        final old = _Replay(_v300, 'connect');
-        final middle = _Replay(_v406, 'connect');
-        await old.client.connect();
-        await middle.client.connect();
-
-        await expectLater(
-          old.client.execute(SetTorrentOptions([_id(_single)], group: 'slow')),
-          throwsA(isA<Unsupported>()),
-        );
-        await expectLater(
-          middle.client.execute(
-            SetTorrentOptions([_id(_single)], sequentialDownload: true),
-          ),
-          throwsA(isA<Unsupported>()),
-        );
-        await old.finish();
-        await middle.finish();
-      },
-    );
 
     test('refuse the commands of file hosts through the future', () async {
       final replay = _Replay(_v413, 'connect');

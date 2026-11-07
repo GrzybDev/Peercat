@@ -729,12 +729,14 @@
       "session_id": "FZZ55uOWWyscfSIw8z1fiXZoWiUzqKRVihKiNDO5wLkvL2gn",
       "body": {
         "jsonrpc": "2.0",
-        "method": "torrent_set",
+        "method": "torrent_get",
         "params": {
           "ids": [
-            "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa"
+            "561ca48300855bdf016f619c0f83267cb459dd59"
           ],
-          "group": ""
+          "fields": [
+            "trackers"
+          ]
         },
         "id": 16
       }
@@ -746,35 +748,6 @@
       },
       "body": {
         "id": 16,
-        "jsonrpc": "2.0",
-        "result": {}
-      }
-    }
-  },
-  {
-    "request": {
-      "session_id": "FZZ55uOWWyscfSIw8z1fiXZoWiUzqKRVihKiNDO5wLkvL2gn",
-      "body": {
-        "jsonrpc": "2.0",
-        "method": "torrent_get",
-        "params": {
-          "ids": [
-            "561ca48300855bdf016f619c0f83267cb459dd59"
-          ],
-          "fields": [
-            "trackers"
-          ]
-        },
-        "id": 17
-      }
-    },
-    "response": {
-      "status": 200,
-      "headers": {
-        "content-type": "application/json; charset=UTF-8"
-      },
-      "body": {
-        "id": 17,
         "jsonrpc": "2.0",
         "result": {
           "torrents": [
@@ -820,7 +793,7 @@
           ],
           "tracker_list": "http://tracker:6969/announce\nhttp://tracker:6969/backup/announce\n\nhttp://tracker:6969/second/announce\n\nhttp://tracker:6969/extra/announce"
         },
-        "id": 18
+        "id": 17
       }
     },
     "response": {
@@ -829,7 +802,7 @@
         "content-type": "application/json; charset=UTF-8"
       },
       "body": {
-        "id": 18,
+        "id": 17,
         "jsonrpc": "2.0",
         "result": {}
       }
@@ -911,7 +884,7 @@
             "sequential_download"
           ]
         },
-        "id": 19
+        "id": 18
       }
     },
     "response": {
@@ -920,7 +893,7 @@
         "content-type": "application/json; charset=UTF-8"
       },
       "body": {
-        "id": 19,
+        "id": 18,
         "jsonrpc": "2.0",
         "result": {
           "torrents": [
@@ -1199,7 +1172,7 @@
             "trackers"
           ]
         },
-        "id": 20
+        "id": 19
       }
     },
     "response": {
@@ -1208,7 +1181,7 @@
         "content-type": "application/json; charset=UTF-8"
       },
       "body": {
-        "id": 20,
+        "id": 19,
         "jsonrpc": "2.0",
         "result": {
           "torrents": [
@@ -1261,7 +1234,7 @@
           ],
           "tracker_list": "http://tracker:6969/announce\nhttp://tracker:6969/backup/announce\n\nhttp://tracker:6969/second/announce\n\nhttp://tracker:6969/other/announce"
         },
-        "id": 21
+        "id": 20
       }
     },
     "response": {
@@ -1270,7 +1243,7 @@
         "content-type": "application/json; charset=UTF-8"
       },
       "body": {
-        "id": 21,
+        "id": 20,
         "jsonrpc": "2.0",
         "result": {}
       }
@@ -1352,7 +1325,7 @@
             "sequential_download"
           ]
         },
-        "id": 22
+        "id": 21
       }
     },
     "response": {
@@ -1361,7 +1334,7 @@
         "content-type": "application/json; charset=UTF-8"
       },
       "body": {
-        "id": 22,
+        "id": 21,
         "jsonrpc": "2.0",
         "result": {
           "torrents": [
@@ -1640,7 +1613,7 @@
             "trackers"
           ]
         },
-        "id": 23
+        "id": 22
       }
     },
     "response": {
@@ -1649,7 +1622,7 @@
         "content-type": "application/json; charset=UTF-8"
       },
       "body": {
-        "id": 23,
+        "id": 22,
         "jsonrpc": "2.0",
         "result": {
           "torrents": [
@@ -1702,7 +1675,7 @@
           ],
           "tracker_list": "http://tracker:6969/announce\nhttp://tracker:6969/backup/announce\n\nhttp://tracker:6969/second/announce"
         },
-        "id": 24
+        "id": 23
       }
     },
     "response": {
@@ -1711,7 +1684,7 @@
         "content-type": "application/json; charset=UTF-8"
       },
       "body": {
-        "id": 24,
+        "id": 23,
         "jsonrpc": "2.0",
         "result": {}
       }
@@ -1793,7 +1766,7 @@
             "sequential_download"
           ]
         },
-        "id": 25
+        "id": 24
       }
     },
     "response": {
@@ -1802,7 +1775,7 @@
         "content-type": "application/json; charset=UTF-8"
       },
       "body": {
-        "id": 25,
+        "id": 24,
         "jsonrpc": "2.0",
         "result": {
           "torrents": [
@@ -2041,7 +2014,7 @@
           "speed_limit_down": 1000,
           "speed_limit_up_enabled": false
         },
-        "id": 26
+        "id": 25
       }
     },
     "response": {
@@ -2050,7 +2023,7 @@
         "content-type": "application/json; charset=UTF-8"
       },
       "body": {
-        "id": 26,
+        "id": 25,
         "jsonrpc": "2.0",
         "result": {}
       }
@@ -2103,13 +2076,13 @@
             ],
             "format": "table"
           },
-          "id": 27
+          "id": 26
         },
         {
           "jsonrpc": "2.0",
           "method": "session_stats",
           "params": {},
-          "id": 28
+          "id": 27
         },
         {
           "jsonrpc": "2.0",
@@ -2127,7 +2100,7 @@
               "units"
             ]
           },
-          "id": 29
+          "id": 28
         },
         {
           "jsonrpc": "2.0",
@@ -2135,7 +2108,7 @@
           "params": {
             "path": "/downloads/complete"
           },
-          "id": 30
+          "id": 29
         }
       ]
     },
@@ -2146,7 +2119,7 @@
       },
       "body": [
         {
-          "id": 27,
+          "id": 26,
           "jsonrpc": "2.0",
           "result": {
             "torrents": [
@@ -2616,7 +2589,7 @@
           }
         },
         {
-          "id": 28,
+          "id": 27,
           "jsonrpc": "2.0",
           "result": {
             "active_torrent_count": 6,
@@ -2641,7 +2614,7 @@
           }
         },
         {
-          "id": 29,
+          "id": 28,
           "jsonrpc": "2.0",
           "result": {
             "alt_speed_down": 50,
@@ -2681,7 +2654,7 @@
           }
         },
         {
-          "id": 30,
+          "id": 29,
           "jsonrpc": "2.0",
           "result": {
             "path": "/downloads/complete",
@@ -2701,7 +2674,7 @@
         "params": {
           "alt_speed_enabled": true
         },
-        "id": 31
+        "id": 30
       }
     },
     "response": {
@@ -2710,7 +2683,7 @@
         "content-type": "application/json; charset=UTF-8"
       },
       "body": {
-        "id": 31,
+        "id": 30,
         "jsonrpc": "2.0",
         "result": {}
       }
@@ -2758,13 +2731,13 @@
             ],
             "format": "table"
           },
-          "id": 32
+          "id": 31
         },
         {
           "jsonrpc": "2.0",
           "method": "session_stats",
           "params": {},
-          "id": 33
+          "id": 32
         },
         {
           "jsonrpc": "2.0",
@@ -2782,7 +2755,7 @@
               "units"
             ]
           },
-          "id": 34
+          "id": 33
         },
         {
           "jsonrpc": "2.0",
@@ -2790,7 +2763,7 @@
           "params": {
             "path": "/downloads/complete"
           },
-          "id": 35
+          "id": 34
         }
       ]
     },
@@ -2801,7 +2774,7 @@
       },
       "body": [
         {
-          "id": 32,
+          "id": 31,
           "jsonrpc": "2.0",
           "result": {
             "removed": [],
@@ -3126,7 +3099,7 @@
           }
         },
         {
-          "id": 33,
+          "id": 32,
           "jsonrpc": "2.0",
           "result": {
             "active_torrent_count": 6,
@@ -3151,7 +3124,7 @@
           }
         },
         {
-          "id": 34,
+          "id": 33,
           "jsonrpc": "2.0",
           "result": {
             "alt_speed_down": 50,
@@ -3191,7 +3164,7 @@
           }
         },
         {
-          "id": 35,
+          "id": 34,
           "jsonrpc": "2.0",
           "result": {
             "path": "/downloads/complete",
@@ -3210,6 +3183,32 @@
         "method": "session_set",
         "params": {
           "alt_speed_enabled": false
+        },
+        "id": 35
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "body": {
+        "id": 35,
+        "jsonrpc": "2.0",
+        "result": {}
+      }
+    }
+  },
+  {
+    "request": {
+      "session_id": "FZZ55uOWWyscfSIw8z1fiXZoWiUzqKRVihKiNDO5wLkvL2gn",
+      "body": {
+        "jsonrpc": "2.0",
+        "method": "session_set",
+        "params": {
+          "speed_limit_down_enabled": false,
+          "speed_limit_up_enabled": true,
+          "speed_limit_up": 400
         },
         "id": 36
       }
@@ -3231,11 +3230,11 @@
       "session_id": "FZZ55uOWWyscfSIw8z1fiXZoWiUzqKRVihKiNDO5wLkvL2gn",
       "body": {
         "jsonrpc": "2.0",
-        "method": "session_set",
+        "method": "torrent_reannounce",
         "params": {
-          "speed_limit_down_enabled": false,
-          "speed_limit_up_enabled": true,
-          "speed_limit_up": 400
+          "ids": [
+            "18aacbd08521427bb320101e037290773e07686b"
+          ]
         },
         "id": 37
       }
@@ -3257,10 +3256,10 @@
       "session_id": "FZZ55uOWWyscfSIw8z1fiXZoWiUzqKRVihKiNDO5wLkvL2gn",
       "body": {
         "jsonrpc": "2.0",
-        "method": "torrent_reannounce",
+        "method": "torrent_get",
         "params": {
-          "ids": [
-            "18aacbd08521427bb320101e037290773e07686b"
+          "fields": [
+            "hash_string"
           ]
         },
         "id": 38
@@ -3273,32 +3272,6 @@
       },
       "body": {
         "id": 38,
-        "jsonrpc": "2.0",
-        "result": {}
-      }
-    }
-  },
-  {
-    "request": {
-      "session_id": "FZZ55uOWWyscfSIw8z1fiXZoWiUzqKRVihKiNDO5wLkvL2gn",
-      "body": {
-        "jsonrpc": "2.0",
-        "method": "torrent_get",
-        "params": {
-          "fields": [
-            "hash_string"
-          ]
-        },
-        "id": 39
-      }
-    },
-    "response": {
-      "status": 200,
-      "headers": {
-        "content-type": "application/json; charset=UTF-8"
-      },
-      "body": {
-        "id": 39,
         "jsonrpc": "2.0",
         "result": {
           "torrents": [
@@ -3353,7 +3326,7 @@
             "795db022591f60f977d3d3c9d4be6bcad3001032"
           ]
         },
-        "id": 40
+        "id": 39
       }
     },
     "response": {
@@ -3362,7 +3335,7 @@
         "content-type": "application/json; charset=UTF-8"
       },
       "body": {
-        "id": 40,
+        "id": 39,
         "jsonrpc": "2.0",
         "result": {}
       }
@@ -3379,7 +3352,7 @@
             "hash_string"
           ]
         },
-        "id": 41
+        "id": 40
       }
     },
     "response": {
@@ -3388,7 +3361,7 @@
         "content-type": "application/json; charset=UTF-8"
       },
       "body": {
-        "id": 41,
+        "id": 40,
         "jsonrpc": "2.0",
         "result": {
           "torrents": [
@@ -3443,7 +3416,7 @@
             "795db022591f60f977d3d3c9d4be6bcad3001032"
           ]
         },
-        "id": 42
+        "id": 41
       }
     },
     "response": {
@@ -3452,7 +3425,7 @@
         "content-type": "application/json; charset=UTF-8"
       },
       "body": {
-        "id": 42,
+        "id": 41,
         "jsonrpc": "2.0",
         "result": {}
       }

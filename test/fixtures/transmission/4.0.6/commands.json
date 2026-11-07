@@ -704,32 +704,6 @@
     "request": {
       "session_id": "Ja3bVO6NoGz8xv6xc6lFTM0KXymqyRcIYH6UjJgH4hwqtYri",
       "body": {
-        "method": "torrent-set",
-        "arguments": {
-          "ids": [
-            "9f98b8a4ebf759bd884524d9884fd0121b8ab9fa"
-          ],
-          "group": ""
-        },
-        "tag": 16
-      }
-    },
-    "response": {
-      "status": 200,
-      "headers": {
-        "content-type": "application/json; charset=UTF-8"
-      },
-      "body": {
-        "arguments": {},
-        "result": "success",
-        "tag": 16
-      }
-    }
-  },
-  {
-    "request": {
-      "session_id": "Ja3bVO6NoGz8xv6xc6lFTM0KXymqyRcIYH6UjJgH4hwqtYri",
-      "body": {
         "method": "torrent-get",
         "arguments": {
           "ids": [
@@ -739,7 +713,7 @@
             "trackers"
           ]
         },
-        "tag": 17
+        "tag": 16
       }
     },
     "response": {
@@ -778,7 +752,7 @@
           ]
         },
         "result": "success",
-        "tag": 17
+        "tag": 16
       }
     }
   },
@@ -793,7 +767,7 @@
           ],
           "trackerList": "http://tracker:6969/announce\nhttp://tracker:6969/backup/announce\n\nhttp://tracker:6969/second/announce\n\nhttp://tracker:6969/extra/announce"
         },
-        "tag": 18
+        "tag": 17
       }
     },
     "response": {
@@ -804,7 +778,7 @@
       "body": {
         "arguments": {},
         "result": "success",
-        "tag": 18
+        "tag": 17
       }
     }
   },
@@ -882,7 +856,7 @@
             "group"
           ]
         },
-        "tag": 19
+        "tag": 18
       }
     },
     "response": {
@@ -1141,7 +1115,7 @@
           ]
         },
         "result": "success",
-        "tag": 19
+        "tag": 18
       }
     }
   },
@@ -1158,7 +1132,7 @@
             "trackers"
           ]
         },
-        "tag": 20
+        "tag": 19
       }
     },
     "response": {
@@ -1204,7 +1178,7 @@
           ]
         },
         "result": "success",
-        "tag": 20
+        "tag": 19
       }
     }
   },
@@ -1219,7 +1193,7 @@
           ],
           "trackerList": "http://tracker:6969/announce\nhttp://tracker:6969/backup/announce\n\nhttp://tracker:6969/second/announce\n\nhttp://tracker:6969/other/announce"
         },
-        "tag": 21
+        "tag": 20
       }
     },
     "response": {
@@ -1230,7 +1204,7 @@
       "body": {
         "arguments": {},
         "result": "success",
-        "tag": 21
+        "tag": 20
       }
     }
   },
@@ -1308,7 +1282,7 @@
             "group"
           ]
         },
-        "tag": 22
+        "tag": 21
       }
     },
     "response": {
@@ -1567,7 +1541,7 @@
           ]
         },
         "result": "success",
-        "tag": 22
+        "tag": 21
       }
     }
   },
@@ -1584,7 +1558,7 @@
             "trackers"
           ]
         },
-        "tag": 23
+        "tag": 22
       }
     },
     "response": {
@@ -1630,7 +1604,7 @@
           ]
         },
         "result": "success",
-        "tag": 23
+        "tag": 22
       }
     }
   },
@@ -1645,7 +1619,7 @@
           ],
           "trackerList": "http://tracker:6969/announce\nhttp://tracker:6969/backup/announce\n\nhttp://tracker:6969/second/announce"
         },
-        "tag": 24
+        "tag": 23
       }
     },
     "response": {
@@ -1656,7 +1630,7 @@
       "body": {
         "arguments": {},
         "result": "success",
-        "tag": 24
+        "tag": 23
       }
     }
   },
@@ -1734,7 +1708,7 @@
             "group"
           ]
         },
-        "tag": 25
+        "tag": 24
       }
     },
     "response": {
@@ -1957,7 +1931,7 @@
           ]
         },
         "result": "success",
-        "tag": 25
+        "tag": 24
       }
     }
   },
@@ -1971,7 +1945,7 @@
           "speed-limit-down": 1000,
           "speed-limit-up-enabled": false
         },
-        "tag": 26
+        "tag": 25
       }
     },
     "response": {
@@ -1982,7 +1956,7 @@
       "body": {
         "arguments": {},
         "result": "success",
-        "tag": 26
+        "tag": 25
       }
     }
   },
@@ -2031,7 +2005,7 @@
           ],
           "format": "table"
         },
-        "tag": 27
+        "tag": 26
       }
     },
     "response": {
@@ -2507,7 +2481,7 @@
           ]
         },
         "result": "success",
-        "tag": 27
+        "tag": 26
       }
     }
   },
@@ -2517,7 +2491,7 @@
       "body": {
         "method": "session-stats",
         "arguments": {},
-        "tag": 28
+        "tag": 27
       }
     },
     "response": {
@@ -2548,7 +2522,7 @@
           "uploadSpeed": 0
         },
         "result": "success",
-        "tag": 28
+        "tag": 27
       }
     }
   },
@@ -2570,7 +2544,7 @@
             "units"
           ]
         },
-        "tag": 29
+        "tag": 28
       }
     },
     "response": {
@@ -2613,7 +2587,7 @@
           }
         },
         "result": "success",
-        "tag": 29
+        "tag": 28
       }
     }
   },
@@ -2625,7 +2599,7 @@
         "arguments": {
           "path": "/downloads/complete"
         },
-        "tag": 30
+        "tag": 29
       }
     },
     "response": {
@@ -2640,7 +2614,7 @@
           "total_size": 1999228628992
         },
         "result": "success",
-        "tag": 30
+        "tag": 29
       }
     }
   },
@@ -2652,7 +2626,7 @@
         "arguments": {
           "alt-speed-enabled": true
         },
-        "tag": 31
+        "tag": 30
       }
     },
     "response": {
@@ -2663,7 +2637,7 @@
       "body": {
         "arguments": {},
         "result": "success",
-        "tag": 31
+        "tag": 30
       }
     }
   },
@@ -2707,7 +2681,7 @@
           ],
           "format": "table"
         },
-        "tag": 32
+        "tag": 31
       }
     },
     "response": {
@@ -3038,7 +3012,7 @@
           ]
         },
         "result": "success",
-        "tag": 32
+        "tag": 31
       }
     }
   },
@@ -3048,7 +3022,7 @@
       "body": {
         "method": "session-stats",
         "arguments": {},
-        "tag": 33
+        "tag": 32
       }
     },
     "response": {
@@ -3079,7 +3053,7 @@
           "uploadSpeed": 0
         },
         "result": "success",
-        "tag": 33
+        "tag": 32
       }
     }
   },
@@ -3101,7 +3075,7 @@
             "units"
           ]
         },
-        "tag": 34
+        "tag": 33
       }
     },
     "response": {
@@ -3144,7 +3118,7 @@
           }
         },
         "result": "success",
-        "tag": 34
+        "tag": 33
       }
     }
   },
@@ -3156,7 +3130,7 @@
         "arguments": {
           "path": "/downloads/complete"
         },
-        "tag": 35
+        "tag": 34
       }
     },
     "response": {
@@ -3171,7 +3145,7 @@
           "total_size": 1999228628992
         },
         "result": "success",
-        "tag": 35
+        "tag": 34
       }
     }
   },
@@ -3183,7 +3157,7 @@
         "arguments": {
           "alt-speed-enabled": false
         },
-        "tag": 36
+        "tag": 35
       }
     },
     "response": {
@@ -3194,7 +3168,7 @@
       "body": {
         "arguments": {},
         "result": "success",
-        "tag": 36
+        "tag": 35
       }
     }
   },
@@ -3208,7 +3182,7 @@
           "speed-limit-up-enabled": true,
           "speed-limit-up": 400
         },
-        "tag": 37
+        "tag": 36
       }
     },
     "response": {
@@ -3219,7 +3193,7 @@
       "body": {
         "arguments": {},
         "result": "success",
-        "tag": 37
+        "tag": 36
       }
     }
   },
@@ -3233,7 +3207,7 @@
             "18aacbd08521427bb320101e037290773e07686b"
           ]
         },
-        "tag": 38
+        "tag": 37
       }
     },
     "response": {
@@ -3244,7 +3218,7 @@
       "body": {
         "arguments": {},
         "result": "success",
-        "tag": 38
+        "tag": 37
       }
     }
   },
@@ -3258,7 +3232,7 @@
             "hashString"
           ]
         },
-        "tag": 39
+        "tag": 38
       }
     },
     "response": {
@@ -3299,7 +3273,7 @@
           ]
         },
         "result": "success",
-        "tag": 39
+        "tag": 38
       }
     }
   },
@@ -3321,7 +3295,7 @@
             "795db022591f60f977d3d3c9d4be6bcad3001032"
           ]
         },
-        "tag": 40
+        "tag": 39
       }
     },
     "response": {
@@ -3332,7 +3306,7 @@
       "body": {
         "arguments": {},
         "result": "success",
-        "tag": 40
+        "tag": 39
       }
     }
   },
@@ -3346,7 +3320,7 @@
             "hashString"
           ]
         },
-        "tag": 41
+        "tag": 40
       }
     },
     "response": {
@@ -3387,7 +3361,7 @@
           ]
         },
         "result": "success",
-        "tag": 41
+        "tag": 40
       }
     }
   },
@@ -3409,7 +3383,7 @@
             "795db022591f60f977d3d3c9d4be6bcad3001032"
           ]
         },
-        "tag": 42
+        "tag": 41
       }
     },
     "response": {
@@ -3420,7 +3394,7 @@
       "body": {
         "arguments": {},
         "result": "success",
-        "tag": 42
+        "tag": 41
       }
     }
   }

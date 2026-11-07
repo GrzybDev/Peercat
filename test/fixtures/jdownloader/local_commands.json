@@ -1119,16 +1119,6 @@
   {
     "path": "/downloadcontroller/pause",
     "params": [
-      true
-    ],
-    "status": 200,
-    "response": {
-      "data": true
-    }
-  },
-  {
-    "path": "/downloadcontroller/pause",
-    "params": [
       false
     ],
     "status": 200,

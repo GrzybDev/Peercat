@@ -171,17 +171,11 @@ final class JDownloaderClient
     Capability.setLocation,
     Capability.rename,
     Capability.globalSpeedLimits,
-    Capability.freeSpace,
     Capability.addLinks,
     Capability.addContainers,
-    Capability.linkGrabber,
     Capability.links,
-    Capability.captchas,
-    Capability.dialogs,
-    Capability.extraction,
     Capability.globalStartStop,
     Capability.serverSettings,
-    Capability.accounts,
   };
 
   /// The id of the server profile.
@@ -451,17 +445,12 @@ final class JDownloaderClient
           'DownloadSpeedLimitEnabled',
           downloadBytesPerSecond != null,
         );
-      case ControlDownloads(:final control):
-        switch (control) {
-          case .start:
-            // Starting does not end a pause, which needs its own call.
-            await _call('/downloadcontroller/pause', [false]);
-            await _call('/downloadcontroller/start');
-          case .pause:
-            await _call('/downloadcontroller/pause', [true]);
-          case .stop:
-            await _call('/downloadcontroller/stop');
-        }
+      case ControlDownloads(control: .start):
+        // Starting does not end a pause, which needs its own call.
+        await _call('/downloadcontroller/pause', [false]);
+        await _call('/downloadcontroller/start');
+      case ControlDownloads(control: .stop):
+        await _call('/downloadcontroller/stop');
       case ResetLinks(:final links):
         await _call('$_downloads/resetLinks', [
           _downloadLinksOf(links),
@@ -516,17 +505,15 @@ final class JDownloaderClient
           switch (scope) {
             .single => 'SINGLE',
             .host => 'BLOCK_HOSTER',
-            .package => 'BLOCK_PACKAGE',
-            .all => 'BLOCK_ALL_CAPTCHAS',
             .newImage => 'REFRESH',
           },
         ]);
-      case AnswerDialog(:final id, :final answer, :final dontAskAgain):
+      case AnswerDialog(:final id, :final dontAskAgain):
         await _call('/dialogs/answer', [
           _intOf(id),
           {
             ...command.fields,
-            'closereason': answer == .ok ? 'OK' : 'CANCEL',
+            'closereason': 'OK',
             'dontshowagainselected': dontAskAgain,
           },
         ]);

@@ -83,9 +83,6 @@ final class SetTorrentOptions extends ItemsCommand {
   /// [peerLimit] the largest number of connected peers.
   /// [priority] how strongly the torrents compete for bandwidth.
   /// [honorsSessionLimits] whether the server's overall limits apply too.
-  /// [queuePosition] the position in the queue, from 0.
-  /// [group] the bandwidth group, empty for none.
-  /// [sequentialDownload] whether pieces are downloaded in order.
   new(
     super.ids, {
     this.downloadLimited,
@@ -99,9 +96,6 @@ final class SetTorrentOptions extends ItemsCommand {
     this.peerLimit,
     this.priority,
     this.honorsSessionLimits,
-    this.queuePosition,
-    this.group,
-    this.sequentialDownload,
   });
 
   /// Whether the download speed is limited.
@@ -136,15 +130,6 @@ final class SetTorrentOptions extends ItemsCommand {
 
   /// Whether the server's overall limits apply too.
   final bool? honorsSessionLimits;
-
-  /// The position in the queue, from 0.
-  final int? queuePosition;
-
-  /// The bandwidth group, empty for none.
-  final String? group;
-
-  /// Whether pieces are downloaded in order.
-  final bool? sequentialDownload;
 }
 
 /// Adds trackers to a torrent, each in a tier of its own after the others.
