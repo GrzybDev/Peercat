@@ -161,7 +161,8 @@ final class JDownloaderClient
       r'^downloads\.(LINK|PACKAGE)_UPDATE\.'
       r'(speed|bytesLoaded|bytesTotal|eta|status|statusIconKey)$';
 
-  static const Set<Capability> _capabilities = {
+  /// What every JDownloader can do.
+  static const Set<Capability> capabilities = {
     Capability.startStop,
     Capability.forceStart,
     Capability.remove,
@@ -217,7 +218,7 @@ final class JDownloaderClient
     return ServerInfo(
       kind: .jdownloader,
       version: '${core is int && core > 0 ? core : revision}',
-      capabilities: _capabilities,
+      capabilities: capabilities,
       route: _transport.route,
     );
   }
@@ -530,20 +531,6 @@ final class JDownloaderClient
           },
         ]);
         _dialogs.remove(_intOf(id));
-      case VerifyItems():
-        throw const Unsupported(.verify);
-      case SetLabels():
-        throw const Unsupported(.labels);
-      case SetAlternativeSpeed():
-        throw const Unsupported(.alternativeSpeed);
-      case ReannounceItems():
-        throw const Unsupported(.reannounce);
-      case SetFilesWanted() || SetFilesPriority() || RenameTorrentPath():
-        throw const Unsupported(.files);
-      case AddTrackers() || RemoveTrackers() || ReplaceTracker():
-        throw const Unsupported(.trackers);
-      case SetTorrentOptions():
-        throw const Unsupported(.itemSpeedLimits);
       case SetJDownloaderOptions(:final options):
         await _setOptions(options);
       case AddPremiumAccount(:final host, :final username, :final password):
@@ -565,8 +552,20 @@ final class JDownloaderClient
         ]);
       case ReconnectNow():
         await _call('/reconnect/doReconnect');
-      case SetDaemonOptions() || UpdateBlocklist():
-        throw const Unsupported(.serverSettings);
+      case VerifyItems() ||
+          SetLabels() ||
+          SetAlternativeSpeed() ||
+          ReannounceItems() ||
+          SetFilesWanted() ||
+          SetFilesPriority() ||
+          RenameTorrentPath() ||
+          AddTrackers() ||
+          RemoveTrackers() ||
+          ReplaceTracker() ||
+          SetTorrentOptions() ||
+          SetDaemonOptions() ||
+          UpdateBlocklist():
+        throw const Unsupported();
     }
   }
 
@@ -651,10 +650,8 @@ final class JDownloaderClient
         if (!request.startPaused) {
           await _call('$_grabber/moveToDownloadlist', [<int>[], added]);
         }
-      case AddMagnet():
-        throw const Unsupported(.addMagnet);
-      case AddTorrentFile():
-        throw const Unsupported(.addTorrentFile);
+      case AddMagnet() || AddTorrentFile():
+        throw const Unsupported();
     }
     return const AddResult();
   }
@@ -1239,7 +1236,7 @@ final class JDownloaderClient
   // Links waiting in the link grabber have nothing to reset or force yet.
   List<int> _downloadLinksOf(List<ItemId> ids) {
     final (:downloads, :grabber) = _split(ids);
-    if (grabber.isNotEmpty) throw const Unsupported(.links);
+    if (grabber.isNotEmpty) throw const Unsupported();
     return downloads;
   }
 

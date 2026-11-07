@@ -925,23 +925,11 @@ void main() {
 
       await expectLater(
         replay.client.add(AddLinks([Uri.parse('https://example.com/a.zip')])),
-        throwsA(
-          isA<Unsupported>().having(
-            (e) => e.capability,
-            'capability',
-            Capability.addLinks,
-          ),
-        ),
+        throwsA(isA<Unsupported>()),
       );
       await expectLater(
         replay.client.add(AddContainer(Uint8List(0), ContainerType.dlc)),
-        throwsA(
-          isA<Unsupported>().having(
-            (e) => e.capability,
-            'capability',
-            Capability.addContainers,
-          ),
-        ),
+        throwsA(isA<Unsupported>()),
       );
       await replay.finish();
     });
@@ -1077,25 +1065,13 @@ void main() {
 
         await expectLater(
           old.client.execute(SetTorrentOptions([_id(_single)], group: 'slow')),
-          throwsA(
-            isA<Unsupported>().having(
-              (e) => e.capability,
-              'capability',
-              Capability.bandwidthGroups,
-            ),
-          ),
+          throwsA(isA<Unsupported>()),
         );
         await expectLater(
           middle.client.execute(
             SetTorrentOptions([_id(_single)], sequentialDownload: true),
           ),
-          throwsA(
-            isA<Unsupported>().having(
-              (e) => e.capability,
-              'capability',
-              Capability.sequentialDownload,
-            ),
-          ),
+          throwsA(isA<Unsupported>()),
         );
         await old.finish();
         await middle.finish();
@@ -1108,13 +1084,7 @@ void main() {
 
       await expectLater(
         replay.client.execute(ResetLinks([_id(_single)])),
-        throwsA(
-          isA<Unsupported>().having(
-            (e) => e.capability,
-            'capability',
-            Capability.links,
-          ),
-        ),
+        throwsA(isA<Unsupported>()),
       );
       await replay.finish();
     });

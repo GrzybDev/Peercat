@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:peercat/domain/add_request.dart';
-import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
@@ -238,12 +237,7 @@ final class ProtocolError extends ClientFailure {
 /// The server cannot do what was asked.
 final class Unsupported extends ClientFailure {
   /// Creates the failure.
-  ///
-  /// [capability] what is missing.
-  const new(this.capability);
-
-  /// What is missing.
-  final Capability capability;
+  const new();
 }
 
 /// The server understood the request and reported an error.

@@ -3,9 +3,10 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:peercat/clients/download_client.dart';
+import 'package:peercat/clients/jdownloader/jdownloader_client.dart';
 import 'package:peercat/clients/torrent_file/torrent_metainfo.dart';
+import 'package:peercat/clients/transmission/transmission_client.dart';
 import 'package:peercat/domain/add_request.dart';
-import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
 import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
@@ -157,51 +158,8 @@ final class DemoClient
         .computer => '50120',
       },
       capabilities: _isTorrents
-          ? const {
-              .startStop,
-              .forceStart,
-              .remove,
-              .removeWithData,
-              .verify,
-              .reannounce,
-              .queueMove,
-              .labels,
-              .setLocation,
-              .rename,
-              .files,
-              .trackers,
-              .peers,
-              .itemSpeedLimits,
-              .seedLimits,
-              .globalSpeedLimits,
-              .alternativeSpeed,
-              .freeSpace,
-              .addMagnet,
-              .addTorrentFile,
-              .globalStartStop,
-              .serverSettings,
-            }
-          : const {
-              .startStop,
-              .forceStart,
-              .remove,
-              .removeWithData,
-              .queueMove,
-              .setLocation,
-              .rename,
-              .globalSpeedLimits,
-              .freeSpace,
-              .addLinks,
-              .addContainers,
-              .linkGrabber,
-              .links,
-              .captchas,
-              .dialogs,
-              .extraction,
-              .globalStartStop,
-              .serverSettings,
-              .accounts,
-            },
+          ? TransmissionClient.capabilities
+          : JDownloaderClient.capabilities,
       route: switch (server) {
         .nas => 'http://192.168.1.20:9091/transmission/rpc',
         .seedbox => 'https://seedbox.example.net/transmission/rpc',
@@ -317,16 +275,14 @@ final class DemoClient
           _packages.remove(id.nativeId);
         }
       case VerifyItems(:final ids):
-        _onlyTorrents(Capability.verify);
+        _onlyTorrents();
         for (final id in ids) {
           _torrents[id.nativeId]?.verify();
         }
-      case ReannounceItems():
-        _onlyTorrents(Capability.reannounce);
       case MoveInQueue(:final ids, :final move):
         _move(ids, move);
       case SetLabels(:final ids, :final labels):
-        _onlyTorrents(Capability.labels);
+        _onlyTorrents();
         for (final id in ids) {
           _torrents[id.nativeId]?.labels = {...labels};
         }
@@ -353,7 +309,7 @@ final class DemoClient
           torrent.filePriorities[file] = priority;
         }
       case SetTorrentOptions(:final ids):
-        _onlyTorrents(Capability.itemSpeedLimits);
+        _onlyTorrents();
         for (final id in ids) {
           _torrent(id).applyOptions(command);
         }
@@ -379,18 +335,16 @@ final class DemoClient
           );
         }
       case SetAlternativeSpeed(:final enabled):
-        _onlyTorrents(Capability.alternativeSpeed);
+        _onlyTorrents();
         _daemon = _daemon.merge(DaemonOptions(slowMode: enabled));
       case SetDaemonOptions(:final options):
-        _onlyTorrents(Capability.serverSettings);
+        _onlyTorrents();
         _daemon = _daemon.merge(options);
-      case UpdateBlocklist():
-        _onlyTorrents(Capability.serverSettings);
       case SetJDownloaderOptions(:final options):
-        _onlyPackages(Capability.serverSettings);
+        _onlyPackages();
         _jdownloader = _jdownloader.merge(options);
       case AddPremiumAccount(:final host, :final username):
-        _onlyPackages(Capability.accounts);
+        _onlyPackages();
         _accounts.add(
           PremiumAccount(
             id: '${_nextId++}',
@@ -401,16 +355,12 @@ final class DemoClient
         );
       case SetAccountsEnabled(:final ids, :final enabled):
         _editAccounts(ids, (account) => _account(account, enabled: enabled));
-      case RefreshAccounts(:final ids):
-        _editAccounts(ids, (account) => account);
       case RemoveAccounts(:final ids):
-        _onlyPackages(Capability.accounts);
+        _onlyPackages();
         _accounts.removeWhere((account) => ids.contains(account.id));
       case ChangeAccountLogin(:final id, :final username):
         // A new login makes the file host check the account afresh.
         _editAccounts([id], (account) => _account(account, username: username));
-      case ReconnectNow():
-        _onlyPackages(Capability.serverSettings);
       case ControlDownloads(:final control):
         _paused = control != .start;
         if (_isTorrents) {
@@ -437,7 +387,7 @@ final class DemoClient
           link.priority = priority;
         }
       case SetPackagesPriority(:final ids, :final priority):
-        _onlyPackages(Capability.links);
+        _onlyPackages();
         for (final id in ids) {
           if (_packages[id.nativeId] case final package?) {
             package.priority = priority;
@@ -446,11 +396,16 @@ final class DemoClient
             }
           }
         }
-      case RenameTorrentPath() ||
+      // An invented server has no more to show for these.
+      case ReannounceItems() ||
+          UpdateBlocklist() ||
+          RenameTorrentPath() ||
           AddTrackers() ||
           RemoveTrackers() ||
           ReplaceTracker():
-        _onlyTorrents(Capability.trackers);
+        _onlyTorrents();
+      case RefreshAccounts() || ReconnectNow():
+        _onlyPackages();
     }
   }
 
@@ -460,7 +415,7 @@ final class DemoClient
     final id = '${_nextId++}';
     switch (request) {
       case AddMagnet(:final magnet):
-        _onlyTorrents(Capability.addMagnet);
+        _onlyTorrents();
         final hash = (magnet.queryParametersAll['xt'] ?? const [])
             .map((xt) => xt.split(':').last.toLowerCase())
             .firstWhere((_) => true, orElse: () => id.padLeft(40, '0'));
@@ -479,7 +434,7 @@ final class DemoClient
         );
         return AddResult(id: ItemId(serverId, hash));
       case AddTorrentFile(:final metainfo):
-        _onlyTorrents(Capability.addTorrentFile);
+        _onlyTorrents();
         final torrent = TorrentMetainfo.parse(metainfo);
         if (_torrents.containsKey(torrent.infoHash)) {
           return AddResult(
@@ -532,7 +487,7 @@ final class DemoClient
         }
         return const AddResult();
       case AddLinks(:final links, :final packageName):
-        if (_isTorrents) throw const Unsupported(.addLinks);
+        _onlyPackages();
         _packages[id] = _Package(
           uuid: id,
           name: packageName ?? links.first.host,
@@ -554,7 +509,7 @@ final class DemoClient
         );
         return const AddResult();
       case AddContainer():
-        if (_isTorrents) throw const Unsupported(.addContainers);
+        _onlyPackages();
         return const AddResult();
     }
   }
@@ -568,12 +523,12 @@ final class DemoClient
   @override
   Future<void> close() async {}
 
-  void _onlyTorrents(Capability capability) {
-    if (!_isTorrents) throw Unsupported(capability);
+  void _onlyTorrents() {
+    if (!_isTorrents) throw const Unsupported();
   }
 
-  void _onlyPackages(Capability capability) {
-    if (_isTorrents) throw Unsupported(capability);
+  void _onlyPackages() {
+    if (_isTorrents) throw const Unsupported();
   }
 
   bool get _slow => _daemon.slowMode ?? false;
@@ -590,7 +545,7 @@ final class DemoClient
     List<String> ids,
     PremiumAccount Function(PremiumAccount account) edit,
   ) {
-    _onlyPackages(Capability.accounts);
+    _onlyPackages();
     for (final (index, account) in _accounts.indexed.toList()) {
       if (ids.contains(account.id)) _accounts[index] = edit(account);
     }
@@ -626,7 +581,7 @@ final class DemoClient
 
   @override
   Future<String> checkLinks(List<Uri> links) async {
-    if (_isTorrents) throw const Unsupported(.addLinks);
+    _onlyPackages();
     final id = '${_nextId++}';
     final now = _clock();
     final byName = <String, List<_Link>>{};
@@ -715,7 +670,7 @@ final class DemoClient
 
   @override
   Future<PortCheck> testPort({required bool ipv6}) async {
-    _onlyTorrents(Capability.serverSettings);
+    _onlyTorrents();
     return switch ((server, ipv6)) {
       (_, false) => .open,
       (.nas, true) => .closed,
@@ -725,7 +680,7 @@ final class DemoClient
 
   @override
   Future<List<String>> accountHosts() async {
-    _onlyPackages(Capability.accounts);
+    _onlyPackages();
     return const [
       'audiohost.example',
       'cloud.example.net',
@@ -1272,12 +1227,7 @@ final class _Torrent implements _Transfer {
           recheck = 0;
           status = .seeding;
         }
-      case .stopped ||
-          .queuedToVerify ||
-          .queuedToDownload ||
-          .queuedToSeed ||
-          .seeding:
-        break;
+      case _:
     }
     uploaded += uploadRate(now) * seconds;
   }
@@ -1603,17 +1553,7 @@ final class _Package implements _Transfer {
           if (link.doneBytes >= link.size) link.state = .finished;
         case .waitingForHost when !now.isBefore(link.waitUntil ?? now):
           link.state = .downloading;
-        case .downloading ||
-            .seeding ||
-            .stopped ||
-            .queued ||
-            .collected ||
-            .verifying ||
-            .waitingForHost ||
-            .waitingForUser ||
-            .extracting ||
-            .finished ||
-            .error:
+        case _:
       }
     }
     if (!links.any((link) => link.state == .downloading)) {
@@ -1665,6 +1605,12 @@ final class _Package implements _Transfer {
       for (final link in links)
         link.link(serverId, now, withUrl: withUrls, collected: collected),
     ];
+    final extras = PackageExtras(
+      hosts: {for (final link in links) link.host}.toList(),
+      links: hosterLinks,
+      priority: priority,
+      comment: comment,
+    );
     if (collected) {
       int count(LinkAvailability availability) =>
           links.where((link) => link.availability == availability).length;
@@ -1680,12 +1626,7 @@ final class _Package implements _Transfer {
             .fold(0, (sum, link) => sum! + link.size),
         addedAt: added,
         savePath: folder,
-        extras: PackageExtras(
-          hosts: {for (final link in links) link.host}.toList(),
-          links: hosterLinks,
-          priority: priority,
-          comment: comment,
-        ),
+        extras: extras,
       );
     }
     final size = links.fold(0, (sum, link) => sum + link.size);
@@ -1731,12 +1672,7 @@ final class _Package implements _Transfer {
       finishedAt: state == .finished || state == .extracting ? finished : null,
       savePath: folder,
       errorText: state == .error ? deciding.errorText : null,
-      extras: PackageExtras(
-        hosts: {for (final link in links) link.host}.toList(),
-        links: hosterLinks,
-        priority: priority,
-        comment: comment,
-      ),
+      extras: extras,
     );
   }
 }

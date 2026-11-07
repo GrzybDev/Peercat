@@ -124,6 +124,32 @@ final class TransmissionClient
     'units',
   ];
 
+  /// What every daemon this client talks to can do.
+  static const Set<Capability> capabilities = {
+    .startStop,
+    .forceStart,
+    .remove,
+    .removeWithData,
+    .verify,
+    .reannounce,
+    .queueMove,
+    .labels,
+    .setLocation,
+    .rename,
+    .files,
+    .trackers,
+    .peers,
+    .itemSpeedLimits,
+    .seedLimits,
+    .globalSpeedLimits,
+    .alternativeSpeed,
+    .serverSettings,
+    .freeSpace,
+    .addMagnet,
+    .addTorrentFile,
+    .globalStartStop,
+  };
+
   /// The id of the server profile.
   final String serverId;
 
@@ -403,14 +429,14 @@ final class TransmissionClient
       _blocklistWait,
     ),
     ControlDownloads(:final control) => _controlAll(control),
-    LinksCommand() || SetPackagesPriority() => throw const Unsupported(.links),
-    SolveCaptcha() || SkipCaptcha() => throw const Unsupported(.captchas),
-    AnswerDialog() => throw const Unsupported(.dialogs),
+    LinksCommand() || SetPackagesPriority() => throw const Unsupported(),
+    SolveCaptcha() || SkipCaptcha() => throw const Unsupported(),
+    AnswerDialog() => throw const Unsupported(),
     SetJDownloaderOptions() ||
     AddPremiumAccount() ||
     AccountsCommand() ||
     ChangeAccountLogin() ||
-    ReconnectNow() => throw const Unsupported(.accounts),
+    ReconnectNow() => throw const Unsupported(),
   };
 
   @override
@@ -461,8 +487,7 @@ final class TransmissionClient
         if (unwantedFiles.isNotEmpty)
           'files_unwanted': [...unwantedFiles]..sort(),
       },
-      AddLinks() => throw const Unsupported(Capability.addLinks),
-      AddContainer() => throw const Unsupported(Capability.addContainers),
+      AddLinks() || AddContainer() => throw const Unsupported(),
     };
     final labels = [...request.labels];
     final labelsOnAdd = _version >= _v400;
@@ -523,28 +548,7 @@ final class TransmissionClient
       kind: .transmission,
       version: '${session['version']}',
       capabilities: {
-        .startStop,
-        .forceStart,
-        .remove,
-        .removeWithData,
-        .verify,
-        .reannounce,
-        .queueMove,
-        .labels,
-        .setLocation,
-        .rename,
-        .files,
-        .trackers,
-        .peers,
-        .itemSpeedLimits,
-        .seedLimits,
-        .globalSpeedLimits,
-        .alternativeSpeed,
-        .serverSettings,
-        .freeSpace,
-        .addMagnet,
-        .addTorrentFile,
-        .globalStartStop,
+        ...capabilities,
         if (version >= _v400) .bandwidthGroups,
         if (version >= _v410Beta) .sequentialDownload,
       },
@@ -732,10 +736,10 @@ final class TransmissionClient
 
   Future<void> _setOptions(SetTorrentOptions options) async {
     if (options.group != null && _version < _v400) {
-      throw const Unsupported(Capability.bandwidthGroups);
+      throw const Unsupported();
     }
     if (options.sequentialDownload != null && _version < _v410Beta) {
-      throw const Unsupported(Capability.sequentialDownload);
+      throw const Unsupported();
     }
     final params = {
       'download_limited': ?options.downloadLimited,

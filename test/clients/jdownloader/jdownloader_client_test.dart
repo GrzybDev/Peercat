@@ -444,19 +444,9 @@ void main() {
     });
 
     test('refuses what JDownloader cannot do without asking it', () {
-      expect(
-        run.results['verify'],
-        isA<Unsupported>().having((e) => e.capability, 'of', Capability.verify),
-      );
+      expect(run.results['verify'], isA<Unsupported>());
       expect(run.calls['verify'], isEmpty);
-      expect(
-        run.results['add magnet'],
-        isA<Unsupported>().having(
-          (e) => e.capability,
-          'of',
-          Capability.addMagnet,
-        ),
-      );
+      expect(run.results['add magnet'], isA<Unsupported>());
       expect(run.calls['add magnet'], isEmpty);
     });
 
