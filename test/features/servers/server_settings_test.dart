@@ -137,7 +137,14 @@ void main() {
   testWidgets('a day joins the slow mode schedule by its button', (
     tester,
   ) async {
-    final container = await open(tester, '/servers/demo-nas/settings/speed');
+    // A Friday, so that the next start is near only once Saturday has joined.
+    final container = await open(
+      tester,
+      '/servers/demo-nas/settings/speed',
+      overrides: [
+        clockProvider.overrideWithValue(() => DateTime(2026, 10, 23, 12)),
+      ],
+    );
 
     await tester.tap(find.text('Sa').first);
     await tester.pumpAndSettle();
