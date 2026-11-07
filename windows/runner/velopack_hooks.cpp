@@ -30,7 +30,6 @@ constexpr const wchar_t* kNotificationKeys[] = {
     L"dev.grzyb.peercat"};
 
 // The kinds Peercat may have registered, as Dart's IntakeKind names them.
-constexpr const wchar_t* kTorrentExtensions[] = {L".torrent"};
 constexpr const wchar_t* kContainerExtensions[] = {
     L".dlc",      L".ccf", L".rsdf",     L".sfdl", L".sft",
     L".crawljob", L".nzb", L".metalink", L".meta4"};
@@ -65,9 +64,7 @@ void BeforeUninstall(void*, const char*) {
   ::RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, kAutostartName);
   ::RegDeleteKeyValueW(HKEY_CURRENT_USER, kStartupApprovedKey,
                        kAutostartName);
-  for (const wchar_t* extension : kTorrentExtensions) {
-    RemoveOpenWith(extension, L"Peercat.Torrent");
-  }
+  RemoveOpenWith(L".torrent", L"Peercat.Torrent");
   for (const wchar_t* extension : kContainerExtensions) {
     RemoveOpenWith(extension, L"Peercat.Container");
   }

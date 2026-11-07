@@ -12,13 +12,7 @@
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
-FlutterWindow::~FlutterWindow() {}
-
 bool FlutterWindow::OnCreate() {
-  if (!Win32Window::OnCreate()) {
-    return false;
-  }
-
   RECT frame = GetClientArea();
 
   // The size here must match the window dimensions to avoid unnecessary surface
@@ -74,8 +68,6 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   system_channel_ = nullptr;
   flutter_controller_ = nullptr;
-
-  Win32Window::OnDestroy();
 }
 
 LRESULT

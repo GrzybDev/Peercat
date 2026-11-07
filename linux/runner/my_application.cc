@@ -150,12 +150,10 @@ static void system_method_cb(FlMethodChannel* channel,
     fl_value_set_string_take(settings, "ownFrame",
                              fl_value_new_bool(self->own_frame));
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(settings));
-  } else if (strcmp(method, "defaults") == 0 &&
-             fl_value_get_type(args) == FL_VALUE_TYPE_LIST) {
+  } else if (strcmp(method, "defaults") == 0) {
     g_autoptr(FlValue) result = defaults_of(args);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
-  } else if (strcmp(method, "makeDefault") == 0 &&
-             fl_value_get_type(args) == FL_VALUE_TYPE_LIST) {
+  } else if (strcmp(method, "makeDefault") == 0) {
     g_autoptr(GError) error = nullptr;
     response = make_default(args, &error)
                    ? FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr))
