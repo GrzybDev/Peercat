@@ -71,7 +71,6 @@ void main() {
 
     await store.forget('computer');
     expect(await store.myJDownloader('computer'), isNull);
-    expect(store.persistent, isTrue);
   });
 
   test('keeps secrets in memory for the session when the system has no '
@@ -82,7 +81,6 @@ void main() {
     await store.setPassword('nas', 'secret');
 
     expect(await store.password('nas'), 'secret');
-    expect(store.persistent, isFalse);
     expect(backend.values, isEmpty);
   });
 }

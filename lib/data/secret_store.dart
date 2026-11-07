@@ -46,7 +46,7 @@ final class SystemSecretBackend implements SecretBackend {
 /// Calls run one after another, as concurrent writes can lose data in the
 /// Windows storage. Where the system offers no secure storage, as on a Linux
 /// desktop without a Secret Service, secrets stay in memory until Peercat
-/// ends and [persistent] turns false.
+/// ends.
 class SecretStore {
   /// Creates the store.
   ///
@@ -57,9 +57,6 @@ class SecretStore {
   final _memory = <String, String>{};
   Future<void> _queue = Future.value();
   bool _persistent = true;
-
-  /// Whether secrets survive a restart of Peercat.
-  bool get persistent => _persistent;
 
   /// The password of a server, if one is kept.
   ///

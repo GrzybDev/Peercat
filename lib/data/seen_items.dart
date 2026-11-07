@@ -93,10 +93,6 @@ class SeenItemsStore {
   /// Stores what was seen of each server.
   ///
   /// [seen] the records by profile id.
-  Future<void> write(Map<String, SeenItems> seen) => _preferences.setString(
-    PreferenceKeys.seen,
-    jsonEncode({
-      for (final MapEntry(:key, :value) in seen.entries) key: value.toJson(),
-    }),
-  );
+  Future<void> write(Map<String, SeenItems> seen) =>
+      _preferences.setString(PreferenceKeys.seen, jsonEncode(seen));
 }

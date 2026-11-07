@@ -584,10 +584,9 @@ final class const AppSettings({
     'startRightAway': startRightAway,
     'destination': destination.name,
     'suggestClipboard': suggestClipboard,
-    'defaultServers': {
-      for (final MapEntry(:key, :value) in defaultServers.entries)
-        key.name: value,
-    },
+    'defaultServers': defaultServers.map(
+      (key, value) => MapEntry(key.name, value),
+    ),
     'disabledIntake': [for (final kind in disabledIntake) kind.name],
     'density': density.name,
     'sort': sort.name,
@@ -597,15 +596,12 @@ final class const AppSettings({
     'detailsBelow': detailsBelow,
     'tableDetails': tableDetails,
     'tableFilters': tableFilters,
-    'tableWidths': {
-      for (final MapEntry(:key, :value) in tableWidths.entries) key.name: value,
-    },
+    'tableWidths': tableWidths.map((key, value) => MapEntry(key.name, value)),
     'tableColumns': [for (final column in tableColumns) column.name],
     'closeAction': closeAction.name,
-    'notices': {
-      for (final MapEntry(:key, :value) in notices.entries)
-        key: [for (final kind in value) kind.name],
-    },
+    'notices': notices.map(
+      (key, value) => MapEntry(key, [for (final kind in value) kind.name]),
+    ),
     'quietHours': quietHours,
     'quietFrom': quietFrom,
     'quietTo': quietTo,

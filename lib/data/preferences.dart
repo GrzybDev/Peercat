@@ -53,6 +53,9 @@ final preferencesProvider = Provider<SharedPreferencesWithCache>(
   (ref) => throw UnimplementedError('Overridden at launch'),
 );
 
+void _storeJson(Ref ref, String key, Object? value) =>
+    unawaited(ref.read(preferencesProvider).setString(key, jsonEncode(value)));
+
 /// The app settings.
 final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
   SettingsNotifier.new,
@@ -78,11 +81,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
   /// [change] returns the new settings from the current ones.
   void update(AppSettings Function(AppSettings settings) change) {
     state = change(state);
-    unawaited(
-      ref
-          .read(preferencesProvider)
-          .setString(PreferenceKeys.settings, jsonEncode(state.toJson())),
-    );
+    _storeJson(ref, PreferenceKeys.settings, state);
   }
 }
 
@@ -142,16 +141,9 @@ class ProfilesNotifier extends Notifier<List<ServerProfile>> {
 
   void _store(List<ServerProfile> profiles) {
     state = profiles;
-    unawaited(
-      ref
-          .read(preferencesProvider)
-          .setString(
-            PreferenceKeys.servers,
-            jsonEncode([
-              for (final profile in profiles) profileToJson(profile),
-            ]),
-          ),
-    );
+    _storeJson(ref, PreferenceKeys.servers, [
+      for (final profile in profiles) profileToJson(profile),
+    ]);
   }
 }
 
@@ -239,10 +231,6 @@ class FolderHistoryNotifier extends Notifier<Map<String, List<String>>> {
         ...?state[serverId]?.where((known) => known != folder),
       ].take(_kept).toList(),
     };
-    unawaited(
-      ref
-          .read(preferencesProvider)
-          .setString(PreferenceKeys.folders, jsonEncode(state)),
-    );
+    _storeJson(ref, PreferenceKeys.folders, state);
   }
 }

@@ -1,4 +1,4 @@
-import 'package:collection/collection.dart' show ListEquality;
+import 'package:collection/collection.dart' show ListEquality, SetEquality;
 import 'package:meta/meta.dart';
 
 part 'hoster_item.dart';
@@ -141,7 +141,7 @@ final class const DownloadItem({
           other.finishedAt == finishedAt &&
           other.savePath == savePath &&
           other.errorText == errorText &&
-          _sameSet(other.labels, labels);
+          const SetEquality<String>().equals(other.labels, labels);
 
   @override
   int get hashCode => Object.hash(id, state, progress, downloadRate, eta);
@@ -192,6 +192,3 @@ sealed class AttentionItem {
   /// Creates the attention item.
   const new();
 }
-
-bool _sameSet<T>(Set<T> a, Set<T> b) =>
-    identical(a, b) || (a.length == b.length && a.containsAll(b));

@@ -59,10 +59,7 @@ bool runsHere(ServerProfile server) => switch (server.connection) {
 ///
 /// [host] the host of an address.
 bool isLoopback(String host) =>
-    host == 'localhost' ||
-    host == '127.0.0.1' ||
-    host == '::1' ||
-    host == '[::1]';
+    host == 'localhost' || host == '127.0.0.1' || host == '::1';
 
 // The part of [path] below [folder], without a leading separator, or null
 // when [path] is not inside it. Windows paths compare without case, as
