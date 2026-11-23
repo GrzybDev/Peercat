@@ -158,7 +158,12 @@ Page<void> _page(
 ) => CustomTransitionPage(
   key: state.pageKey,
   child: child,
-  transitionDuration: motion(context, Motion.sheetIn),
+  // A page that comes while animations are paused, as in a hidden window,
+  // would hold its entrance and play it once they run again; it appears at
+  // once instead.
+  transitionDuration: TickerMode.valuesOf(context).enabled
+      ? motion(context, Motion.sheetIn)
+      : Duration.zero,
   reverseTransitionDuration: motion(context, Motion.sheetOut),
   transitionsBuilder: transitions,
 );

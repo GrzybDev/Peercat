@@ -37,6 +37,7 @@ class DesktopBridge extends ConsumerStatefulWidget {
 class _DesktopBridgeState extends ConsumerState<DesktopBridge> {
   int? _shownProgress;
   String? _beforeCompact;
+  bool _switching = false;
 
   @override
   void initState() {
@@ -66,7 +67,8 @@ class _DesktopBridgeState extends ConsumerState<DesktopBridge> {
   }
 
   // The compact window is a page of its own; the full window comes back to
-  // where it was.
+  // where it was. The window switches pages at once: with animations paused
+  // for that frame, the new page comes without a transition.
   void _modeChanged() {
     final router = ref.read(routerProvider);
     final location = router.routerDelegate.currentConfiguration.uri;
@@ -76,6 +78,10 @@ class _DesktopBridgeState extends ConsumerState<DesktopBridge> {
     } else if (location.path == '/tray') {
       router.go(_beforeCompact ?? '/');
     }
+    setState(() => _switching = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _switching = false);
+    });
   }
 
   // Without a tray a hidden window could never come back.
@@ -128,7 +134,8 @@ class _DesktopBridgeState extends ConsumerState<DesktopBridge> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) =>
+      TickerMode(enabled: !_switching, child: widget.child);
 }
 
 class _CloseDialog extends StatefulWidget {

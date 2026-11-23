@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:ffi' hide Size;
 import 'dart:math' as math;
 
+import 'package:ffi/ffi.dart';
 import 'package:flutter/widgets.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
+import 'package:win32/win32.dart'
+    show DWMWA_CLOAK, DwmSetWindowAttribute, FALSE, HWND, TRUE;
 
 /// How the main window shows.
 enum WindowMode {
@@ -23,12 +27,16 @@ class WindowService {
   /// [_firstFrameRasterized] completes once the first frame is rasterised.
   /// [shown] whether the window starts shown rather than in the tray.
   /// [ownFrame] whether the app draws the title bar and the frame.
+  /// [cloak] keeps the shown window off the screen, or brings it back; DWM's
+  /// cloak by default.
   new(
     Window window, {
     required this._firstFrameRasterized,
     bool shown = true,
     this.ownFrame = true,
+    void Function({required bool cloaked})? cloak,
   }) : _window = window,
+       _cloak = cloak ?? (({required cloaked}) => _dwmCloak(window, cloaked)),
        visible = ValueNotifier(shown),
        shownOnce = ValueNotifier(shown);
 
@@ -40,6 +48,7 @@ class WindowService {
 
   final Window _window;
   final Future<void> _firstFrameRasterized;
+  final void Function({required bool cloaked}) _cloak;
   bool _quitting = false;
   Rectangle? _fullBounds;
   bool _fullMaximized = false;
@@ -117,15 +126,19 @@ class WindowService {
     // frame, and a window shown then presents a surface never drawn to.
     await _firstFrameRasterized;
     _listen();
+    // Out of sight, the window takes its full place and page, and shows with
+    // them from its first frame.
+    if (mode.value == .compact) _window.hide();
     _leaveCompact();
+    if (_fullMaximized) {
+      _fullMaximized = false;
+      // Hidden, it shows maximised rather than first at its restored size.
+      _window.maximize();
+    }
     _window
       ..isVisibleInTaskbar = true
       ..show()
       ..focus();
-    if (_fullMaximized) {
-      _fullMaximized = false;
-      _window.maximize();
-    }
     visible.value = true;
     shownOnce.value = true;
   }
@@ -142,7 +155,16 @@ class WindowService {
     _listen();
     if (mode.value == .full) {
       _fullMaximized = _window.isMaximized;
-      if (_fullMaximized) _window.unmaximize();
+      if (_fullMaximized) {
+        // Only showing a window takes it out of the maximised state; cloaked,
+        // it does not appear at its full place on the way, and inactive, it
+        // leaves the focus where it is.
+        _cloak(cloaked: true);
+        _window
+          ..showInactive()
+          ..hide();
+        _cloak(cloaked: false);
+      }
       _fullBounds = _window.bounds;
     }
     mode.value = .compact;
@@ -232,4 +254,14 @@ class WindowService {
         : workArea.y + workArea.height - height - _margin;
     return Rectangle(x: x, y: y, width: width, height: height);
   }
+
+  static void _dwmCloak(Window window, bool cloaked) => using((arena) {
+    final value = arena<Int32>()..value = cloaked ? TRUE : FALSE;
+    DwmSetWindowAttribute(
+      HWND(window.nativeObject),
+      DWMWA_CLOAK,
+      value,
+      sizeOf<Int32>(),
+    );
+  });
 }

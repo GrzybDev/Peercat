@@ -4,14 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 import 'package:peercat/platform/desktop/window_service.dart';
 
+import '../../support/fake_window.dart';
+
 const _fullBounds = Rectangle(x: 100, y: 80, width: 1280, height: 720);
 // A 1920 x 1080 screen with the taskbar at the bottom.
 const _workArea = Rectangle(x: 0, y: 0, width: 1920, height: 1032);
 const _trayIcon = Rectangle(x: 1700, y: 1040, width: 24, height: 32);
+const _compactBounds = Rectangle(x: 1522, y: 420, width: 380, height: 600);
 
 void main() {
   test('shows the window only once its first frame is rasterised', () async {
-    final window = _FakeWindow();
+    final window = FakeWindow(_fullBounds);
     final rasterized = Completer<void>();
     final service = WindowService(
       window,
@@ -38,7 +41,7 @@ void main() {
   test('places the compact window above the tray icon, inside the screen', () {
     expect(
       WindowService.compactBounds(anchor: _trayIcon, workArea: _workArea),
-      const Rectangle(x: 1522, y: 420, width: 380, height: 600),
+      _compactBounds,
       reason: 'centred on the icon would reach past the right edge',
     );
     expect(
@@ -53,7 +56,7 @@ void main() {
 
   test('the compact window hides when the user turns elsewhere and gives '
       'the window back its full size', () async {
-    final window = _FakeWindow();
+    final window = FakeWindow(_fullBounds);
     final service = WindowService(
       window,
       firstFrameRasterized: Future.value(),
@@ -85,9 +88,31 @@ void main() {
     expect(service.mode.value, WindowMode.full);
   });
 
+  test('a maximised window opens compact without appearing at its full '
+      'place on the way, and opens full maximised from the start', () async {
+    final window = FakeWindow(_fullBounds)..maximized = true;
+    final service = WindowService(
+      window,
+      firstFrameRasterized: Future.value(),
+      shown: false,
+      cloak: window.cloak,
+    )..start();
+
+    await service.showCompact(anchor: _trayIcon, workArea: _workArea);
+
+    expect(window.seen, [(_compactBounds, maximized: false)]);
+
+    window.seen.clear();
+    await service.show();
+
+    expect(window.seen, [
+      (_fullBounds, maximized: true),
+    ], reason: 'not first at its restored size, nor at the compact place');
+  });
+
   test('listens to the window only while it shows, so the system-wide '
       'hooks behind the events are gone in the tray', () async {
-    final window = _FakeWindow();
+    final window = FakeWindow(_fullBounds);
     final service = WindowService(
       window,
       firstFrameRasterized: Future.value(),
@@ -108,7 +133,7 @@ void main() {
 
   test('the own close button does what closing is set to, and only hides '
       'the compact window', () async {
-    final window = _FakeWindow();
+    final window = FakeWindow(_fullBounds);
     var asked = 0;
     final service = WindowService(window, firstFrameRasterized: Future.value())
       ..start()
@@ -125,8 +150,8 @@ void main() {
   });
 
   test('keeps the system frame where the app cannot draw its own', () {
-    final own = _FakeWindow();
-    final system = _FakeWindow();
+    final own = FakeWindow(_fullBounds);
+    final system = FakeWindow(_fullBounds);
 
     WindowService(own, firstFrameRasterized: Future.value()).start();
     WindowService(
@@ -138,66 +163,4 @@ void main() {
     expect(own.titleBar, TitleBarStyle.hidden);
     expect(system.titleBar, isNull);
   });
-}
-
-class _FakeWindow extends Fake implements Window {
-  final calls = <String>[];
-  final _listeners = <int, FutureOr<void> Function(WindowEvent)>{};
-  int _added = 0;
-  Rectangle _bounds = _fullBounds;
-  bool onTop = false;
-  bool inTaskbar = true;
-
-  int get listeners => _listeners.length;
-
-  void emit(WindowEvent event) {
-    for (final listener in [..._listeners.values]) {
-      unawaited(Future.sync(() => listener(event)));
-    }
-  }
-
-  @override
-  ListenerId addListener(FutureOr<void> Function(WindowEvent) callback) {
-    _listeners[++_added] = callback;
-    return _added;
-  }
-
-  @override
-  bool removeListener(ListenerId listenerId) =>
-      _listeners.remove(listenerId) != null;
-
-  TitleBarStyle? titleBar;
-
-  @override
-  set titleBarStyle(TitleBarStyle value) => titleBar = value;
-
-  @override
-  bool get isMaximized => false;
-
-  @override
-  Rectangle get bounds => _bounds;
-
-  @override
-  set bounds(Rectangle value) => _bounds = value;
-
-  @override
-  set contentBounds(Rectangle value) => _bounds = value;
-
-  @override
-  set isAlwaysOnTop(bool value) => onTop = value;
-
-  @override
-  set isVisibleInTaskbar(bool value) {
-    inTaskbar = value;
-    if (value) calls.add('visible in taskbar');
-  }
-
-  @override
-  void show() => calls.add('show');
-
-  @override
-  void hide() => calls.add('hide');
-
-  @override
-  void focus() => calls.add('focus');
 }
