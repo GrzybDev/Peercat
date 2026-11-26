@@ -11,16 +11,38 @@ enum AppLayout {
   /// A wide desktop window: a rail with labels, a grid of widgets.
   wide;
 
-  /// The layout for the width around [context].
+  /// The layout for a window [width] logical pixels wide.
   ///
-  /// [context] a context under the app's media query.
-  static AppLayout of(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
+  /// [width] the window's width.
+  static AppLayout forWidth(double width) {
     if (width < 800) return phone;
     if (width < 1280) return compact;
     return wide;
   }
 
+  /// The layout around [context]; its widget rebuilds when the window
+  /// crosses a breakpoint, not at every pixel of a resize.
+  ///
+  /// [context] a context under [AppLayoutScope].
+  static AppLayout of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppLayoutScope>()!.layout;
+
   /// Whether the layout is one of a desktop window.
   bool get isDesktop => this != phone;
+}
+
+/// Hands the layout for the window's width to the widgets below.
+class AppLayoutScope extends InheritedWidget {
+  /// Creates the scope.
+  ///
+  /// [layout] the layout for the window's width.
+  /// [child] the app.
+  const new({required this.layout, required super.child, super.key});
+
+  /// The layout for the window's width.
+  final AppLayout layout;
+
+  @override
+  bool updateShouldNotify(AppLayoutScope oldWidget) =>
+      layout != oldWidget.layout;
 }

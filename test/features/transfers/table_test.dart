@@ -461,8 +461,8 @@ void main() {
     double name() => tester
         .getSize(
           find
-              .ancestor(of: find.text('Name'), matching: find.byType(SizedBox))
-              .first,
+              .ancestor(of: find.text('Name'), matching: find.byType(Expanded))
+              .at(1),
         )
         .width;
     // The name's edge sits just before the next column's title.

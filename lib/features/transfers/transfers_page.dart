@@ -18,7 +18,6 @@ import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/domain/capability.dart';
 import 'package:peercat/domain/command.dart';
-import 'package:peercat/domain/item.dart';
 import 'package:peercat/domain/server.dart';
 import 'package:peercat/features/dashboard/speed_figure.dart';
 import 'package:peercat/features/details/details_page.dart';
@@ -316,6 +315,55 @@ class _TableMode extends ConsumerWidget {
       onPressed: targets.isEmpty || reason != null ? null : onPressed,
       icon: Icon(icon),
     );
+    // Built outside the layout builder, so that a new window size lays them
+    // out again without building them anew.
+    final table = Expanded(child: TransferTable(scope: scope));
+    final beside = focused == null
+        ? null
+        : DetailsPage(key: ValueKey(focused), id: focused, embedded: true);
+    final under = focused == null
+        ? null
+        : DetailsPage(
+            key: ValueKey(focused),
+            id: focused,
+            embedded: true,
+            dense: true,
+          );
+    final itemButtons = [
+      button(
+        Symbols.play_arrow_rounded,
+        '${actions.startLabel} (F3)',
+        actions.start,
+      ),
+      button(
+        Symbols.pause_rounded,
+        '${strings.actionPause} (F4)',
+        actions.pause,
+        reason: actions.pauseReason,
+      ),
+      button(
+        Symbols.playlist_remove_rounded,
+        '${strings.actionRemoveFromList} (Del)',
+        actions.removeFromList,
+      ),
+      const SizedBox(width: 8),
+      button(
+        Symbols.arrow_upward_rounded,
+        '${strings.queueUp} (Ctrl+1)',
+        () => actions.queue(.up),
+      ),
+      button(
+        Symbols.arrow_downward_rounded,
+        '${strings.queueDown} (Ctrl+2)',
+        () => actions.queue(.down),
+      ),
+    ];
+    final filtersButton = IconButton(
+      tooltip: '${strings.filtersPanel} (F11)',
+      isSelected: filters,
+      onPressed: () => update((s) => s.copyWith(tableFilters: !filters)),
+      icon: const Icon(Symbols.left_panel_open_rounded),
+    );
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.f11): () =>
@@ -356,19 +404,15 @@ class _TableMode extends ConsumerWidget {
                     constraints.maxWidth - _besideDetails - 1 >=
                     _narrowestTable;
                 final below = detailsBelow || !besideFits;
-                Widget panel(Widget Function(ItemId focused) child) =>
-                    MotionSize(
-                      duration: Motion.toggle * 2,
-                      alignment: below
-                          ? Alignment.topCenter
-                          : Alignment.centerLeft,
-                      child: details && focused != null
-                          ? child(focused)
-                          : below
-                          ? const SizedBox(width: double.infinity)
-                          : const SizedBox(height: double.infinity),
-                    );
-                final table = Expanded(child: TransferTable(scope: scope));
+                Widget panel(Widget child) => MotionSize(
+                  duration: Motion.toggle * 2,
+                  alignment: below ? Alignment.topCenter : Alignment.centerLeft,
+                  child: details && focused != null
+                      ? child
+                      : below
+                      ? const SizedBox(width: double.infinity)
+                      : const SizedBox(height: double.infinity),
+                );
                 return Column(
                   crossAxisAlignment: .stretch,
                   children: [
@@ -381,42 +425,9 @@ class _TableMode extends ConsumerWidget {
                       child: Row(
                         spacing: 2,
                         children: [
-                          button(
-                            Symbols.play_arrow_rounded,
-                            '${actions.startLabel} (F3)',
-                            actions.start,
-                          ),
-                          button(
-                            Symbols.pause_rounded,
-                            '${strings.actionPause} (F4)',
-                            actions.pause,
-                            reason: actions.pauseReason,
-                          ),
-                          button(
-                            Symbols.playlist_remove_rounded,
-                            '${strings.actionRemoveFromList} (Del)',
-                            actions.removeFromList,
-                          ),
-                          const SizedBox(width: 8),
-                          button(
-                            Symbols.arrow_upward_rounded,
-                            '${strings.queueUp} (Ctrl+1)',
-                            () => actions.queue(.up),
-                          ),
-                          button(
-                            Symbols.arrow_downward_rounded,
-                            '${strings.queueDown} (Ctrl+2)',
-                            () => actions.queue(.down),
-                          ),
+                          ...itemButtons,
                           const Spacer(),
-                          IconButton(
-                            tooltip: '${strings.filtersPanel} (F11)',
-                            isSelected: filters,
-                            onPressed: () => update(
-                              (s) => s.copyWith(tableFilters: !filters),
-                            ),
-                            icon: const Icon(Symbols.left_panel_open_rounded),
-                          ),
+                          filtersButton,
                           IconButton(
                             tooltip: '${strings.detailsPanel} (F12)',
                             isSelected: details,
@@ -463,7 +474,7 @@ class _TableMode extends ConsumerWidget {
                             children: [
                               table,
                               panel(
-                                (focused) => Column(
+                                Column(
                                   children: [
                                     Divider(
                                       height: 1,
@@ -477,12 +488,7 @@ class _TableMode extends ConsumerWidget {
                                                 _lowestDetails,
                                                 _belowDetails,
                                               ),
-                                      child: DetailsPage(
-                                        key: ValueKey(focused),
-                                        id: focused,
-                                        embedded: true,
-                                        dense: true,
-                                      ),
+                                      child: under,
                                     ),
                                   ],
                                 ),
@@ -498,7 +504,7 @@ class _TableMode extends ConsumerWidget {
                           children: [
                             table,
                             panel(
-                              (focused) => Row(
+                              Row(
                                 crossAxisAlignment: .stretch,
                                 children: [
                                   VerticalDivider(
@@ -508,11 +514,7 @@ class _TableMode extends ConsumerWidget {
                                   ),
                                   SizedBox(
                                     width: _besideDetails,
-                                    child: DetailsPage(
-                                      key: ValueKey(focused),
-                                      id: focused,
-                                      embedded: true,
-                                    ),
+                                    child: beside,
                                   ),
                                 ],
                               ),

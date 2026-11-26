@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart' show DragToResizeArea;
 import 'package:peercat/app/desktop_bridge.dart';
+import 'package:peercat/app/layout.dart';
 import 'package:peercat/app/router.dart';
 import 'package:peercat/app/theme/peercat_colors.dart';
 import 'package:peercat/app/theme/peercat_theme.dart';
@@ -170,7 +171,10 @@ class _HoldSizeState extends State<_HoldSize> {
       maxHeight: size.height,
       child: MediaQuery(
         data: media.copyWith(size: size),
-        child: widget.child,
+        child: AppLayoutScope(
+          layout: AppLayout.forWidth(size.width),
+          child: widget.child,
+        ),
       ),
     );
   }

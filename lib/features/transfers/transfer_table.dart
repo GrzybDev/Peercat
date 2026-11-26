@@ -217,6 +217,81 @@ class _TransferTableState extends ConsumerState<TransferTable>
     final ids = listing.ids.toList();
     final targets = ref.watch(tableTargetsProvider).toSet();
     final actions = TableActions(ref, context);
+    double fixedWidth() => columns
+        .where((c) => c != .name)
+        .fold<double>(0, (sum, c) => sum + setWidth(c));
+    double space() => context.size!.width - fixedWidth() - 16;
+    // Read at each call, so that drag updates arriving within one frame add
+    // up.
+    double widthOf(TableColumn c) =>
+        c == .name ? max(setWidth(.name), space()) : setWidth(c);
+    final body = Column(
+      children: [
+        _Header(
+          columns: columns,
+          widthOf: setWidth,
+          sort: sort,
+          descending: descending,
+          onResize: (column, delta) => setState(
+            () => _resizing[column] = max(_narrowest, widthOf(column) + delta),
+          ),
+          onResized: (column) {
+            final dragged = _resizing.remove(column);
+            if (dragged == null) return;
+            // The name fills the space the others leave, and that space is
+            // this window's; a name no wider than it can only lower the width
+            // it keeps.
+            final width = column == .name && dragged <= space()
+                ? min(dragged, setWidth(.name))
+                : dragged;
+            ref
+                .read(settingsProvider.notifier)
+                .update(
+                  (s) => s.copyWith(
+                    tableWidths: {...s.tableWidths, column: width},
+                  ),
+                );
+          },
+        ),
+        Divider(height: 1, thickness: 1, color: colors.line),
+        Expanded(
+          child: ids.isEmpty
+              ? Center(
+                  child: Text(
+                    listing.total == 0
+                        ? strings.emptyListBody
+                        : strings.noMatches,
+                    style: TextStyle(color: colors.muted),
+                  ),
+                )
+              : Scrollbar(
+                  controller: _vertical,
+                  child: ListView.builder(
+                    controller: _vertical,
+                    itemExtentBuilder: (index, _) => index < ids.length
+                        ? Sizes.tableRow * heightOf(ids[index])
+                        : Sizes.tableRow,
+                    itemCount: ids.length,
+                    itemBuilder: (context, index) => slotted(
+                      ids[index],
+                      Sizes.tableRow,
+                      ArrivalGlow(
+                        id: ids[index],
+                        child: _Row(
+                          id: ids[index],
+                          columns: columns,
+                          widthOf: setWidth,
+                          selected: targets.contains(ids[index]),
+                          onTap: () => _click(ids[index]),
+                          onMenu: (position) => _openMenu(ids[index], position),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1),
@@ -236,104 +311,20 @@ class _TransferTableState extends ConsumerState<TransferTable>
           controller: _menu,
           menuChildren: actions.menu(),
           child: LayoutBuilder(
-            builder: (context, constraints) {
-              final fixed = columns
-                  .where((c) => c != .name)
-                  .fold<double>(0, (sum, c) => sum + setWidth(c));
-              final space = constraints.maxWidth - fixed - 16;
-              // Read at each call, so that drag updates arriving within one
-              // frame add up.
-              double widthOf(TableColumn c) =>
-                  c == .name ? max(setWidth(.name), space) : setWidth(c);
-              final total = fixed + widthOf(.name) + 16;
-              return Scrollbar(
+            builder: (context, constraints) => Scrollbar(
+              controller: _horizontal,
+              child: SingleChildScrollView(
                 controller: _horizontal,
-                child: SingleChildScrollView(
-                  controller: _horizontal,
-                  scrollDirection: .horizontal,
-                  child: SizedBox(
-                    width: total,
-                    child: Column(
-                      children: [
-                        _Header(
-                          columns: columns,
-                          widthOf: widthOf,
-                          sort: sort,
-                          descending: descending,
-                          onResize: (column, delta) => setState(
-                            () => _resizing[column] = max(
-                              _narrowest,
-                              widthOf(column) + delta,
-                            ),
-                          ),
-                          onResized: (column) {
-                            final dragged = _resizing.remove(column);
-                            if (dragged == null) return;
-                            // The name fills the space the others leave, and
-                            // that space is this window's; a name no wider
-                            // than it can only lower the width it keeps.
-                            final width = column == .name && dragged <= space
-                                ? min(dragged, setWidth(.name))
-                                : dragged;
-                            ref
-                                .read(settingsProvider.notifier)
-                                .update(
-                                  (s) => s.copyWith(
-                                    tableWidths: {
-                                      ...s.tableWidths,
-                                      column: width,
-                                    },
-                                  ),
-                                );
-                          },
-                        ),
-                        Divider(height: 1, thickness: 1, color: colors.line),
-                        Expanded(
-                          child: ids.isEmpty
-                              ? Center(
-                                  child: Text(
-                                    listing.total == 0
-                                        ? strings.emptyListBody
-                                        : strings.noMatches,
-                                    style: TextStyle(color: colors.muted),
-                                  ),
-                                )
-                              : Scrollbar(
-                                  controller: _vertical,
-                                  child: ListView.builder(
-                                    controller: _vertical,
-                                    itemExtentBuilder: (index, _) =>
-                                        index < ids.length
-                                        ? Sizes.tableRow * heightOf(ids[index])
-                                        : Sizes.tableRow,
-                                    itemCount: ids.length,
-                                    itemBuilder: (context, index) => slotted(
-                                      ids[index],
-                                      Sizes.tableRow,
-                                      ArrivalGlow(
-                                        id: ids[index],
-                                        child: _Row(
-                                          id: ids[index],
-                                          columns: columns,
-                                          widthOf: widthOf,
-                                          selected: targets.contains(
-                                            ids[index],
-                                          ),
-                                          onTap: () => _click(ids[index]),
-                                          onMenu: (position) =>
-                                              _openMenu(ids[index], position),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                        ),
-                      ],
-                    ),
+                scrollDirection: .horizontal,
+                child: SizedBox(
+                  width: max(
+                    constraints.maxWidth,
+                    fixedWidth() + setWidth(.name) + 16,
                   ),
+                  child: body,
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
       ),
@@ -412,9 +403,10 @@ class _Header extends ConsumerWidget {
           children: [
             const SizedBox(width: 8),
             for (final column in columns)
-              SizedBox(
-                width: widthOf(column),
-                child: Row(
+              _sized(
+                column,
+                widthOf,
+                Row(
                   crossAxisAlignment: .stretch,
                   children: [
                     Expanded(child: _movable(ref, column, title(column))),
@@ -441,6 +433,7 @@ class _Header extends ConsumerWidget {
                   ],
                 ),
               ),
+            const SizedBox(width: 8),
           ],
         ),
       ),
@@ -687,13 +680,15 @@ class _Row extends ConsumerWidget {
             children: [
               const SizedBox(width: 8),
               for (final column in columns)
-                SizedBox(
-                  width: widthOf(column),
-                  child: Padding(
+                _sized(
+                  column,
+                  widthOf,
+                  Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: cell(column),
                   ),
                 ),
+              const SizedBox(width: 8),
             ],
           ),
         ),
@@ -919,3 +914,12 @@ class ColumnsButton extends ConsumerWidget {
   ) => [...columns]
     ..insert(columns.lastIndexWhere((c) => c.index < column.index) + 1, column);
 }
+
+// The name column takes what the others leave of the table's width.
+Widget _sized(
+  TableColumn column,
+  double Function(TableColumn column) widthOf,
+  Widget child,
+) => column == .name
+    ? Expanded(child: child)
+    : SizedBox(width: widthOf(column), child: child);
