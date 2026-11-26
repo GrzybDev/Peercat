@@ -6,12 +6,15 @@ class TaskbarService {
   /// Targets the taskbar button of Peercat's main window.
   ///
   /// [window] the main window.
-  new(Window window) {
+  /// [_application] the app's native side, which puts the progress and the
+  /// badge on its primary window.
+  new(Window window, [this._application = Application.instance]) {
     // Without a primary window, nativeapi puts the progress and the badge on
     // the topmost window of any program on Windows.
-    Application.instance.setPrimaryWindow(window);
+    _application.setPrimaryWindow(window);
   }
 
+  final Application _application;
   double? _progress;
   int _badge = 0;
 
@@ -20,7 +23,7 @@ class TaskbarService {
   /// [fraction] progress from 0 to 1, or null to clear it.
   void setProgress(double? fraction) {
     _progress = fraction;
-    Application.instance.setProgressBar(fraction ?? -1);
+    _application.setProgressBar(fraction ?? -1);
   }
 
   /// Shows a number on the button, or clears it.
@@ -28,7 +31,7 @@ class TaskbarService {
   /// [count] the number, or zero to clear it.
   void setBadge(int count) {
     _badge = count;
-    Application.instance.setBadgeLabel(count == 0 ? '' : '$count');
+    _application.setBadgeLabel(count == 0 ? '' : '$count');
   }
 
   /// Shows the progress and the number again on a new taskbar button, which
