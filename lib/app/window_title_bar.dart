@@ -9,7 +9,7 @@ import 'package:peercat/platform/desktop/window_service.dart';
 
 /// The window's own title bar, drawn in the app's colours: with the caption
 /// buttons of Windows 11 on Windows and plain symbols on Linux.
-class WindowTitleBar extends StatefulWidget {
+class WindowTitleBar extends StatelessWidget {
   /// Creates the title bar.
   ///
   /// [window] the window it controls.
@@ -18,11 +18,6 @@ class WindowTitleBar extends StatefulWidget {
   /// The window it controls.
   final WindowService window;
 
-  @override
-  State<WindowTitleBar> createState() => _WindowTitleBarState();
-}
-
-class _WindowTitleBarState extends State<WindowTitleBar> {
   static const _height = 34.0;
 
   // Glyphs of the Segoe Fluent Icons font that Windows 11 draws its own
@@ -32,16 +27,9 @@ class _WindowTitleBarState extends State<WindowTitleBar> {
   static const _restoreGlyph = '';
   static const _closeGlyph = '';
 
-  final GlobalKey _maximizeKey = GlobalKey();
-
   @override
   Widget build(BuildContext context) {
     final colors = PeercatColors.of(context);
-    // Windows 11 opens its snap layouts over the app's own maximise button.
-    if (defaultTargetPlatform == .windows) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _reportMaximize());
-    }
-
     return Material(
       color: colors.surface,
       shape: Border(bottom: BorderSide(color: colors.line)),
@@ -70,37 +58,30 @@ class _WindowTitleBarState extends State<WindowTitleBar> {
             _CaptionButton(
               glyph: _minimizeGlyph,
               icon: Symbols.remove_rounded,
-              onTap: widget.window.minimize,
+              onTap: window.minimize,
             ),
-            ValueListenableBuilder(
-              valueListenable: widget.window.maximized,
-              builder: (context, maximized, _) => _CaptionButton(
-                key: _maximizeKey,
-                glyph: maximized ? _restoreGlyph : _maximizeGlyph,
-                icon: maximized
-                    ? Symbols.filter_none_rounded
-                    : Symbols.crop_square_rounded,
-                onTap: widget.window.toggleMaximized,
+            window.maximizeButtonArea(
+              ValueListenableBuilder(
+                valueListenable: window.maximized,
+                builder: (context, maximized, _) => _CaptionButton(
+                  glyph: maximized ? _restoreGlyph : _maximizeGlyph,
+                  icon: maximized
+                      ? Symbols.filter_none_rounded
+                      : Symbols.crop_square_rounded,
+                  onTap: window.toggleMaximized,
+                ),
               ),
             ),
             _CaptionButton(
               glyph: _closeGlyph,
               icon: Symbols.close_rounded,
-              onTap: widget.window.close,
+              onTap: window.close,
               hoverColor: PeercatColors.closeHover,
               hoverForeground: PeercatColors.onCloseHover,
             ),
           ],
         ),
       ),
-    );
-  }
-
-  void _reportMaximize() {
-    final box = _maximizeKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.attached) return;
-    widget.window.setMaximizeButtonBounds(
-      box.localToGlobal(Offset.zero) & box.size,
     );
   }
 }
@@ -112,7 +93,6 @@ class _CaptionButton extends StatefulWidget {
     required this.onTap,
     this.hoverColor,
     this.hoverForeground,
-    super.key,
   });
 
   final String glyph;

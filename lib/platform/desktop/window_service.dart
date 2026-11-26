@@ -212,12 +212,12 @@ class WindowService {
   void toggleMaximized() =>
       _window.isMaximized ? _window.unmaximize() : _window.maximize();
 
-  /// Tells Windows where the app's maximise button is, so resting the pointer
-  /// on it opens the snap layouts.
+  /// Marks the app's own maximise button for Windows, wherever it moves, so
+  /// resting the pointer on it opens the snap layouts.
   ///
-  /// [bounds] the button in logical pixels of the window's content.
-  void setMaximizeButtonBounds(Rect bounds) =>
-      _window.setMaximizeButtonBounds(bounds.toNative());
+  /// [button] the maximise button.
+  Widget maximizeButtonArea(Widget button) =>
+      MaximizeButtonArea(window: _window, child: button);
 
   /// Closes the window for good, which ends the app.
   void quit() {

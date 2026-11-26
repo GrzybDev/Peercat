@@ -36,6 +36,10 @@ class FakeWindow extends Fake implements Window {
   /// The title bar style the app chose, or null for the system's.
   TitleBarStyle? titleBar;
 
+  /// Where the app last said its maximise button is, in logical pixels of
+  /// the window's content.
+  Rectangle? maximizeButton;
+
   /// How many listeners follow the window's events.
   int get listeners => _listeners.length;
 
@@ -133,5 +137,8 @@ class FakeWindow extends Fake implements Window {
   void focus() => calls.add('focus');
 
   @override
-  bool setMaximizeButtonBounds(Rectangle bounds) => true;
+  bool setMaximizeButtonBounds(Rectangle bounds) {
+    maximizeButton = bounds;
+    return true;
+  }
 }
