@@ -1,22 +1,27 @@
 <div align="center">
 
+<img src="branding/logo-256.png" alt="" width="96" height="96">
+
 # Peercat
 
 An app for Android, Windows and Linux that watches and controls Transmission and JDownloader 2.
 
 [![CI](https://github.com/GrzybDev/Peercat/actions/workflows/ci.yml/badge.svg)](https://github.com/GrzybDev/Peercat/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/GrzybDev/Peercat)](https://github.com/GrzybDev/Peercat/releases/latest)
 [![Licence: GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](LICENSE.md)
-[![Platforms: Android, Windows, Linux](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20Linux-informational)](https://github.com/GrzybDev/Peercat/releases)
+[![Platforms: Android, Windows, Linux](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20Linux-informational)](https://github.com/GrzybDev/Peercat/releases/latest)
 
 </div>
 
 ## About
 
 Peercat downloads nothing itself: the servers it controls run on the same computer, a NAS or a seedbox, and it works
-through their remote interfaces. Server profiles, passwords and settings stay on the device. The builds from this
-repository connect only to the servers they are given, to the local network when asked to search it, to My.JDownloader
-for the servers reached through it and, when installed on Windows or run as an AppImage, to GitHub for updates, unless
-that is switched off.
+through their remote interfaces. Server profiles, passwords and settings stay on the device. Peercat connects only to
+the servers it is given, to the local network when asked to search it, to My.JDownloader for the servers reached
+through it and, when installed on Windows or run as an AppImage, to GitHub for updates, unless that is switched off.
+The build from Google Play also shows ads from Google AdMob on the dashboard and the statistics; an optional rewarded
+ad hides them for 24 hours. The builds on the releases page carry no ads. The
+[privacy policy](https://grzyb.dev/peercat/privacy) has the details.
 
 ## Features
 
@@ -28,23 +33,45 @@ that is switched off.
 - Magnet links, `.torrent` files, file-host links and link containers added by pasting, dropping, sharing or opening
 - A review before adding, with a choice of server when more than one can take a link or file
 - Several addresses per server, tried in turn, with commands held while a server is away
-- Servers found in the local network
-- Servers moved to a phone in an encrypted QR code
+- Servers found in the local network, or moved to a phone in an encrypted QR code
 - HTTPS servers with a self-signed certificate, trusted by its pinned fingerprint
 - Notifications about finished downloads, errors and captchas, with quiet hours
 - Statistics with a speed chart
-- Updates of the Windows installation and the AppImage, looked for once a day
 - Sample data to try Peercat without a server
 - English and Polish, light and dark themes
-- Windows and Linux: a tray icon with speeds and a menu
-- Windows and Linux: a dense table view
-- Windows and Linux: start with the system
-- Windows and Linux: files and folders opened through path mappings
-- Windows and Linux: a global shortcut (not under Wayland)
-- Windows: a compact window above the tray icon
-- Android: links added from a scanned QR code
-- Android: background checks for the notifications every 15 minutes or every hour
-- Android: an optional live mode
+
+### Windows and Linux
+
+- A tray icon with speeds and a menu, and on Windows a compact window above it
+- A dense table view
+- Start with the system
+- Files and folders opened through path mappings
+- A global shortcut (not under Wayland)
+- Updates of the Windows installation and the AppImage (glibc 2.39 or newer), looked for once a day
+
+### Android
+
+- Links added from a scanned QR code
+- Background checks for the notifications every 15 minutes or every hour, and an optional live mode
+
+## Download
+
+| System | Files |
+|---|---|
+| Android | [Google Play](https://play.google.com/store/apps/details?id=dev.grzyb.peercat), or the APK for the device's processor (`arm64-v8a` on most phones) from [the releases](https://github.com/GrzybDev/Peercat/releases/latest) |
+| Windows, x64 | `Peercat-win-Setup.exe`, which installs Peercat and keeps it up to date, or `Peercat-win-Portable.zip` |
+| Linux, x64 and arm64 | the AppImage or the `.tar.gz` bundle |
+
+The Windows files are code-signed.
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [docs/architecture](docs/architecture/README.md) | how Peercat works: its parts, the clients, connections, background work, the desktop and the two builds |
+| [docs/translating.md](docs/translating.md) | translating Peercat into another language |
+| [docs/releasing.md](docs/releasing.md) | versions, the release workflows, code signing, Google Play and F-Droid |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | reporting issues, every build and test command, and the rules for code, commits and pull requests |
 
 ## Building from source
 
@@ -70,8 +97,7 @@ flutter run --flavor foss  # on an Android device
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers reporting issues, the tests and release builds, the code and commit rules
-and pull requests.
+Bug reports and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how.
 
 ## Licence
 
