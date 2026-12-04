@@ -144,6 +144,10 @@ jobs:
     # Ubuntu 22.04's glibc 2.35, not the runner's 2.39, sets the oldest
     # system Peercat starts on.
     container: ubuntu:22.04@sha256:0a9887931b0e38af2e3487ed39e29436b0535c4f3f52e57745baaf79d1898956
+    # A container job runs its steps in sh unless it names a shell.
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 40
     env:
       VERSION: ${{ needs.version.outputs.version }}
