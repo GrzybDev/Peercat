@@ -1,0 +1,11 @@
+name: Free disk space
+description: >-
+  Removes the largest preinstalled tools of a Linux runner that an Android build does not use, since the
+  build and the caches its tools save afterwards outgrow the runner's free disk. The Android SDK stays.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+        df -h /
