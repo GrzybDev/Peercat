@@ -145,9 +145,21 @@ typedef _LastError = int Function(Pointer<Utf8> buffer, int size);
 // The calls of Velopack's C API that Peercat makes, each with its own
 // manager, as a manager cannot cross isolates.
 final class _Velopack {
-  new(String path) : _library = DynamicLibrary.open(path);
+  new(String path) : _library = _open(path);
 
   final DynamicLibrary _library;
+
+  // Velopack builds its Linux library against glibc 2.39, newer than the
+  // oldest system Peercat starts on, where it does not load.
+  static DynamicLibrary _open(String path) {
+    try {
+      return DynamicLibrary.open(path);
+      // dart:ffi reports a library that fails to load as an ArgumentError.
+      // ignore: avoid_catching_errors
+    } on ArgumentError catch (error) {
+      throw UpdateFailure('${error.message}');
+    }
+  }
 
   static const _updateAvailable = 0;
 

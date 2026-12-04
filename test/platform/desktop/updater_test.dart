@@ -31,6 +31,16 @@ void main() {
     );
   }, skip: !File(_built).existsSync() ? 'needs a Windows build' : false);
 
+  test('a library that does not load, as on a glibc older than '
+      "Velopack's, fails like any Velopack call", () async {
+    final updater = Updater('missing/libvelopack_libc.so');
+    await expectLater(updater.download(), throwsA(isA<UpdateFailure>()));
+    expect(
+      () => updater.applyOnQuit(restart: false),
+      throwsA(isA<UpdateFailure>()),
+    );
+  });
+
   test('is there only for a Peercat that Velopack installed', () {
     expect(Updater.create(), isNull, reason: 'the test runs in no install');
   });
