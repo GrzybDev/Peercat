@@ -349,7 +349,7 @@ jobs:
 
   publish:
     name: Draft release
-    needs: [version, windows, linux, android]
+    needs: [windows, linux, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -372,7 +372,6 @@ jobs:
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.version.outputs.version }}
         run: >-
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY"
-          --draft --verify-tag --title "Peercat $VERSION" --generate-notes
+          --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
