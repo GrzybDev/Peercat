@@ -147,7 +147,8 @@ jobs:
     timeout-minutes: 40
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      CHANNEL: linux-${{ matrix.arch }}
+      # Not CHANNEL: flutter-action's setup script takes a CHANNEL from the environment.
+      VPK_CHANNEL: linux-${{ matrix.arch }}
     steps:
       - name: Install the Linux toolchain
         env:
@@ -186,16 +187,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: >-
           vpk download github --repoUrl "https://github.com/$GITHUB_REPOSITORY"
-          --token "$GH_TOKEN" --channel "$CHANNEL" --outputDir releases
+          --token "$GH_TOKEN" --channel "$VPK_CHANNEL" --outputDir releases
 
       - name: Pack the AppImage and the archive
         run: |
           bundle="build/linux/${{ matrix.arch }}/release/bundle"
           vpk pack --packId Peercat --packVersion "$VERSION" --packTitle Peercat \
-            --packAuthors "Marek Grzyb" --channel "$CHANNEL" --packDir "$bundle" \
+            --packAuthors "Marek Grzyb" --channel "$VPK_CHANNEL" --packDir "$bundle" \
             --mainExe peercat --icon branding/logo-256.png --outputDir releases
           tar -C "$bundle" --transform "s,^\.,peercat-$VERSION," \
-            -czf "releases/peercat-$VERSION-$CHANNEL.tar.gz" .
+            -czf "releases/peercat-$VERSION-$VPK_CHANNEL.tar.gz" .
 
       # The runtime names the commit it was built from, whose source the
       # release attaches.
@@ -213,9 +214,9 @@ jobs:
             releases/Peercat-linux-*.AppImage
             releases/peercat-*.tar.gz
             releases/Peercat-${{ env.VERSION }}-*.nupkg
-            releases/releases.${{ env.CHANNEL }}.json
-            releases/assets.${{ env.CHANNEL }}.json
-            releases/RELEASES-${{ env.CHANNEL }}
+            releases/releases.${{ env.VPK_CHANNEL }}.json
+            releases/assets.${{ env.VPK_CHANNEL }}.json
+            releases/RELEASES-${{ env.VPK_CHANNEL }}
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
