@@ -121,6 +121,22 @@ final class Formats {
     return value < 100 ? _one.format(_floor(value)) : _whole.format(value);
   }
 
+  /// The labels of a speed chart's scale: the top with its unit and the
+  /// middle in the same unit without it, both without a decimal when the step
+  /// is round.
+  ///
+  /// [top] the speed at the top of the scale.
+  ({String top, String half}) speedScale(int top) {
+    final half = top ~/ 2;
+    return (
+      top: _round(speed(top)),
+      half: _round(top < 1000000 ? speedMeasure(half).value : megabytes(half)),
+    );
+  }
+
+  static String _round(String text) =>
+      text.replaceFirst(RegExp(r'[,.]0(?=\s|$)'), '');
+
   /// A speed as exact megabytes per second without grouping, to be edited
   /// and read back unchanged.
   ///

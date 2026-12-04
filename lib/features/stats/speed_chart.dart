@@ -287,17 +287,9 @@ class _ChartPainter extends CustomPainter {
     canvas.drawLine(Offset(0, axisY), Offset(size.width, axisY), grid);
 
     if (labels) {
-      // Scale steps are round, so they read without a decimal.
-      _label(
-        canvas,
-        formats.speed(downMax).replaceFirst(RegExp(r'[,.]0(?=\s)'), ''),
-        Offset.zero,
-      );
-      _label(
-        canvas,
-        formats.megabytes(downMax ~/ 2),
-        Offset(0, 6 + (axisY - 6) / 2),
-      );
+      final scale = formats.speedScale(downMax);
+      _label(canvas, scale.top, Offset.zero);
+      _label(canvas, scale.half, Offset(0, 6 + (axisY - 6) / 2));
     }
 
     if (uploadLimit case final limit? when limit > 0) {
