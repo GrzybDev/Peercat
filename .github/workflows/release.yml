@@ -39,7 +39,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -63,11 +63,11 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
@@ -107,7 +107,7 @@ jobs:
           --signTemplate "$env:SIGN {{file...}}" --signParallel 50
           --signExclude "(msvcp140|vcruntime140(_1)?)\.dll$"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: |
@@ -120,7 +120,7 @@ jobs:
           if-no-files-found: error
 
       # Stack traces of crashes are read with them; they are not released.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7
         with:
           name: symbols-windows
           path: build/symbols
@@ -158,11 +158,11 @@ jobs:
             pkg-config libgtk-3-dev libx11-dev libxi-dev liblzma-dev libsecret-1-dev \
             squashfs-tools dotnet-sdk-8.0
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: subosito/flutter-action@v2
         with:
           channel: ${{ matrix.channel }}
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -206,7 +206,7 @@ jobs:
             exit 1
           }
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.arch }}
           path: |
@@ -218,7 +218,7 @@ jobs:
             releases/RELEASES-${{ env.CHANNEL }}
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7
         with:
           name: symbols-linux-${{ matrix.arch }}
           path: build/symbols
@@ -238,13 +238,13 @@ jobs:
       APP: /home/vagrant/build/dev.grzyb.peercat
       FLUTTER_ROOT: /home/vagrant/build/srclib/flutter
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - uses: ./.github/actions/free-disk-space
 
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
@@ -329,14 +329,14 @@ jobs:
           done
           mv "desugar_jdk_libs-$DESUGAR_VERSION-source.tar.gz" dist/
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7
         with:
           name: android
           path: dist/*
           if-no-files-found: error
 
       # Stack traces of crashes are read with them; they are not released.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7
         with:
           name: symbols-android
           path: ${{ env.APP }}/build/symbols
@@ -350,7 +350,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8
         with:
           pattern: '{windows,linux-*,android}'
           path: dist
