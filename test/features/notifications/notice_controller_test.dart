@@ -234,6 +234,17 @@ void main() {
     });
   });
 
+  test('says nothing of a server that never answered, as no connection was '
+      'lost', () {
+    fakeAsync((async) {
+      client.connectFailure = const Unreachable('Connection refused');
+      start(async);
+      async.elapse(const Duration(minutes: 10));
+
+      expect(notifications.shown, isEmpty);
+    });
+  });
+
   test('sums up what changed since the last run and remembers what it saw', () {
     fakeAsync((async) {
       seen = _Seen({

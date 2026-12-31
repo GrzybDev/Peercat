@@ -4,6 +4,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/data/app_settings.dart';
 import 'package:peercat/data/preferences.dart';
 import 'package:peercat/data/seen_items.dart';
@@ -220,6 +221,31 @@ void main() {
       expect(client.polls, 2);
       expect(notifications.shown, [('Download finished', 'Alpha · NAS')]);
       expect(next, const Duration(minutes: 15));
+    });
+  });
+
+  test('in the running app a check reaches a server again that did not answer '
+      'when the app started', () {
+    fakeAsync((async) {
+      final app = container(async);
+      client.connectFailure = const TimedOut();
+      final notices = NoticeController(
+        app,
+        notifications,
+        inFront: () => false,
+        summarize: false,
+      )..start();
+      app.listen(allSessionsProvider, (_, _) {});
+      async.elapse(const Duration(minutes: 15));
+      expect(client.calls, ['connect'], reason: 'nothing retries in between');
+
+      client.connectFailure = null;
+      client.results.add(
+        _snapshot([torrent('a', name: 'Alpha', state: .seeding, progress: 1)]),
+      );
+      check(async, BackgroundCheck(app, notices));
+
+      expect(notifications.shown, [('Download finished', 'Alpha · NAS')]);
     });
   });
 

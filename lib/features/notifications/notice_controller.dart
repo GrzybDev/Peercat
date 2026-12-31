@@ -136,6 +136,7 @@ class NoticeController {
 
   void _connection(ServerProfile server, SessionState state) {
     if (state.phase == .retrying &&
+        state.hasData &&
         state.attempt >= _lostAfter &&
         _lost.add(server.id)) {
       _pending.add(Notice(.connection, server));

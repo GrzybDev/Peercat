@@ -19,13 +19,13 @@ import 'package:peercat/platform/mobile/live_mode.dart';
 
 /// Where the connection to a server stands.
 enum SessionPhase {
-  /// Connecting for the first time.
+  /// Connecting, with no failed attempt yet.
   connecting,
 
   /// Connected; the data is fresh.
   connected,
 
-  /// The connection was lost and is tried again.
+  /// The server does not answer and is tried again.
   retrying,
 
   /// The server wants a password that is not kept.
@@ -542,7 +542,7 @@ class SessionNotifier extends Notifier<SessionState> {
             : wait;
         final now = ref.read(clockProvider)();
         state = state.copyWith(
-          phase: state.hasData ? .retrying : .connecting,
+          phase: .retrying,
           failure: failure,
           attempt: attempt,
           retryAt: now.add(delay),

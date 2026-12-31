@@ -64,9 +64,13 @@ class _Banner extends ConsumerWidget {
         if (session.routes[route.key] == RouteState.failed) route,
     ];
     final chained = routes.length > 1 && session.routes.isNotEmpty;
-    final since = session.updatedAt == null
-        ? '—'
-        : formats.time(session.updatedAt!);
+    String retryingIn(Duration wait) => switch (session.updatedAt) {
+      final since? => strings.retryingIn(
+        formats.time(since),
+        wait.inSeconds.clamp(0, 999),
+      ),
+      null => strings.retryIn(formats.duration(wait)),
+    };
     final style = text.bodySmall!.copyWith(color: colors.badText);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -111,15 +115,12 @@ class _Banner extends ConsumerWidget {
                         Ticking.countdown(
                           until: retryAt,
                           builder: (context, now) => Text(
-                            strings.retryingIn(
-                              since,
-                              retryAt.difference(now).inSeconds.clamp(0, 999),
-                            ),
+                            retryingIn(retryAt.difference(now)),
                             style: style,
                           ),
                         )
                       else
-                        Text(strings.retryingIn(since, 0), style: style),
+                        Text(retryingIn(Duration.zero), style: style),
                     ],
                   ),
                 ),
