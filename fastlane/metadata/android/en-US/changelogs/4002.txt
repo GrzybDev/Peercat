@@ -1,0 +1,1 @@
+JDownloader connects again after it gets a new identifier in My.JDownloader, for example when its Docker container is updated. A server that has not answered yet now shows that there is no connection and when the next attempt is.

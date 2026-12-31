@@ -1,0 +1,1 @@
+JDownloader znów się łączy, gdy otrzyma nowy identyfikator w My.JDownloader, na przykład po aktualizacji kontenera Docker. Serwer, z którym nie udało się jeszcze połączyć, pokazuje teraz brak połączenia i czas kolejnej próby.
