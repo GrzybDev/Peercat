@@ -51,6 +51,7 @@ final class JDownloaderClient
   /// [secrets] the account's stored secrets.
   /// [appKey] the key Peercat identifies itself with, from
   /// [clientIdentifier].
+  /// [uniqueName] whether no other server's device has this one's name.
   /// [onSecretsChanged] receives the secrets of each renewed session, to
   /// store them.
   factory myJDownloader({
@@ -58,6 +59,7 @@ final class JDownloaderClient
     required MyJDownloaderConnection connection,
     required MyJDownloaderSecrets secrets,
     required String appKey,
+    bool uniqueName = true,
     void Function(MyJDownloaderSecrets secrets)? onSecretsChanged,
   }) => JDownloaderClient(
     serverId,
@@ -67,8 +69,13 @@ final class JDownloaderClient
         appKey: appKey,
         onSecretsChanged: onSecretsChanged,
       ),
-      connection.deviceId,
+      MyJDownloaderDevice(
+        id: connection.deviceId,
+        name: connection.deviceName,
+        type: 'jd',
+      ),
       preferDirect: connection.preferDirect,
+      uniqueName: uniqueName,
     ),
   );
 
@@ -200,6 +207,7 @@ final class JDownloaderClient
 
   @override
   Future<ServerInfo> connect() async {
+    await _transport.open();
     final [core, revision, folder] = await Future.wait([
       _call('/jd/getCoreRevision'),
       _call('/jd/version'),

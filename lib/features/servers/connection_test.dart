@@ -120,7 +120,7 @@ class ConnectionTest extends ChangeNotifier {
       'test',
       MyJDownloaderTransport(
         session,
-        device.id,
+        device,
         preferDirect: preferDirect,
         directHttp: directHttp,
       ),

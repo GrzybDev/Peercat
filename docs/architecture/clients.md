@@ -48,7 +48,9 @@ non-empty list, `_act` asserts it again, and starting or stopping everything fir
 `JDownloaderClient` lists the download list's packages, then the link grabber's (ids start with `grabber/`). Its calls
 go through one of three `JdTransport`s:
 
-- My.JDownloader: through the relay, signed and encrypted as below.
+- My.JDownloader: through the relay, signed and encrypted as below. Connecting first looks for the device in the
+  account: JDownloader gets a new id when its Docker container is recreated or its system upgraded, so a device whose id
+  is gone is found by its name, unless the account or Peercat's other servers have another device of that name.
 - Direct: Peercat asks the device through the relay for its addresses, at most every 5 minutes, and calls the first
   that answers a ping, plain HTTP before HTTPS, in the same encrypted protocol. A call that could not connect, a read
   whose connection broke and a refused session fall back to the relay; a change that may have arrived is not repeated.

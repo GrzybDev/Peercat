@@ -48,17 +48,19 @@ final class MyJDownloaderTransport implements JdTransport {
   /// Creates the transport.
   ///
   /// [session] the account's session.
-  /// [deviceId] the device's id.
+  /// [_device] the device.
   /// [preferDirect] whether to look for a direct connection.
+  /// [_uniqueName] whether no other server's device has this one's name, so
+  /// that the name alone finds the device when its id changes.
   /// [directHttp] opens a connection to one of the device's addresses; tests
   /// replace it.
   new(
     MyJDownloaderSession session,
-    String deviceId, {
+    this._device, {
     required this.preferDirect,
+    this._uniqueName = true,
     ServerHttp Function(Uri address)? directHttp,
   }) : _session = session,
-       _deviceId = deviceId,
        _directHttp = directHttp ?? _openDirect;
 
   static const _probeTimeout = Duration(seconds: 4);
@@ -66,7 +68,8 @@ final class MyJDownloaderTransport implements JdTransport {
   static const _probeInterval = Duration(minutes: 5);
 
   final MyJDownloaderSession _session;
-  final String _deviceId;
+  final bool _uniqueName;
+  MyJDownloaderDevice _device;
 
   /// Whether the transport looks for a direct connection.
   final bool preferDirect;
@@ -83,6 +86,25 @@ final class MyJDownloaderTransport implements JdTransport {
   @override
   bool get reachesDevice => _direct != null;
 
+  // JDownloader gets a new id when its Docker container is recreated, as an
+  // update does, or its system is upgraded, and only its name stays. The
+  // relay holds calls to an id that is gone for longer than they wait.
+  @override
+  Future<void> open() async {
+    final devices = await _session.devices();
+    if (devices.any((device) => device.id == _device.id)) return;
+    _device =
+        devices
+            .where(
+              (device) =>
+                  _uniqueName &&
+                  device.type == _device.type &&
+                  device.name == _device.name,
+            )
+            .singleOrNull ??
+        (throw const Unreachable('The device is not in the account'));
+  }
+
   @override
   Future<Object?> call(
     String path,
@@ -95,7 +117,7 @@ final class MyJDownloaderTransport implements JdTransport {
       try {
         return await _session.callDevice(
           direct,
-          _deviceId,
+          _device.id,
           path,
           params,
           timeout: timeout ?? _callTimeout,
@@ -119,7 +141,7 @@ final class MyJDownloaderTransport implements JdTransport {
     }
     return await _session.callDevice(
       _session.relay,
-      _deviceId,
+      _device.id,
       path,
       params,
       timeout: timeout,
@@ -163,7 +185,7 @@ final class MyJDownloaderTransport implements JdTransport {
 
   Future<Object?> _directConnectionInfos() => _session.callDevice(
     _session.relay,
-    _deviceId,
+    _device.id,
     '/device/getDirectConnectionInfos',
     const [],
     timeout: _probeTimeout,
@@ -210,7 +232,7 @@ final class MyJDownloaderTransport implements JdTransport {
       try {
         final pong = await _session.callDevice(
           http,
-          _deviceId,
+          _device.id,
           '/device/ping',
           const [],
           timeout: _probeTimeout,

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/http/server_http.dart';
+import 'package:peercat/clients/jdownloader/jdownloader_client.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_session.dart';
 import 'package:peercat/clients/jdownloader/my_jdownloader_transport.dart';
 
@@ -13,6 +14,7 @@ final String _appKey = clientIdentifier(version: '1.0.0', os: 'windows');
 void main() {
   late FakeMyJDownloader server;
   late MyJDownloaderSession session;
+  late MyJDownloaderDevice device;
   late Set<String> reachable;
   late Set<String> slow;
   late List<String> broken;
@@ -41,6 +43,7 @@ void main() {
       appKey: _appKey,
       relay: server.http(),
     );
+    device = signIn.devices.single;
     session = MyJDownloaderSession(
       signIn.secrets,
       appKey: _appKey,
@@ -51,19 +54,27 @@ void main() {
     broken = [];
   });
 
-  MyJDownloaderTransport transport({bool preferDirect = true}) =>
-      MyJDownloaderTransport(
-        session,
-        server.deviceId,
-        preferDirect: preferDirect,
-        directHttp: (address) => ServerHttp(baseUri: address)
-          ..dio.httpClientAdapter = DirectNetwork(
-            server,
-            reachable: () => reachable,
-            slow: () => slow,
-            broken: () => broken,
-          ),
-      );
+  MyJDownloaderTransport transport({
+    bool preferDirect = true,
+    String? knownId,
+    bool uniqueName = true,
+  }) => MyJDownloaderTransport(
+    session,
+    MyJDownloaderDevice(
+      id: knownId ?? device.id,
+      name: device.name,
+      type: device.type,
+    ),
+    preferDirect: preferDirect,
+    uniqueName: uniqueName,
+    directHttp: (address) => ServerHttp(baseUri: address)
+      ..dio.httpClientAdapter = DirectNetwork(
+        server,
+        reachable: () => reachable,
+        slow: () => slow,
+        broken: () => broken,
+      ),
+  );
 
   test('calls the device directly at the address that answers', () async {
     final jd = transport();
@@ -223,11 +234,7 @@ void main() {
 
   test('keeps a direct connection open for 70 s, above the minute between '
       'polls in the tray', () async {
-    final jd = MyJDownloaderTransport(
-      session,
-      server.deviceId,
-      preferDirect: true,
-    );
+    final jd = MyJDownloaderTransport(session, device, preferDirect: true);
     addTearDown(jd.close);
 
     final clients = await runOffline(() => jd.call('/jd/version', const []));
@@ -235,6 +242,33 @@ void main() {
     expect(
       {for (final http in clients) http.idleTimeout},
       {const Duration(seconds: 70)},
+    );
+  });
+
+  test('connects to a device that got a new id, as JDownloader does when its '
+      'Docker container is recreated', () async {
+    final jd = transport(knownId: 'the-id-before-the-update');
+
+    final info = await JDownloaderClient('nas', jd).connect();
+
+    expect(info.version, '48637');
+    expect(info.route, 'http://192.168.1.10:41234');
+  });
+
+  test('never takes another JDownloader of the same name for a device that is '
+      'gone, as two computers of one user have', () async {
+    final gone = throwsA(isA<Unreachable>());
+
+    await expectLater(
+      transport(knownId: 'gone', uniqueName: false).open(),
+      gone,
+      reason: 'it may be the device of the other server of that name',
+    );
+    server.namesakes.add('laptop');
+    await expectLater(
+      transport(knownId: 'gone').open(),
+      gone,
+      reason: 'nothing tells which of the two it would be',
     );
   });
 

@@ -24,6 +24,9 @@ final class JdLocalTransport implements JdTransport {
   bool get reachesDevice => true;
 
   @override
+  Future<void> open() async {}
+
+  @override
   Future<Object?> call(
     String path,
     List<Object?> params, {

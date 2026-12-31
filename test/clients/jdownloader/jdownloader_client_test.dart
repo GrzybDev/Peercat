@@ -1968,6 +1968,9 @@ final class _FakeTransport implements JdTransport {
   String get route => 'fake';
 
   @override
+  Future<void> open() async {}
+
+  @override
   Future<Object?> call(
     String path,
     List<Object?> params, {

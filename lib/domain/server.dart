@@ -175,7 +175,8 @@ final class const MyJDownloaderConnection({
   /// The id of the JDownloader device in that account.
   required final String deviceId,
 
-  /// The device's name, as shown in the account.
+  /// The device's name in the account, which finds the device again when its
+  /// id changes.
   required final String deviceName,
 
   /// Whether to connect to the device directly when it is reachable.

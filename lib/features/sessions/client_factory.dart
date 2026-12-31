@@ -7,6 +7,7 @@ import 'package:peercat/clients/download_client.dart';
 import 'package:peercat/clients/http/server_http.dart';
 import 'package:peercat/clients/jdownloader/jdownloader_client.dart';
 import 'package:peercat/clients/transmission/transmission_client.dart';
+import 'package:peercat/data/preferences.dart';
 import 'package:peercat/data/secret_store.dart';
 import 'package:peercat/domain/server.dart';
 
@@ -50,9 +51,11 @@ final class StoredSecretsClientFactory implements ClientFactory {
   /// Creates the factory.
   ///
   /// [_secrets] the kept secrets.
-  new(this._secrets);
+  /// [_profiles] reads every server profile.
+  new(this._secrets, this._profiles);
 
   final SecretStore _secrets;
+  final List<ServerProfile> Function() _profiles;
 
   @override
   Future<DownloadClient> create(
@@ -86,6 +89,14 @@ final class StoredSecretsClientFactory implements ClientFactory {
           connection: connection,
           secrets: secrets,
           appKey: peercatIdentifier,
+          uniqueName: _profiles()
+              .map((other) => other.connection)
+              .whereType<MyJDownloaderConnection>()
+              .every(
+                (other) =>
+                    other.deviceId == connection.deviceId ||
+                    other.deviceName != connection.deviceName,
+              ),
           onSecretsChanged: (renewed) =>
               _secrets.setMyJDownloader(id, renewed).ignore(),
         );
@@ -103,5 +114,8 @@ final class StoredSecretsClientFactory implements ClientFactory {
 
 /// Creates the clients of server profiles.
 final clientFactoryProvider = Provider<ClientFactory>(
-  (ref) => StoredSecretsClientFactory(ref.watch(secretStoreProvider)),
+  (ref) => StoredSecretsClientFactory(
+    ref.watch(secretStoreProvider),
+    () => ref.read(profilesProvider),
+  ),
 );

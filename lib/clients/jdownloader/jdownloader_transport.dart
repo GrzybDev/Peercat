@@ -29,6 +29,10 @@ abstract interface class JdTransport {
   /// events cost nothing.
   bool get reachesDevice;
 
+  /// Makes sure JDownloader can be called, before the first call of a
+  /// connection; throws a [ClientFailure] when it cannot.
+  Future<void> open();
+
   /// Calls a method of JDownloader's API.
   ///
   /// [path] the namespace and method, such as `/downloadsV2/queryLinks`.

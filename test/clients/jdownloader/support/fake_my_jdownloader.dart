@@ -42,8 +42,11 @@ final class FakeMyJDownloader implements HttpClientAdapter {
        _deviceSecret = deviceSecretOf(email, password),
        device = device ?? ((_, _) => true);
 
-  /// The id of the account's device.
+  /// The id of the account's device; a call to any other finds it offline.
   final String deviceId;
+
+  /// The ids of more devices in the account, of the same name.
+  final namesakes = <String>[];
   final String _email;
   final Uint8List _loginSecret;
   final Uint8List _deviceSecret;
@@ -163,7 +166,8 @@ final class FakeMyJDownloader implements HttpClientAdapter {
           ..['appKey'] = appKey?.toLowerCase();
       case '/my/listdevices':
         answer['list'] = [
-          {'id': deviceId, 'type': 'jd', 'name': 'JDownloader@desk'},
+          for (final id in [deviceId, ...namesakes])
+            {'id': id, 'type': 'jd', 'name': 'JDownloader@desk'},
         ];
     }
     return ResponseBody.fromString(
@@ -178,9 +182,10 @@ final class FakeMyJDownloader implements HttpClientAdapter {
       answer407 = false;
       return ResponseBody.fromString('', 407);
     }
-    if (sessionExpired || !uri.path.startsWith(prefix)) {
+    if (sessionExpired || !uri.path.startsWith('/t_${session}_')) {
       return _error(403, 'TOKEN_INVALID');
     }
+    if (!uri.path.startsWith(prefix)) return _error(504, 'OFFLINE');
     final key = sessionKeyOf(_deviceSecret, session!);
     final request =
         jsonDecode(decryptPayload(key, body)) as Map<String, Object?>;
